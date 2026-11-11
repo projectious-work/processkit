@@ -171,12 +171,18 @@ class Protocol:
         return handler(params, call)
 
     def unknown_tool(self, name: Any = None) -> Rejection:
-        shown = "?"
-        if isinstance(name, str) and name.isidentifier() and len(name) <= 64:
-            shown = name
-        made = self._catalog.make(
-            "mcp-context-serving.unknown-tool",
-            evidence={"tool": shown},
-            tool=shown,
-        )
-        return Rejection(jsonrpc.INVALID_PARAMS, made)
+        return unknown_tool(self._catalog, name)
+
+
+def unknown_tool(catalog: DiagnosticCatalog, name: Any = None) -> Rejection:
+    """-32602 ``unknown-tool``; a name that is not a plain identifier
+    is not echoed."""
+    shown = "?"
+    if isinstance(name, str) and name.isidentifier() and len(name) <= 64:
+        shown = name
+    made = catalog.make(
+        "mcp-context-serving.unknown-tool",
+        evidence={"tool": shown},
+        tool=shown,
+    )
+    return Rejection(jsonrpc.INVALID_PARAMS, made)

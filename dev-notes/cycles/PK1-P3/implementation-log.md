@@ -250,3 +250,75 @@ generator check clean.
 
 Tests after wave 3: `uv run pytest -q` 468 passed; ruff and the
 generator check clean.
+
+## Wave 4 — adapter integration (WP3-10, WP3-11, WP3-12)
+
+### WP3-10 Handlers and equivalence of results
+
+- Requirements: PK-MCP-003, -021, -022, -059, -064, -085; PK-SEC-002;
+  PK-MODEL-045, -057, -061, -062; PK-CONT-012, -022.
+- Files: `mcp/handlers.py`, `mcp/endpoint.py`; tests
+  `tests/unit/mcp/test_endpoint.py`.
+- Readings (E-02, F-06): `arguments` absent is `{}`; `arguments` that
+  is not an object (also `null`) is a tool result with
+  `invalid-argument`; a missing or non-string tool `name` is -32602
+  `unknown-tool` (a name that is not a plain identifier is not echoed);
+  a failure of `resources/*` or `prompts/*` with a usage diagnostic is
+  -32602, with any other diagnostic (a blocked state) -32603. Both are
+  outside the code enum of `rpc-error.schema.json` only for -32601 and
+  -32603.
+- F-01 tests: a 300 KiB valid draft validates; a 1.5 MiB draft and the
+  deep, wide, and long-string drafts give one `security.limit-exceeded`
+  each as a tool result; a message over `mcp.max-request-bytes` is
+  -32600 `request-too-large`.
+
+### WP3-11 Scheduler and limits
+
+- Requirements: PK-MCP-040, -041, -071; PK-SEC-017, -019, -020.
+- Files: `mcp/scheduler.py`; tests `tests/unit/mcp/test_scheduler.py`.
+- Readings (N-15): one thread per admitted request; a request over the
+  limit gets -32000 at once; a watchdog calls `Scheduler.tick()` every
+  50 ms, which answers -32001 at the deadline and sets the cancel flag;
+  a cancelled request (`notifications/cancelled`) gets no response; a
+  second request with the `id` of a running one is -32600
+  `invalid-argument`. Values below 1 cannot reach the scheduler
+  (range-checked configuration) and are raised to 1 if they do.
+- Not done: no test hook slows assembly (journey 11 is PK1-P5); the
+  timeout is tested with a fake timer and blocking fake operations.
+
+### WP3-12 Serve command and `get context`
+
+- Requirements: PK-MCP-001, -002, -043, -051, -077; PK-CLI-007, -040,
+  -041; PK-PROD-005.
+- Files: `mcp/stdio.py`, `mcp/serve.py`, `adapters/pin_static.py`,
+  `cli/table.py`, `cli/main.py`, `cli/render/text.py`,
+  `ontology/source/release.json` (stub list), tests
+  `tests/unit/mcp/test_stdio_process.py` (real processes, raw lines and
+  the SDK client on both protocol versions), `tests/fakes/mcpclient.py`.
+- Deviations: the request mapping stays in `cli/main.py` (there is no
+  `cli/requests.py` in the P2 code); `core/operations/unavailable.py`
+  is unchanged, the stub list is release data: `get context` and `mcp
+  serve` left it and `mcp serve --http` (PK1-P5) entered it.
+- `get context` selects the repository root like every repository
+  command and carries `root` and `revision` (integration note of
+  2026-11-11); outside a repository it fails with `cli.root-not-found`.
+- Start (N-10, F-11): `cli.main` builds the context once; a usage
+  error, a missing root, a root that is no working copy, an invalid
+  `processkit.toml`, an unreadable operator file, or an unknown
+  `--profile` refuses the start with the CLI's exit code and nothing on
+  standard output. A declared upstream does not refuse the start.
+- End (N-25): exit code 0 at end of input after the admitted requests
+  were answered, and on SIGTERM or SIGINT without further answers.
+- E-03 with the real server: `ClientSession.call_tool` of the SDK
+  (2.3.0) fails with "Invalid schema for tool list: Unresolvable"; every
+  other SDK call works on both protocol versions. The test pins this
+  outcome so a change is noticed.
+- Smoke test by hand (`python -m processkit mcp serve --stdio` in a
+  temporary Git repository): initialize, `tools/list`, every tool,
+  resources, prompts, health, unknown tool, unknown method, unparsable
+  and oversized lines; every result validated against the frozen
+  schemas; `get context -o json` data and diagnostics equal the tool
+  result; `git status` empty and no `.processkit/` afterwards.
+
+Tests after wave 4: `uv run pytest -q` 490 passed; ruff and the
+generator check clean.

@@ -179,8 +179,14 @@ def run_tool(ctx: Context, tool: str, given: Mapping[str, Any]):
 class ServingBackend:
     """The use cases of a serving session over one base context."""
 
+    tools = TOOLS
+
     def __init__(self, base: Context, schemas: Mapping[str, Any]) -> None:
         self._base = base
+        self._schemas = schemas
+
+    def use_schemas(self, schemas: Mapping[str, Any]) -> None:
+        """Set the published input schema of each tool."""
         self._schemas = schemas
 
     def load(self, fs: FileSystem, git: GitReader) -> Loaded:

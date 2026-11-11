@@ -71,6 +71,31 @@ def _listing(data: Mapping[str, Any], wide: bool) -> str:
     return out
 
 
+def _context(data: Mapping[str, Any]) -> str:
+    """Entries with their match bases, then what was left out."""
+    rows = [["NAME", "NAMESPACE", "KIND", "TRUST", "BASIS"]]
+    for entry in data["items"]:
+        ref = entry["ref"]
+        basis = ", ".join(
+            b["type"] + (f" {b['value']}" if "value" in b else "")
+            for b in entry["basis"]
+        )
+        rows.append(
+            [ref["name"], ref["namespace"], ref["kind"], entry["trust"], basis]
+        )
+    out = _table(rows)
+    for left in data["excluded"]["items"]:
+        ref = left["ref"]
+        out += (
+            f"excluded ({left['reason']}): "
+            f"{ref['kind']}/{ref['namespace']}/{ref['name']}\n"
+        )
+    pinned = data["excluded"].get("pinned")
+    if pinned:
+        out += f"excluded by the pinned profiles: {pinned['count']}\n"
+    return out
+
+
 def render(result: OperationResult, command: str, wide: bool) -> str:
     """Text of a result for standard output."""
     data = result.data
@@ -86,6 +111,8 @@ def render(result: OperationResult, command: str, wide: bool) -> str:
             )
     elif command == "get" and data:
         out = _listing(data, wide)
+    elif command == "get context" and data:
+        out = _context(data)
     elif command == "validate" and data and "items" in data:
         out = "".join(
             f"{row['status']['validation']['outcome']} "
