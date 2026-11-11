@@ -197,10 +197,10 @@ def test_project_configuration_cannot_set_a_request_limit(cli, git, gov):
                    "\n[mcp]\nmax-request-bytes = 1\n")
     git.commit_all(gov, "project limit")
     result = cli("config", "view", "-o", "json", cwd=gov)
-    h2.expect_error(result, "cli.config-unknown-key", 1)
+    h2.expect_error(result, "cli.config-forbidden-key", 1)
     served = cli("mcp", "serve", "--stdio", cwd=gov)
     assert served.returncode == 1, served.stderr
-    assert "cli.config-unknown-key" in served.stderr
+    assert "cli.config-forbidden-key" in served.stderr
     assert served.stdout.strip() == ""
 
 

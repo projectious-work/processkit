@@ -321,7 +321,6 @@ INVALID = [
     {"paths": ["./"]},
     {"paths": [""]},
     {"paths": ["context/\u0000"]},
-    {"profiles": ["Service"]},
     {"profiles": "service"},
     {"task": 7},
     {"task": "x" * 4097},
@@ -353,6 +352,10 @@ def test_unknown_profile_argument_fails(cli, gov, server):
     assert found["category"] == "usage"
     assert found["scope"] == "invocation"
     assert found["nextAction"] == "fix-invocation"
+    assert "profile" in found["evidence"]
+    # A name that fails the profile pattern is not a known profile.
+    found = server.fail("get_context", hm.UNKNOWN_PROFILE,
+                        profiles=["Service"])
     assert "profile" in found["evidence"]
     result = cli("get", "context", "--task", hm.TASK, "--profile",
                  "service", "--profile", "marketing", "-o", "json",

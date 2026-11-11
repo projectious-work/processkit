@@ -81,6 +81,7 @@ harness lacks; **ambiguous** = the contract does not fix the observable
 | mcp-context-serving/J10 variant (b) and step 2 (`GET /healthz`) | P4, P5 |
 | mcp-context-serving/J11: slowed request, three concurrent slowed requests, HTTP statuses, interleaved calls of A and B | harness (test hook), P5 |
 | mcp-context-serving/J12 (all) | P8 |
+| mcp-context-serving/J11 step 3: `[mcp]` `max-request-bytes` in `processkit.toml` fails with `cli.config-unknown-key` | contract defect, pending mcp-context-serving@v2: the test asserts `cli.config-forbidden-key` (security@v1 PK-SEC-019, interim reading N-01) |
 | content-kinds/J2 steps 1 and 2 (an agent drafts the process from natural language) | harness: no agent; the worked example is used as the draft |
 | content-kinds/J9 over MCP | not handed over; Documents are read over MCP only in security/J4 |
 | cli/J13 step 1 (`create container`) | interim reading: Containers are written as files |
