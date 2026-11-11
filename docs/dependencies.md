@@ -10,4 +10,7 @@ and PK-SEC-031 require. `uv.lock` pins every version and digest.
 | `pyyaml` | Event stream of YAML front matter; the safe subset, YAML 1.2 core scalar typing, and duplicate-key rejection are built on the events | MIT | 2026-11-11 |
 
 Development-only dependencies (`[dependency-groups].dev`): `pytest`,
-`ruff`.
+`ruff`, and `mcp` (the MCP Python SDK, used only by the unit tests as an
+independent client of `processkit mcp serve --stdio`). No module under
+`src/` imports `mcp`; an architecture test enforces this. The SDK brings
+an HTTP stack into the development environment only.

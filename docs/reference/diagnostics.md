@@ -73,6 +73,7 @@ the exit code; see [exit codes](exit-codes.md).
 | `mcp-context-serving.request-too-large` | usage | error | server | fix-invocation | mcp-context-serving@v1 |
 | `mcp-context-serving.unknown-profile` | usage | error | invocation | fix-invocation | mcp-context-serving@v1 |
 | `mcp-context-serving.unknown-tool` | usage | error | invocation | fix-invocation | mcp-context-serving@v1 |
+| `mcp-context-serving.working-copy-changing` | environment | error | repository | rerun | interim (PK1-P3 verification V-06); not part of any contract |
 | `ontology.annotation-count` | validation | error | item | fix-content | ontology@v1 |
 | `ontology.annotation-key` | validation | error | item | fix-content | ontology@v1 |
 | `ontology.annotation-value` | validation | error | item | fix-content | ontology@v1 |

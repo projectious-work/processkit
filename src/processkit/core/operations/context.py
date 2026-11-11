@@ -122,6 +122,7 @@ class Context:
 
     def for_request(self, **changes: Any) -> Context:
         """A context of one request: own diagnostics, shared services."""
+        changes.setdefault("config_diagnostics", list(self.config_diagnostics))
         return replace(self, diagnostics=[], **changes)
 
     def log(
