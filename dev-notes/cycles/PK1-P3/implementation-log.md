@@ -84,3 +84,68 @@ directories to `tests/unit/`, as in PK1-P2).
 Tests after wave 0: `uv run pytest -q` 380 passed; `ruff format --check`
 and `ruff check` clean on `src`, `tools`, `tests/unit`, `tests/fakes`;
 `tools/generate.py --check` clean; `uv lock --check` clean.
+
+## Wave 1 — building blocks (WP3-02, WP3-03, WP3-09)
+
+### WP3-02 Snapshot and generations
+
+- Requirements: PK-MCP-042, PK-MCP-092, PK-STORE-003.
+- Files: `core/serving/snapshot.py` (`SnapshotManager`, `Served`,
+  `Loaded`, `RecordingFileSystem`, `ReadOnlyFileSystem`, `FrozenGit`),
+  `core/operations/serve.py` (`load_state`), `adapters/probe_local.py`,
+  `core/operations/context.py` (`read_project` split out of
+  `select_repository`), `core/operations/repository.py` (a request's
+  snapshot is returned by `open_snapshot`); tests
+  `tests/unit/serving/test_snapshot.py` (fakes and a real Git
+  repository).
+- Deviations: `core/serving` may not import `core/operations` (P2
+  layer order), so the manager takes the load function as a parameter
+  and `load_state` lives in `core/operations/serve.py`.
+  `core/repository/revision.py` is unchanged.
+- Readings: a blocked state (working copy gone, invalid
+  `processkit.toml`, unfetched upstream) is a `Served` without a
+  snapshot; a missing `processkit.toml` after start fails the check
+  `project-configuration` with `cli.root-not-found`. F-14: the
+  no-upstream adapter reports `lock` passed without a lock file and
+  unavailable with one, and `upstreams-fetched` failed with
+  `cli.upstream-not-fetched` for a declared upstream.
+- Risk: the Git state is read from `HEAD`, the reference it names,
+  `packed-refs`, and `index`; a reference changed through a symbolic
+  chain of more than one level is seen only through `HEAD` or the index.
+
+### WP3-03 Arguments, normalization, profiles
+
+- Requirements: PK-MCP-053, -056, -061, -074, -075, -076, -078, -090;
+  PK-CONT-019.
+- Files: `core/serving/arguments.py`, `core/serving/profiles.py`; tests
+  `test_arguments.py`, `test_profiles.py`.
+- Reading of E-01 as built: `arguments.check` rejects only what an
+  untyped caller can get wrong (unknown argument, missing argument,
+  JSON type) with `invalid-argument`. Every rule a CLI invocation can
+  break too is applied in the shared operation, so both interfaces
+  report one code: `task`, `profiles`, `paths`, `kinds`, and `level` of
+  `get_context` in `normalize_context` (`invalid-argument`); patterns
+  of `name`, `namespace`, `kind`, `cursor`, `selector`, `section`, and
+  `concept` by the operation that owns the more specific code.
+- `profiles.pin_partition` is the single owner of the pin exclusion
+  (F-07), with the N-04 corner tested.
+
+### WP3-09 Protocol layer
+
+- Requirements: PK-MCP-058, -066, -081; PK-SEC-004, -021, -022.
+- Files: `mcp/jsonrpc.py`, `mcp/framing.py`, `mcp/protocol.py`,
+  `mcp/results.py`, `mcp/manifest.py`; tests
+  `tests/unit/mcp/test_protocol_layer.py` (transcripts of both protocol
+  versions).
+- Readings (E-02, F-06, N-14): a second `initialize` and a request
+  before `initialize` are -32600 `invalid-argument`; a request `id`
+  that is null, a float, or a boolean is -32600 `security.malformed-
+  input`; duplicate object members are -32700. A final line without a
+  line end is served. The lifecycle does not wait for
+  `notifications/initialized`.
+- Not done: the texts of the two MCP revisions were not fetched (no
+  network use in this track); the error code of a missing resource or
+  prompt stays -32602 `item-not-found` as the amendment allows.
+
+Tests after wave 1: `uv run pytest -q` 422 passed; ruff and the
+generator check clean.

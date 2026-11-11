@@ -69,8 +69,14 @@ def open_snapshot(
     fs: FileSystem | None = None,
     needs_upstreams: bool = True,
 ) -> Opened:
-    """Load, validate, and attribute the repository (offline)."""
+    """Load, validate, and attribute the repository (offline).
+
+    Within a serving request the snapshot of the request is returned,
+    so one request sees one generation (invariant I-14)."""
     assert ctx.root is not None
+    if ctx.request is not None and draft is None and fs is None:
+        state = ctx.request.state
+        return Opened(state.snapshot, list(state.loaded.blocking))
     missing = missing_upstreams(ctx) if needs_upstreams else []
     if missing:
         return Opened(None, missing)

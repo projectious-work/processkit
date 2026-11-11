@@ -267,6 +267,17 @@ def select_repository(
             catalog.make("storage.not-a-working-copy", root=root)
         )
         return False
+    return read_project(ctx, for_init=for_init)
+
+
+def read_project(ctx: Context, *, for_init: bool = False) -> bool:
+    """Load ``processkit.toml`` of the selected root into ``ctx``.
+
+    Returns whether the command may run; diagnostics go to ``ctx``.
+    """
+    catalog = ctx.catalog
+    root = ctx.root
+    assert root is not None
     config_path = paths.join(root, FILE_NAME)
     if ctx.fs.lstat(config_path) is None:
         return for_init

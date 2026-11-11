@@ -1,0 +1,285 @@
+"""One immutable snapshot per generation (PK-MCP-042, PK-MCP-092;
+invariant I-14).
+
+``SnapshotManager.current()`` is called at the start of every request.
+It compares the metadata stamps of every input the last load touched
+and loads again only when one moved. A load reads the repository
+through a memoizing, read-only filesystem, so everything a request
+reads later (for example for a draft) belongs to the same state.
+"""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from processkit.core.config.project import ProjectConfig
+from processkit.core.kernel import jcs
+from processkit.core.kernel.diagnostics import Diagnostic
+from processkit.core.kernel.digest import sha256_digest
+from processkit.core.ports import (
+    PASSED,
+    CheckOutcome,
+    FileStat,
+    FileSystem,
+    GitReader,
+    GitStatus,
+    Stamp,
+    WorkingCopyProbe,
+)
+from processkit.core.repository.itemset import Snapshot
+
+MAX_LOADS = 3
+
+
+class ReadOnlyFileSystem:
+    """A ``FileSystem`` whose write methods raise (invariant I-19)."""
+
+    def __init__(self, inner: FileSystem) -> None:
+        self._inner = inner
+
+    def cwd(self) -> str:
+        return self._inner.cwd()
+
+    def lstat(self, path: str) -> FileStat | None:
+        return self._inner.lstat(path)
+
+    def stat(self, path: str) -> FileStat | None:
+        return self._inner.stat(path)
+
+    def read_bytes(self, path: str, limit: int) -> bytes:
+        return self._inner.read_bytes(path, limit)
+
+    def list_dir(self, path: str) -> list[str]:
+        return self._inner.list_dir(path)
+
+    def real_path(self, path: str) -> str:
+        return self._inner.real_path(path)
+
+    def make_dirs(self, path: str) -> None:
+        raise PermissionError("the serving filesystem is read-only")
+
+    def write_atomic(self, path: str, data: bytes) -> None:
+        raise PermissionError("the serving filesystem is read-only")
+
+
+class RecordingFileSystem(ReadOnlyFileSystem):
+    """Remembers every answer and stamps each path before its first
+    use, so the answers and the stamps describe one state."""
+
+    def __init__(self, inner: FileSystem, probe: WorkingCopyProbe) -> None:
+        super().__init__(inner)
+        self._probe = probe
+        self._lock = threading.Lock()
+        self._memo: dict[tuple[str, str, int], tuple[bool, Any]] = {}
+        self.stamps: dict[str, Stamp] = {}
+        self.sealed = False
+
+    def _ask(self, method: str, path: str, limit: int = 0) -> Any:
+        key = (method, path, limit)
+        with self._lock:
+            known = self._memo.get(key)
+            if known is None:
+                if not self.sealed and path not in self.stamps:
+                    self.stamps[path] = self._probe.stamp(path)
+                inner = getattr(self._inner, method)
+                try:
+                    value = inner(path, limit) if limit else inner(path)
+                    known = (True, value)
+                except OSError as error:
+                    known = (False, error)
+                self._memo[key] = known
+        if not known[0]:
+            raise known[1]
+        value = known[1]
+        return list(value) if isinstance(value, list) else value
+
+    def lstat(self, path: str) -> FileStat | None:
+        return self._ask("lstat", path)
+
+    def stat(self, path: str) -> FileStat | None:
+        return self._ask("stat", path)
+
+    def read_bytes(self, path: str, limit: int) -> bytes:
+        return self._ask("read_bytes", path, limit)
+
+    def list_dir(self, path: str) -> list[str]:
+        return self._ask("list_dir", path)
+
+    def real_path(self, path: str) -> str:
+        return self._ask("real_path", path)
+
+    def seal(self) -> str:
+        """Stop stamping and return the digest of everything read
+        (the internal source digest of baseline N-16)."""
+        with self._lock:
+            self.sealed = True
+            rows = []
+            for (method, path, _), (fine, value) in self._memo.items():
+                if method == "read_bytes":
+                    shown = sha256_digest(value) if fine else "unreadable"
+                elif method == "list_dir":
+                    shown = "\n".join(value) if fine else "unreadable"
+                elif method == "lstat":
+                    shown = value.kind if fine and value else "absent"
+                else:
+                    continue
+                rows.append([method, path, shown])
+        return sha256_digest(jcs.canonical_bytes(sorted(rows)))
+
+
+class FrozenGit:
+    """Git facts read once per snapshot."""
+
+    def __init__(self, inner: GitReader) -> None:
+        self._inner = inner
+        self._lock = threading.Lock()
+        self._memo: dict[tuple[Any, ...], Any] = {}
+
+    def _ask(self, key: tuple[Any, ...], read: Callable[[], Any]) -> Any:
+        with self._lock:
+            if key not in self._memo:
+                self._memo[key] = read()
+            return self._memo[key]
+
+    def toplevel(self, directory: str) -> str | None:
+        return self._ask(
+            ("toplevel", directory), lambda: self._inner.toplevel(directory)
+        )
+
+    def head_commit(self, root: str) -> str | None:
+        return self._ask(("head", root), lambda: self._inner.head_commit(root))
+
+    def status(
+        self, root: str, paths: Sequence[str] | None = None
+    ) -> GitStatus:
+        key = ("status", root, None if paths is None else tuple(paths))
+        return self._ask(key, lambda: self._inner.status(root, paths))
+
+
+@dataclass(frozen=True)
+class Loaded:
+    """What one load of the repository gives. Without ``snapshot`` the
+    state is blocked and ``blocking`` says why (baseline N-10)."""
+
+    snapshot: Snapshot | None
+    blocking: tuple[Diagnostic, ...] = ()
+    project: ProjectConfig = field(default_factory=ProjectConfig)
+    project_bytes: bytes | None = None
+    notices: tuple[Diagnostic, ...] = ()
+    working_copy: CheckOutcome = CheckOutcome(PASSED)
+    configuration: CheckOutcome = CheckOutcome(PASSED)
+    lock: CheckOutcome = CheckOutcome(PASSED)
+    upstreams: CheckOutcome = CheckOutcome(PASSED)
+
+
+@dataclass(frozen=True)
+class Served:
+    """The state every result of one request is taken from."""
+
+    root: str
+    loaded: Loaded
+    fs: FileSystem
+    git: GitReader
+    source_digest: str
+    stamps: Mapping[str, Stamp]
+    repository: Stamp
+    serial: int
+
+    @property
+    def snapshot(self) -> Snapshot | None:
+        return self.loaded.snapshot
+
+    @property
+    def generation(self) -> str | None:
+        snapshot = self.loaded.snapshot
+        return snapshot.generation if snapshot else None
+
+    @property
+    def revision(self) -> Mapping[str, Any] | None:
+        snapshot = self.loaded.snapshot
+        return snapshot.revision if snapshot else None
+
+    @property
+    def known_profiles(self) -> tuple[str, ...]:
+        """Profiles of the serving repository (PK-MCP-090); PK1-P4
+        adds those of the locked upstreams."""
+        return tuple(self.loaded.project.profiles)
+
+    @property
+    def racy(self) -> bool:
+        return self.repository.racy or any(
+            stamp.racy for stamp in self.stamps.values()
+        )
+
+
+Load = Callable[[FileSystem, GitReader], Loaded]
+
+
+class SnapshotManager:
+    """Holds the current snapshot; one load at a time (single flight)."""
+
+    def __init__(
+        self,
+        fs: FileSystem,
+        git: GitReader,
+        probe: WorkingCopyProbe,
+        root: str,
+        load: Load,
+    ) -> None:
+        self._fs = fs
+        self._git = git
+        self._probe = probe
+        self._root = root
+        self._load = load
+        self._lock = threading.Lock()
+        self._served: Served | None = None
+        self.loads = 0
+
+    def current(self) -> Served:
+        """The snapshot of a request that starts now."""
+        with self._lock:
+            served = self._served
+            if served is not None and not self._moved(served, strict=True):
+                return served
+            for _ in range(MAX_LOADS):
+                served = self._read()
+                if not self._moved(served, strict=False):
+                    break
+            assert served is not None
+            self._served = served
+            return served
+
+    def _read(self) -> Served:
+        repository = self._probe.repository(self._root)
+        fs = RecordingFileSystem(self._fs, self._probe)
+        git = FrozenGit(self._git)
+        loaded = self._load(fs, git)
+        digest = fs.seal()
+        self.loads += 1
+        return Served(
+            root=self._root,
+            loaded=loaded,
+            fs=fs,
+            git=git,
+            source_digest=digest,
+            stamps=dict(fs.stamps),
+            repository=repository,
+            serial=self.loads,
+        )
+
+    def _moved(self, served: Served, strict: bool) -> bool:
+        """Whether an input changed since ``served`` was stamped. With
+        ``strict`` a racy stamp counts as a change (baseline N-17)."""
+        if strict and served.racy:
+            return True
+        now = self._probe.repository(self._root)
+        if now.state != served.repository.state or (strict and now.racy):
+            return True
+        for path, stamp in served.stamps.items():
+            now = self._probe.stamp(path)
+            if now.state != stamp.state or (strict and now.racy):
+                return True
+        return False
