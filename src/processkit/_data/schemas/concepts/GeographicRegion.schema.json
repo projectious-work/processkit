@@ -1,0 +1,26 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/concepts/GeographicRegion.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "$ref": "https://schemas.projectious.work/processkit/v1/concepts/Location.schema.json"
+    },
+    {
+      "properties": {
+        "spec": {
+          "properties": {
+            "discriminator": {
+              "const": "GeographicRegion"
+            }
+          },
+          "required": [
+            "discriminator",
+            "regionCode"
+          ]
+        }
+      }
+    }
+  ],
+  "description": "A Location that is a country or a subdivision of one.",
+  "title": "GeographicRegion"
+}

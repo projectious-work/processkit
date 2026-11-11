@@ -1,0 +1,23 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Risk.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Proposition.schema.json"
+    },
+    {
+      "properties": {
+        "discriminator": {
+          "const": "Risk"
+        }
+      },
+      "required": [
+        "discriminator",
+        "likelihood",
+        "impact"
+      ]
+    }
+  ],
+  "description": "A Proposition about an uncertain event that would harm the work if it happened.",
+  "title": "Risk"
+}

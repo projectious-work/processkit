@@ -1,0 +1,62 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/concepts/ScopePlan.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A plan that lists the work inside one Scope.",
+  "properties": {
+    "apiVersion": {
+      "const": "processkit.projectious.work/v1"
+    },
+    "kind": {
+      "const": "ScopePlan"
+    },
+    "metadata": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/resource-metadata.schema.json"
+    },
+    "spec": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "description": "What the item is for. Informational; absent means none.",
+          "maxLength": 600,
+          "minLength": 1,
+          "type": "string"
+        },
+        "items": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Composition.schema.json",
+          "description": "The definitions that the planned work follows."
+        },
+        "lifecycle": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Lifecycle.schema.json"
+        },
+        "owner": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Ownership.schema.json"
+        },
+        "scope": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Identity.schema.json",
+          "description": "The Container with the discriminator Scope."
+        },
+        "title": {
+          "description": "Human-readable title.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "scope",
+        "owner"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "ScopePlan",
+  "type": "object"
+}

@@ -1,0 +1,12 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Binding",
+  "metadata": {
+    "name": "related-to-example"
+  },
+  "spec": {
+    "relation": "related-to",
+    "subject": "Policy/code-review",
+    "target": "Gate/merge-approval"
+  }
+}

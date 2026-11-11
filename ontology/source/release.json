@@ -1,0 +1,23 @@
+{
+  "ontologyVersion": "1.0.0",
+  "contentApiVersions": [
+    "processkit.projectious.work/v1"
+  ],
+  "mcpProtocolVersions": [
+    "2025-06-18",
+    "2025-11-25"
+  ],
+  "mcpToolContractVersion": "mcp.processkit.projectious.work/v1",
+  "resultContractVersion": "cli.processkit.projectious.work/v1",
+  "lockFormatVersion": "lock.processkit.projectious.work/v1",
+  "unstampedSourceCommit": "0000000000000000000000000000000000000000",
+  "laterPhaseCommands": {
+    "get context": "PK1-P3",
+    "mcp serve": "PK1-P3",
+    "lock": "PK1-P4",
+    "fetch": "PK1-P4",
+    "auth whoami": "PK1-P5",
+    "auth can-i": "PK1-P5",
+    "migrate": "PK1-P7"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/ProgramIncrement.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A fixed planning period of several Iterations in which an ART delivers together.",
+  "properties": {
+    "end": {
+      "format": "date",
+      "type": "string"
+    },
+    "iterations": {
+      "default": [],
+      "items": {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+    },
+    "start": {
+      "format": "date",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "start",
+    "end"
+  ],
+  "title": "ProgramIncrement",
+  "type": "object"
+}

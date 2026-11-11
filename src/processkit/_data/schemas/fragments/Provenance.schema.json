@@ -1,0 +1,33 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Provenance.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Origin of an item, after the W3C PROV terms wasDerivedFrom and wasAttributedTo. Absent derivedFrom equals the default, the empty list: the item is original. An absent attributedTo means the author is not stated.",
+  "properties": {
+    "attributedTo": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+    },
+    "derivedFrom": {
+      "default": [],
+      "items": {
+        "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Identity.schema.json"
+      },
+      "maxItems": 64,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "source": {
+      "description": "Where the item came from: a URI or a path.",
+      "maxLength": 2048,
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "source"
+  ],
+  "title": "Provenance",
+  "type": "object"
+}

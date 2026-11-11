@@ -1,0 +1,13 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Container",
+  "metadata": {
+    "name": "platform-team"
+  },
+  "spec": {
+    "discriminator": "Team",
+    "lifecycle": "active",
+    "owner": "Engineering Manager",
+    "title": "Platform team"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Uniqueness.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Members whose combined value must be unique. An absent scope equals the default, namespace. An empty list of keys is not allowed.",
+  "properties": {
+    "keys": {
+      "items": {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 16,
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "scope": {
+      "default": "namespace",
+      "enum": [
+        "namespace",
+        "repository"
+      ]
+    }
+  },
+  "required": [
+    "keys"
+  ],
+  "title": "Uniqueness",
+  "type": "object"
+}

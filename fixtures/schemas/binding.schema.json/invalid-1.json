@@ -1,0 +1,15 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Binding",
+  "metadata": {
+    "name": "grant"
+  },
+  "spec": {
+    "relation": "grants-role",
+    "subject": {
+      "name": "alice",
+      "principal": "User"
+    },
+    "target": "Role/reader"
+  }
+}

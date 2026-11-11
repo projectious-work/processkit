@@ -1,0 +1,26 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/concepts/Disposition.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "$ref": "https://schemas.projectious.work/processkit/v1/concepts/Capability.schema.json"
+    },
+    {
+      "properties": {
+        "spec": {
+          "properties": {
+            "discriminator": {
+              "const": "Disposition"
+            }
+          },
+          "required": [
+            "discriminator",
+            "trait"
+          ]
+        }
+      }
+    }
+  ],
+  "description": "A Capability that is a lasting tendency to behave in a certain way, such as a personality trait of an agent.",
+  "title": "Disposition"
+}

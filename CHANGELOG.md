@@ -7,6 +7,18 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+
+- The v1 application core and CLI for roadmap phases PK1-P1 and PK1-P2
+  (`src/processkit`, pre-release): the published ontology registry with
+  90 concepts, schemas, templates, and discriminator fixtures as
+  release-owned package data; validation of content and drafts with coded
+  diagnostics; and the commands `init`, `create`, `apply`, `validate`,
+  `format`, `get`, `describe`, `api-resources`, `explain`, `config view`,
+  and `version` with `-o json|yaml|name|wide`. Commands of later phases
+  parse their arguments and report that they are not available yet.
+  Generated reference pages are in `docs/reference/`.
+
 ### Changed
 
 - Host release builds (`scripts/build-host-artifact.sh`) also check that

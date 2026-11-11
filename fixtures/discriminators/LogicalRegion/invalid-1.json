@@ -1,0 +1,15 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Location",
+  "metadata": {
+    "name": "logical-region-example"
+  },
+  "spec": {
+    "discriminator": [
+      "LogicalRegion",
+      "Site"
+    ],
+    "regionId": "eu-central-1",
+    "title": "Primary cloud region"
+  }
+}

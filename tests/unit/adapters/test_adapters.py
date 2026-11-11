@@ -1,0 +1,153 @@
+"""Local adapters against a real directory and a real Git repository."""
+
+from __future__ import annotations
+
+import os
+import stat
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from fakes.gitrepo import git
+from processkit.adapters.fs_local import LocalFileSystem
+from processkit.adapters.git_cli import GitCli
+from processkit.adapters.release_data import PackageReleaseData
+from processkit.core.ports import (
+    DIRECTORY,
+    FILE,
+    LINK,
+    SPECIAL,
+    AtomicReplaceError,
+)
+
+FS = LocalFileSystem()
+
+
+def leftovers(directory: Path) -> list[str]:
+    return [p.name for p in directory.rglob(".*processkit-tmp-*")]
+
+
+@pytest.mark.req("PK-STORE-020", "PK-STORE-058")
+def test_write_atomic_creates_and_keeps_mode(tmp_path: Path) -> None:
+    target = tmp_path / "a.json"
+    FS.write_atomic(str(target), b"one")
+    assert target.read_bytes() == b"one"
+    os.chmod(target, 0o640)
+    FS.write_atomic(str(target), b"two")
+    assert target.read_bytes() == b"two"
+    assert stat.S_IMODE(target.stat().st_mode) == 0o640
+    assert leftovers(tmp_path) == []
+
+
+@pytest.mark.req("PK-STORE-059")
+def test_failed_replace_leaves_destination_and_no_temporary(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "dir"
+    target.mkdir()
+    (target / "keep").write_text("x", encoding="utf-8")
+    with pytest.raises(AtomicReplaceError):
+        FS.write_atomic(str(target), b"data")
+    assert (target / "keep").read_text("utf-8") == "x"
+    assert leftovers(tmp_path) == []
+    with pytest.raises(OSError):
+        FS.write_atomic(str(tmp_path / "missing" / "a"), b"data")
+
+
+def test_stat_kinds_and_bounded_read(tmp_path: Path) -> None:
+    (tmp_path / "f").write_bytes(b"0123456789")
+    os.symlink(tmp_path / "f", tmp_path / "l")
+    os.mkfifo(tmp_path / "p")
+    assert FS.lstat(str(tmp_path / "f")).kind == FILE
+    assert FS.lstat(str(tmp_path / "l")).kind == LINK
+    assert FS.stat(str(tmp_path / "l")).kind == FILE
+    assert FS.lstat(str(tmp_path / "p")).kind == SPECIAL
+    assert FS.lstat(str(tmp_path)).kind == DIRECTORY
+    assert FS.lstat(str(tmp_path / "none")) is None
+    assert FS.lstat(str(tmp_path)).device == os.stat(tmp_path).st_dev
+    assert FS.read_bytes(str(tmp_path / "f"), 4) == b"01234"
+    assert FS.real_path(str(tmp_path / "l")) == os.path.realpath(tmp_path / "f")
+    assert FS.list_dir(str(tmp_path)) == ["f", "l", "p"]
+    with pytest.raises(OSError):
+        FS.read_bytes(str(tmp_path / "p"), 4)
+
+
+def snapshot(root: Path) -> dict[str, bytes]:
+    out = {}
+    for name in ("index", "HEAD", "config"):
+        out[name] = (root / ".git" / name).read_bytes()
+    out["refs"] = git(root, "for-each-ref").encode()
+    return out
+
+
+@pytest.mark.req("PK-STORE-040", "PK-CLI-006")
+def test_git_reader_facts_and_no_state_change(repo: Path) -> None:
+    reader = GitCli()
+    (repo / ".gitignore").write_text("ignored.txt\n", encoding="utf-8")
+    git(repo, "add", ".gitignore")
+    git(repo, "commit", "-q", "-m", "ignore")
+    (repo / "sub").mkdir()
+    (repo / "sub" / "new.txt").write_text("n", encoding="utf-8")
+    (repo / "ignored.txt").write_text("i", encoding="utf-8")
+    (repo / "README.md").write_text("changed\n", encoding="utf-8")
+    (repo / "staged.txt").write_text("s", encoding="utf-8")
+    git(repo, "add", "staged.txt")
+    before = snapshot(repo)
+    top = reader.toplevel(str(repo / "sub"))
+    assert os.path.realpath(top) == os.path.realpath(repo)
+    assert (
+        reader.head_commit(str(repo)) == git(repo, "rev-parse", "HEAD").strip()
+    )
+    status = reader.status(str(repo))
+    assert status.untracked == {"sub/new.txt"}
+    assert status.unstaged == {"README.md"}
+    assert status.staged == {"staged.txt"}
+    assert status.ignored == frozenset()
+    only = reader.status(str(repo), ["ignored.txt", ".gitignore"])
+    assert only.dirty("ignored.txt") and not only.dirty(".gitignore")
+    assert not reader.status(str(repo), []).all_paths()
+    assert snapshot(repo) == before
+
+
+def test_git_reader_without_commit_and_outside(git_env: Path) -> None:
+    reader = GitCli()
+    fresh = git_env / "fresh"
+    fresh.mkdir()
+    git(fresh, "init", "-q")
+    assert reader.head_commit(str(fresh)) is None
+    outside = git_env / "plain"
+    outside.mkdir()
+    assert reader.toplevel(str(outside)) is None
+
+
+def test_linked_worktree_is_its_own_toplevel(repo: Path, git_env: Path) -> None:
+    linked = git_env / "linked"
+    git(repo, "worktree", "add", "-q", str(linked), "-b", "other")
+    top = GitCli().toplevel(str(linked))
+    assert os.path.realpath(top) == os.path.realpath(linked)
+
+
+@pytest.mark.req("PK-SEC-015", "PK-CLI-017")
+def test_git_argument_vector_has_no_shell(repo: Path, monkeypatch) -> None:
+    seen = []
+    real = subprocess.run
+
+    def record(command, **kwargs):
+        seen.append((command, kwargs))
+        return real(command, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", record)
+    GitCli().status(str(repo), ["a b; rm -rf x"])
+    command, kwargs = seen[0]
+    assert isinstance(command, list) and not kwargs.get("shell")
+    assert command[:2] == ["git", "--no-optional-locks"]
+    assert kwargs["env"]["GIT_OPTIONAL_LOCKS"] == "0"
+    assert kwargs["env"]["GIT_TERMINAL_PROMPT"] == "0"
+
+
+def test_release_data_reads_packaged_files() -> None:
+    data = PackageReleaseData()
+    assert data.read("release.json").startswith(b"{")
+    names = data.names("templates")
+    assert "templates/standard.template.json" in names

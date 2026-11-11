@@ -1,0 +1,2814 @@
+{
+  "basis": "agent-proposal (N-08): descriptions and schemas without a frozen source await owner sign-off",
+  "concepts": [
+    {
+      "name": "State",
+      "class": "T",
+      "side": "definition",
+      "description": "A named condition that an item of work can be in.",
+      "relations": [],
+      "schema": {
+        "description": "Name of one state, in kebab-case. A state has no default: a member of this type is either present with a name or absent; null and the empty string are not allowed.",
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+        "maxLength": 63
+      }
+    },
+    {
+      "name": "Transition",
+      "class": "T",
+      "side": "definition",
+      "description": "An allowed move from one State to another, optionally protected by a Guard.",
+      "relations": [],
+      "schema": {
+        "description": "One allowed move between two states. An absent guard means the move is always allowed; null is not allowed.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "$ref": "fragments/State.schema.json"
+          },
+          "to": {
+            "$ref": "fragments/State.schema.json"
+          },
+          "guard": {
+            "$ref": "fragments/Guard.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "StateMachine",
+      "class": "T",
+      "side": "definition",
+      "description": "A set of States with an initial State and the Transitions allowed between them.",
+      "relations": [],
+      "schema": {
+        "description": "States, the initial state, and the allowed transitions. Absent transitions equal the default, the empty list: no state can be left. An empty list of states is not allowed.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "initial",
+          "states"
+        ],
+        "properties": {
+          "initial": {
+            "$ref": "fragments/State.schema.json"
+          },
+          "states": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "fragments/State.schema.json"
+            }
+          },
+          "transitions": {
+            "type": "array",
+            "maxItems": 256,
+            "default": [],
+            "items": {
+              "$ref": "fragments/Transition.schema.json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Lifecycle",
+      "class": "T",
+      "side": "definition",
+      "description": "The stage of a definition between its proposal and its retirement.",
+      "relations": [],
+      "schema": {
+        "description": "Lifecycle stage of a definition. There is no default stage: where a schema makes the member optional, absent means the stage is not stated, which differs from every listed stage. An absent reason means none was given.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stage"
+        ],
+        "properties": {
+          "stage": {
+            "enum": [
+              "proposed",
+              "active",
+              "retired"
+            ]
+          },
+          "reason": {
+            "description": "Why the definition is in this stage.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          }
+        }
+      }
+    },
+    {
+      "name": "Constraint",
+      "class": "T",
+      "side": "definition",
+      "description": "A rule that content or work must satisfy, with the severity of a violation.",
+      "relations": [],
+      "schema": {
+        "description": "One rule in plain language. An absent severity equals the default, error.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule"
+        ],
+        "properties": {
+          "rule": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "severity": {
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "default": "error"
+          }
+        }
+      }
+    },
+    {
+      "name": "Guard",
+      "class": "T",
+      "side": "definition",
+      "description": "A condition that must hold before a Transition or a Gate lets work pass.",
+      "relations": [],
+      "schema": {
+        "description": "A condition in plain language. An absent list of evidence equals the default, the empty list: no evidence is asked for.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "condition"
+        ],
+        "properties": {
+          "condition": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "evidence": {
+            "description": "What shows that the condition holds.",
+            "type": "array",
+            "maxItems": 16,
+            "default": [],
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Identity",
+      "class": "T",
+      "side": "definition",
+      "description": "The typed name by which one item refers to another: its kind, its optional namespace, and its name.",
+      "relations": [],
+      "schema": {
+        "description": "A typed reference, <kind>/<name> or <kind>/<namespace>/<name>. An omitted namespace means the root Container. A reference has no default; null and the empty string are not allowed.",
+        "type": "string",
+        "pattern": "^[A-Z][A-Za-z0-9]*/([a-z][a-z0-9]*(?:-[a-z0-9]+)*/)?[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+        "maxLength": 230
+      }
+    },
+    {
+      "name": "Versioning",
+      "class": "T",
+      "side": "definition",
+      "description": "The semantic version that tells readers how a definition has changed.",
+      "relations": [],
+      "schema": {
+        "description": "Semantic version MAJOR.MINOR.PATCH. A version has no default: where a schema makes the member optional, absent means the definition is not versioned.",
+        "type": "string",
+        "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+        "maxLength": 32
+      }
+    },
+    {
+      "name": "Ownership",
+      "class": "T",
+      "side": "definition",
+      "description": "The accountable person, role, or team of an item.",
+      "relations": [],
+      "schema": {
+        "description": "Accountable person, role, or team, as free text or a typed reference. An owner has no default; the empty string and null are not allowed, so an item is owned or the member is absent.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      }
+    },
+    {
+      "name": "Immutability",
+      "class": "T",
+      "side": "definition",
+      "description": "The rule that says whether an item may change after it is accepted.",
+      "relations": [],
+      "schema": {
+        "description": "How an accepted item may change. Absent equals the default, mutable.",
+        "enum": [
+          "mutable",
+          "append-only",
+          "immutable"
+        ],
+        "default": "mutable"
+      }
+    },
+    {
+      "name": "Schema",
+      "class": "T",
+      "side": "definition",
+      "description": "The formal description of the shape that content must have.",
+      "relations": [],
+      "schema": {
+        "description": "A JSON Schema, named by its URI or given inline; exactly one of the two members is present. An empty inline object is a schema that accepts everything, which differs from an absent schema.",
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "maxProperties": 1,
+        "properties": {
+          "uri": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 2048
+          },
+          "inline": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "name": "Composition",
+      "class": "T",
+      "side": "definition",
+      "description": "The assembly of an item from other named items.",
+      "relations": [],
+      "schema": {
+        "description": "Typed references to the parts of an item, in authored order. Absent means the item is not composed; an empty list is not allowed.",
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 256,
+        "uniqueItems": true,
+        "items": {
+          "$ref": "fragments/Identity.schema.json"
+        }
+      }
+    },
+    {
+      "name": "Inheritance",
+      "class": "T",
+      "side": "definition",
+      "description": "The derivation of a definition from a base definition that it extends or replaces.",
+      "relations": [],
+      "schema": {
+        "description": "The base definition and how it is used. Absent means the definition stands alone. An absent mode equals the default, extend.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "base"
+        ],
+        "properties": {
+          "base": {
+            "$ref": "fragments/Identity.schema.json"
+          },
+          "mode": {
+            "enum": [
+              "extend",
+              "replace"
+            ],
+            "default": "extend"
+          }
+        }
+      }
+    },
+    {
+      "name": "Uniqueness",
+      "class": "T",
+      "side": "definition",
+      "description": "The rule that says which values must not repeat, and within which scope.",
+      "relations": [],
+      "schema": {
+        "description": "Members whose combined value must be unique. An absent scope equals the default, namespace. An empty list of keys is not allowed.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "keys"
+        ],
+        "properties": {
+          "keys": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "scope": {
+            "enum": [
+              "namespace",
+              "repository"
+            ],
+            "default": "namespace"
+          }
+        }
+      }
+    },
+    {
+      "name": "Interface",
+      "class": "T",
+      "side": "definition",
+      "description": "The named inputs and outputs through which something is used.",
+      "relations": [],
+      "schema": {
+        "description": "Named inputs and outputs. Absent inputs or outputs equal the default, the empty list: nothing is taken or returned.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "inputs": {
+            "type": "array",
+            "maxItems": 64,
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/parameter"
+            }
+          },
+          "outputs": {
+            "type": "array",
+            "maxItems": 64,
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/parameter"
+            }
+          }
+        },
+        "$defs": {
+          "parameter": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 63
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 600
+              },
+              "required": {
+                "description": "Absent equals the default, true.",
+                "type": "boolean",
+                "default": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "ValidationMode",
+      "class": "T",
+      "side": "definition",
+      "description": "The strictness with which a rule is applied: enforced, reported, or switched off.",
+      "relations": [],
+      "schema": {
+        "description": "How a rule is applied. Absent equals the default, enforce. off differs from absent: it switches the rule off explicitly.",
+        "enum": [
+          "enforce",
+          "report",
+          "off"
+        ],
+        "default": "enforce"
+      }
+    },
+    {
+      "name": "Provenance",
+      "class": "T",
+      "side": "definition",
+      "description": "The origin of an item: where it came from and what it was derived from.",
+      "relations": [],
+      "schema": {
+        "description": "Origin of an item, after the W3C PROV terms wasDerivedFrom and wasAttributedTo. Absent derivedFrom equals the default, the empty list: the item is original. An absent attributedTo means the author is not stated.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "description": "Where the item came from: a URI or a path.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "derivedFrom": {
+            "type": "array",
+            "maxItems": 64,
+            "uniqueItems": true,
+            "default": [],
+            "items": {
+              "$ref": "fragments/Identity.schema.json"
+            }
+          },
+          "attributedTo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    {
+      "name": "Visibility",
+      "class": "T",
+      "side": "definition",
+      "description": "The audience of an item, expressed only through labels and access control.",
+      "relations": [],
+      "schema": {
+        "description": "The audience, as a label selector that access rules use. It hides nothing by itself. Absent means no audience is stated; the empty selector differs: it selects every item.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "selector"
+        ],
+        "properties": {
+          "selector": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        }
+      }
+    },
+    {
+      "name": "Cardinality",
+      "class": "T",
+      "side": "definition",
+      "description": "The number of items that may stand on each side of a relation.",
+      "relations": [],
+      "schema": {
+        "description": "How many subjects and targets a relation allows. Cardinality has no default; absent means it is not stated.",
+        "enum": [
+          "one-to-one",
+          "many-to-one",
+          "one-to-many",
+          "many-to-many"
+        ]
+      }
+    },
+    {
+      "name": "Labeling",
+      "class": "T",
+      "side": "definition",
+      "description": "The selectable key and value pairs by which items are grouped and found.",
+      "relations": [],
+      "schema": {
+        "description": "Label keys and values with the syntax of metadata.labels. Absent and the empty map both mean no labels. A key with the empty string as value is a present label with an empty value. null is not allowed.",
+        "type": "object",
+        "maxProperties": 64,
+        "propertyNames": {
+          "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$",
+          "maxLength": 317
+        },
+        "additionalProperties": {
+          "type": "string",
+          "pattern": "^([A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?)?$"
+        }
+      }
+    },
+    {
+      "name": "Actor",
+      "class": "P",
+      "side": "instance",
+      "sideRule": "identity is consumed from authenticators (access-control@v1); definitions name Roles or owners, not stored Actors",
+      "description": "A person, agent, or system that acts.",
+      "relations": [],
+      "schema": {
+        "required": [
+          "identifier"
+        ],
+        "properties": {
+          "identifier": {
+            "description": "The identifier that an authenticator asserts.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "type": {
+            "enum": [
+              "person",
+              "agent",
+              "system"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "Artifact",
+      "class": "P",
+      "side": "definition",
+      "sideRule": "stored only as a governance document matched by a declared document source (content-kinds@v1 Document); work outputs are instances and are not stored",
+      "description": "A document or another product of work. processkit stores an Artifact only when it is a governance document.",
+      "relations": [],
+      "schema": {
+        "required": [
+          "title",
+          "source"
+        ],
+        "properties": {
+          "title": {
+            "description": "Human-readable title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "description": "What the item is for. Informational; absent means none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "mediaType": {
+            "description": "Media type, for example text/markdown.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 127
+          },
+          "source": {
+            "$ref": "fragments/Provenance.schema.json"
+          },
+          "immutability": {
+            "$ref": "fragments/Immutability.schema.json"
+          },
+          "version": {
+            "$ref": "fragments/Versioning.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "Binding",
+      "class": "P",
+      "side": "definition",
+      "description": "A typed relation between a subject and a target, stored as an item.",
+      "relations": [],
+      "schema": {
+        "wraps": "https://schemas.projectious.work/processkit/v1/binding.schema.json"
+      }
+    },
+    {
+      "name": "Capability",
+      "class": "P",
+      "side": "definition",
+      "description": "Something that a role, a skill, or a service is able to do.",
+      "relations": [],
+      "schema": {
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "description": "Human-readable title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "description": "What the item is for. Informational; absent means none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "discriminator": {
+            "description": "Capability discriminator. Absent means an ability to do something.",
+            "enum": [
+              "Disposition"
+            ]
+          },
+          "interface": {
+            "$ref": "fragments/Interface.schema.json"
+          },
+          "trait": {
+            "description": "Disposition only: the trait, for example openness.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63
+          },
+          "level": {
+            "description": "Disposition only: how strongly the trait is expressed. Absent means the level is not stated.",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          }
+        },
+        "dependentSchemas": {
+          "trait": {
+            "properties": {
+              "discriminator": {
+                "const": "Disposition"
+              }
+            },
+            "required": [
+              "discriminator"
+            ]
+          },
+          "level": {
+            "properties": {
+              "discriminator": {
+                "const": "Disposition"
+              }
+            },
+            "required": [
+              "discriminator"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "Channel",
+      "class": "P",
+      "side": "definition",
+      "description": "A path over which people and agents exchange messages.",
+      "relations": [],
+      "schema": {
+        "required": [
+          "title",
+          "medium"
+        ],
+        "properties": {
+          "title": {
+            "description": "Human-readable title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "description": "What the item is for. Informational; absent means none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "medium": {
+            "description": "For example chat, email, or meeting.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63
+          },
+          "visibility": {
+            "$ref": "fragments/Visibility.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "Command",
+      "class": "P",
+      "side": "instance",
+      "description": "A request to carry out one action.",
+      "relations": [],
+      "schema": {
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63
+          },
+          "issuedBy": {
+            "description": "The Actor that issued the command.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "arguments": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "name": "Container",
+      "class": "P",
+      "side": "definition",
+      "description": "An organizational scope that owns items and acts as their namespace.",
+      "relations": [
+        {
+          "type": "hierarchy",
+          "as": "subject"
+        },
+        {
+          "type": "hierarchy",
+          "as": "target"
+        },
+        {
+          "type": "ownership-link",
+          "as": "target"
+        },
+        {
+          "type": "position",
+          "as": "target"
+        }
+      ],
+      "schema": {
+        "wraps": "https://schemas.projectious.work/processkit/v1/container.schema.json"
+      }
+    },
+    {
+      "name": "Event",
+      "class": "P",
+      "side": "instance",
+      "description": "Something that happened at a point in time.",
+      "relations": [],
+      "schema": {
+        "required": [
+          "type",
+          "occurredAt"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "subject": {
+            "description": "What the event is about.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 230
+          }
+        }
+      }
+    },
+    {
+      "name": "Gate",
+      "class": "P",
+      "side": "definition",
+      "description": "A checkpoint that work passes only when its conditions hold.",
+      "relations": [],
+      "schema": {
+        "required": [
+          "title",
+          "guard"
+        ],
+        "properties": {
+          "title": {
+            "description": "Human-readable title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "description": "What the item is for. Informational; absent means none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "guard": {
+            "$ref": "fragments/Guard.schema.json"
+          },
+          "transition": {
+            "description": "The move that the gate protects. Absent means the gate is not tied to one transition.",
+            "$ref": "fragments/Transition.schema.json"
+          },
+          "constraints": {
+            "type": "array",
+            "maxItems": 64,
+            "default": [],
+            "items": {
+              "$ref": "fragments/Constraint.schema.json"
+            }
+          },
+          "validationMode": {
+            "$ref": "fragments/ValidationMode.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "Location",
+      "class": "P",
+      "side": "definition",
+      "description": "A place, physical or logical, where work happens or where something is kept.",
+      "relations": [],
+      "schema": {
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "description": "Human-readable title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "description": "What the item is for. Informational; absent means none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "discriminator": {
+            "description": "Location discriminator. Absent means a place that is described by its title only.",
+            "enum": [
+              "GeographicRegion",
+              "Site",
+              "Coordinate",
+              "LogicalRegion",
+              "Timezone"
+            ]
+          },
+          "regionCode": {
+            "description": "GeographicRegion only: ISO 3166 country or subdivision code.",
+            "type": "string",
+            "pattern": "^[A-Z]{2}(-[A-Z0-9]{1,3})?$"
+          },
+          "address": {
+            "description": "Site only: postal address.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "latitude": {
+            "description": "Coordinate only: degrees north, WGS 84.",
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "description": "Coordinate only: degrees east, WGS 84.",
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "regionId": {
+            "description": "LogicalRegion only: identifier of the region, for example a cloud region.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63
+          },
+          "tz": {
+            "description": "Timezone only: IANA time zone name.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$",
+            "maxLength": 63
+          }
+        },
+        "dependentSchemas": {
+          "regionCode": {
+            "properties": {
+              "discriminator": {
+                "const": "GeographicRegion"
+              }
+            },
+            "required": [
+              "discriminator"
+            ]
+          },
+          "address": {
+            "properties": {
+              "discriminator": {
+                "const": "Site"
+              }
+            },
+            "required": [
+              "discriminator"
+            ]
+          },
+          "latitude": {
+            "properties": {
+              "discriminator": {
+                "const": "Coordinate"
+              }
+            },
+            "required": [
+              "discriminator"
+            ]
+          },
+          "longitude": {
+            "properties": {
+              "discriminator": {
+                "const": "Coordinate"
+              }
+            },
+            "required": [
+              "discriminator"
+            ]
+          },
+          "regionId": {
+            "properties": {
+              "discriminator": {
+                "const": "LogicalRegion"
+              }
+            },
+            "required": [
+              "discriminator"
+            ]
+          },
+          "tz": {
+            "properties": {
+              "discriminator": {
+                "const": "Timezone"
+              }
+            },
+            "required": [
+              "discriminator"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "Note",
+      "class": "P",
+      "side": "instance",
+      "description": "A short free-text remark that someone attaches to work.",
+      "relations": [],
+      "schema": {
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "author": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "writtenAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    {
+      "name": "Outcome",
+      "class": "P",
+      "side": "instance",
+      "description": "The result that a piece of work achieved.",
+      "relations": [],
+      "schema": {
+        "required": [
+          "summary"
+        ],
+        "properties": {
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "result": {
+            "enum": [
+              "achieved",
+              "partially-achieved",
+              "not-achieved"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "Policy",
+      "class": "P",
+      "side": "definition",
+      "description": "A binding rule that says what must or must not be done.",
+      "relations": [],
+      "schema": {
+        "required": [
+          "title",
+          "statement",
+          "owner"
+        ],
+        "properties": {
+          "title": {
+            "description": "Human-readable title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "description": "What the item is for. Informational; absent means none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "statement": {
+            "description": "The rule in plain language.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "owner": {
+            "$ref": "fragments/Ownership.schema.json"
+          },
+          "constraints": {
+            "type": "array",
+            "maxItems": 64,
+            "default": [],
+            "items": {
+              "$ref": "fragments/Constraint.schema.json"
+            }
+          },
+          "validationMode": {
+            "$ref": "fragments/ValidationMode.schema.json"
+          },
+          "lifecycle": {
+            "$ref": "fragments/Lifecycle.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "Proposition",
+      "class": "P",
+      "side": "instance",
+      "description": "A statement about the world or the work that may be true or false.",
+      "relations": [],
+      "schema": {
+        "required": [
+          "statement"
+        ],
+        "properties": {
+          "statement": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "discriminator": {
+            "description": "Proposition discriminator. Absent means a plain statement.",
+            "enum": [
+              "Risk",
+              "Belief",
+              "WorldFact",
+              "WSJFEstimate",
+              "Assumption"
+            ]
+          },
+          "likelihood": {
+            "description": "Risk only.",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "impact": {
+            "description": "Risk only.",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "confidence": {
+            "description": "Belief only: degree of belief from 0 to 1.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "observedAt": {
+            "description": "WorldFact only.",
+            "type": "string",
+            "format": "date-time"
+          },
+          "costOfDelay": {
+            "description": "WSJFEstimate only.",
+            "type": "number",
+            "minimum": 0
+          },
+          "jobSize": {
+            "description": "WSJFEstimate only.",
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "reviewBy": {
+            "description": "Assumption only: the day by which it is checked.",
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "dependentSchemas": {
+          "likelihood": {
+            "properties": {
+              "discriminator": {
+                "const": "Risk"
+              }
+            },
+            "required": [
+              "discriminator"
+            ]
+          },
+          "impact": {
+            "properties": {
+              "discriminator": {
+                "const": "Risk"
+              }
+            },
+            "required": [
+              "discriminator"
+            ]
+          },
+          "confidence": {
+            "properties": {
+              "discriminator": {
+                "const": "Belief"
+              }
+            },
+            "required": [
+              "discriminator"
+            ]
+          },
+          "observedAt": {
+            "properties": {
+              "discriminator": {
+                "const": "WorldFact"
+              }
+            },
+            "required": [
+              "discriminator"
+            ]
+          },
+          "costOfDelay": {
+            "properties": {
+              "discriminator": {
+                "const": "WSJFEstimate"
+              }
+            },
+            "required": [
+              "discriminator"
+            ]
+          },
+          "jobSize": {
+            "properties": {
+              "discriminator": {
+                "const": "WSJFEstimate"
+              }
+            },
+            "required": [
+              "discriminator"
+            ]
+          },
+          "reviewBy": {
+            "properties": {
+              "discriminator": {
+                "const": "Assumption"
+              }
+            },
+            "required": [
+              "discriminator"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "Queue",
+      "class": "P",
+      "side": "definition",
+      "description": "An ordered place where work waits until someone takes it.",
+      "relations": [],
+      "schema": {
+        "required": [
+          "title",
+          "owner"
+        ],
+        "properties": {
+          "title": {
+            "description": "Human-readable title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "description": "What the item is for. Informational; absent means none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "owner": {
+            "$ref": "fragments/Ownership.schema.json"
+          },
+          "ordering": {
+            "description": "Absent equals the default, fifo.",
+            "enum": [
+              "fifo",
+              "priority"
+            ],
+            "default": "fifo"
+          },
+          "admits": {
+            "description": "States in which work may wait here. Absent means every state; an empty list is not allowed.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "fragments/State.schema.json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Record",
+      "class": "P",
+      "side": "instance",
+      "description": "A lasting account of something that was done, decided, or observed.",
+      "relations": [],
+      "schema": {
+        "required": [
+          "summary",
+          "recordedAt"
+        ],
+        "properties": {
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recordedBy": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        }
+      }
+    },
+    {
+      "name": "Recurrence",
+      "class": "P",
+      "side": "definition",
+      "description": "A rule that says when something repeats.",
+      "relations": [],
+      "schema": {
+        "required": [
+          "title",
+          "rule"
+        ],
+        "properties": {
+          "title": {
+            "description": "Human-readable title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "description": "What the item is for. Informational; absent means none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "rule": {
+            "description": "Recurrence rule in the RRULE syntax of RFC 5545.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "tz": {
+            "description": "IANA time zone name. Absent equals the default, UTC.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$",
+            "maxLength": 63,
+            "default": "UTC"
+          }
+        }
+      }
+    },
+    {
+      "name": "Resource",
+      "class": "P",
+      "side": "definition",
+      "description": "Something that work uses or consumes, such as a tool, a budget, or an environment.",
+      "relations": [],
+      "schema": {
+        "required": [
+          "title",
+          "owner"
+        ],
+        "properties": {
+          "title": {
+            "description": "Human-readable title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "description": "What the item is for. Informational; absent means none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "owner": {
+            "$ref": "fragments/Ownership.schema.json"
+          },
+          "labels": {
+            "$ref": "fragments/Labeling.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "Role",
+      "class": "P",
+      "side": "definition",
+      "description": "A named set of responsibilities that a person or an agent can hold.",
+      "relations": [
+        {
+          "type": "grants-role",
+          "as": "target"
+        },
+        {
+          "type": "ownership-link",
+          "as": "target"
+        },
+        {
+          "type": "position",
+          "as": "subject"
+        }
+      ],
+      "schema": {
+        "wraps": "https://schemas.projectious.work/processkit/v1/role.schema.json"
+      }
+    },
+    {
+      "name": "Skill",
+      "class": "P",
+      "side": "definition",
+      "description": "A packaged set of instructions that tells an agent how to do one kind of task.",
+      "relations": [],
+      "schema": {
+        "wraps": "https://schemas.projectious.work/processkit/v1/skill.schema.json"
+      }
+    },
+    {
+      "name": "Specification",
+      "class": "P",
+      "side": "definition",
+      "description": "A precise statement of what something must be or do.",
+      "relations": [],
+      "schema": {
+        "required": [
+          "title",
+          "version"
+        ],
+        "properties": {
+          "title": {
+            "description": "Human-readable title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "description": "What the item is for. Informational; absent means none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "version": {
+            "$ref": "fragments/Versioning.schema.json"
+          },
+          "owner": {
+            "$ref": "fragments/Ownership.schema.json"
+          },
+          "lifecycle": {
+            "$ref": "fragments/Lifecycle.schema.json"
+          },
+          "schema": {
+            "$ref": "fragments/Schema.schema.json"
+          },
+          "inheritance": {
+            "$ref": "fragments/Inheritance.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "WorkItem",
+      "class": "P",
+      "side": "instance",
+      "description": "A unit of work that someone plans, does, and finishes.",
+      "relations": [],
+      "schema": {
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "type": {
+            "description": "For example story, task, or defect.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63
+          },
+          "state": {
+            "$ref": "fragments/State.schema.json"
+          },
+          "owner": {
+            "$ref": "fragments/Ownership.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "Risk",
+      "class": "D",
+      "side": "instance",
+      "description": "A Proposition about an uncertain event that would harm the work if it happened.",
+      "parent": "Proposition",
+      "relations": [],
+      "schema": {
+        "required": [
+          "likelihood",
+          "impact"
+        ]
+      }
+    },
+    {
+      "name": "Belief",
+      "class": "D",
+      "side": "instance",
+      "description": "A Proposition that an actor holds to be true with a stated confidence.",
+      "parent": "Proposition",
+      "relations": [],
+      "schema": {
+        "required": [
+          "confidence"
+        ]
+      }
+    },
+    {
+      "name": "WorldFact",
+      "class": "D",
+      "side": "instance",
+      "description": "A Proposition that was observed to be true in the world.",
+      "parent": "Proposition",
+      "relations": []
+    },
+    {
+      "name": "WSJFEstimate",
+      "class": "D",
+      "side": "instance",
+      "description": "A Proposition that estimates the cost of delay and the size of a job, for ranking by weighted shortest job first.",
+      "parent": "Proposition",
+      "relations": [],
+      "schema": {
+        "required": [
+          "costOfDelay",
+          "jobSize"
+        ]
+      }
+    },
+    {
+      "name": "Assumption",
+      "class": "D",
+      "side": "instance",
+      "description": "A Proposition that is taken as true for planning until it is checked.",
+      "parent": "Proposition",
+      "relations": []
+    },
+    {
+      "name": "GeographicRegion",
+      "class": "D",
+      "side": "definition",
+      "description": "A Location that is a country or a subdivision of one.",
+      "parent": "Location",
+      "relations": [],
+      "schema": {
+        "required": [
+          "regionCode"
+        ]
+      }
+    },
+    {
+      "name": "Site",
+      "class": "D",
+      "side": "definition",
+      "description": "A Location that is one building or campus with a postal address.",
+      "parent": "Location",
+      "relations": [],
+      "schema": {
+        "required": [
+          "address"
+        ]
+      }
+    },
+    {
+      "name": "Coordinate",
+      "class": "D",
+      "side": "definition",
+      "description": "A Location that is one point given by latitude and longitude.",
+      "parent": "Location",
+      "relations": [],
+      "schema": {
+        "required": [
+          "latitude",
+          "longitude"
+        ]
+      }
+    },
+    {
+      "name": "LogicalRegion",
+      "class": "D",
+      "side": "definition",
+      "description": "A Location that is a region of a technical system, such as a cloud region.",
+      "parent": "Location",
+      "relations": [],
+      "schema": {
+        "required": [
+          "regionId"
+        ]
+      }
+    },
+    {
+      "name": "Timezone",
+      "class": "D",
+      "side": "definition",
+      "description": "A Location that is a time zone.",
+      "parent": "Location",
+      "relations": [],
+      "schema": {
+        "required": [
+          "tz"
+        ]
+      }
+    },
+    {
+      "name": "Disposition",
+      "class": "D",
+      "side": "definition",
+      "description": "A Capability that is a lasting tendency to behave in a certain way, such as a personality trait of an agent.",
+      "parent": "Capability",
+      "relations": [],
+      "schema": {
+        "required": [
+          "trait"
+        ]
+      }
+    },
+    {
+      "name": "Portfolio",
+      "class": "D",
+      "side": "definition",
+      "description": "A Container that groups the investments of an organization.",
+      "parent": "Container",
+      "relations": [
+        {
+          "type": "hierarchy",
+          "as": "subject"
+        },
+        {
+          "type": "hierarchy",
+          "as": "target"
+        },
+        {
+          "type": "ownership-link",
+          "as": "target"
+        },
+        {
+          "type": "position",
+          "as": "target"
+        }
+      ]
+    },
+    {
+      "name": "ValueStream",
+      "class": "D",
+      "side": "definition",
+      "description": "A Container for the steps that deliver one kind of value to a customer.",
+      "parent": "Container",
+      "relations": [
+        {
+          "type": "hierarchy",
+          "as": "subject"
+        },
+        {
+          "type": "hierarchy",
+          "as": "target"
+        },
+        {
+          "type": "ownership-link",
+          "as": "target"
+        },
+        {
+          "type": "position",
+          "as": "target"
+        }
+      ]
+    },
+    {
+      "name": "ART",
+      "class": "D",
+      "side": "definition",
+      "description": "A Container for an agile release train: a team of teams that plans and delivers together.",
+      "parent": "Container",
+      "relations": [
+        {
+          "type": "hierarchy",
+          "as": "subject"
+        },
+        {
+          "type": "hierarchy",
+          "as": "target"
+        },
+        {
+          "type": "ownership-link",
+          "as": "target"
+        },
+        {
+          "type": "position",
+          "as": "target"
+        }
+      ]
+    },
+    {
+      "name": "Team",
+      "class": "D",
+      "side": "definition",
+      "description": "A Container for a long-lived group of people that owns work.",
+      "parent": "Container",
+      "relations": [
+        {
+          "type": "hierarchy",
+          "as": "subject"
+        },
+        {
+          "type": "hierarchy",
+          "as": "target"
+        },
+        {
+          "type": "ownership-link",
+          "as": "target"
+        },
+        {
+          "type": "position",
+          "as": "target"
+        }
+      ]
+    },
+    {
+      "name": "Project",
+      "class": "D",
+      "side": "definition",
+      "description": "A Container for a piece of work with a planned end.",
+      "parent": "Container",
+      "relations": [
+        {
+          "type": "hierarchy",
+          "as": "subject"
+        },
+        {
+          "type": "hierarchy",
+          "as": "target"
+        },
+        {
+          "type": "ownership-link",
+          "as": "target"
+        },
+        {
+          "type": "position",
+          "as": "target"
+        }
+      ]
+    },
+    {
+      "name": "Scope",
+      "class": "D",
+      "side": "definition",
+      "description": "A Container that sets the boundary of one piece of planned work.",
+      "parent": "Container",
+      "relations": [
+        {
+          "type": "hierarchy",
+          "as": "subject"
+        },
+        {
+          "type": "hierarchy",
+          "as": "target"
+        },
+        {
+          "type": "ownership-link",
+          "as": "target"
+        },
+        {
+          "type": "position",
+          "as": "target"
+        }
+      ]
+    },
+    {
+      "name": "Hierarchy",
+      "class": "D",
+      "side": "definition",
+      "description": "A Binding that places an item below a parent of the same kind.",
+      "parent": "Binding",
+      "relations": []
+    },
+    {
+      "name": "Position",
+      "class": "D",
+      "side": "definition",
+      "description": "A Binding that places a Role in a Container.",
+      "parent": "Binding",
+      "relations": []
+    },
+    {
+      "name": "ProvenanceLink",
+      "class": "D",
+      "side": "definition",
+      "description": "A Binding that names the item from which another item was derived.",
+      "parent": "Binding",
+      "relations": []
+    },
+    {
+      "name": "Correlation",
+      "class": "D",
+      "side": "definition",
+      "description": "A Binding that says two items are observed to vary together.",
+      "parent": "Binding",
+      "relations": []
+    },
+    {
+      "name": "Dependency",
+      "class": "D",
+      "side": "definition",
+      "description": "A Binding that says one item needs another.",
+      "parent": "Binding",
+      "relations": []
+    },
+    {
+      "name": "OwnershipLink",
+      "class": "D",
+      "side": "definition",
+      "description": "A Binding that names the Role or Container that owns an item.",
+      "parent": "Binding",
+      "relations": []
+    },
+    {
+      "name": "RelatedTo",
+      "class": "D",
+      "side": "definition",
+      "description": "A Binding that links two items without a stronger meaning.",
+      "parent": "Binding",
+      "relations": []
+    },
+    {
+      "name": "TeamMember",
+      "class": "C",
+      "side": "instance",
+      "description": "An Actor who holds a Role in a Team.",
+      "parts": [
+        "Actor",
+        "Team",
+        "Role",
+        "Position"
+      ],
+      "relations": [],
+      "schema": {
+        "required": [
+          "actor",
+          "team"
+        ],
+        "properties": {
+          "actor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "team": {
+            "$ref": "fragments/Identity.schema.json"
+          },
+          "role": {
+            "$ref": "fragments/Identity.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "DecisionRecord",
+      "class": "C",
+      "side": "definition",
+      "description": "The lasting account of one decision: its context, the options that were considered, and the outcome.",
+      "parts": [
+        "Artifact",
+        "Proposition",
+        "Provenance",
+        "Immutability"
+      ],
+      "relations": [],
+      "schema": {
+        "wraps": "https://schemas.projectious.work/processkit/v1/decision-record.schema.json"
+      }
+    },
+    {
+      "name": "LogEntry",
+      "class": "C",
+      "side": "instance",
+      "description": "One dated line in a log that records an Event.",
+      "parts": [
+        "Event",
+        "Record"
+      ],
+      "relations": [],
+      "schema": {
+        "required": [
+          "message",
+          "recordedAt"
+        ],
+        "properties": {
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "event": {
+            "description": "The type of the Event that is recorded.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63
+          }
+        }
+      }
+    },
+    {
+      "name": "Measurement",
+      "class": "C",
+      "side": "instance",
+      "description": "One measured value of a metric at a point in time.",
+      "parts": [
+        "Record",
+        "Outcome"
+      ],
+      "relations": [],
+      "schema": {
+        "required": [
+          "metric",
+          "value"
+        ],
+        "properties": {
+          "metric": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "value": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63
+          },
+          "measuredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    {
+      "name": "Archive",
+      "class": "C",
+      "side": "instance",
+      "description": "A set of Records that is kept unchanged after the work has ended.",
+      "parts": [
+        "Record",
+        "Location",
+        "Immutability"
+      ],
+      "relations": [],
+      "schema": {
+        "required": [
+          "records"
+        ],
+        "properties": {
+          "records": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 600
+            }
+          },
+          "archivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "immutability": {
+            "$ref": "fragments/Immutability.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "ProcessSpecification",
+      "class": "C",
+      "side": "definition",
+      "description": "A Specification of a process: its steps, roles, states, and gates.",
+      "parts": [
+        "Specification",
+        "StateMachine",
+        "Role",
+        "Gate",
+        "WorkItem"
+      ],
+      "relations": [],
+      "schema": {
+        "wraps": "https://schemas.projectious.work/processkit/v1/process-specification.schema.json"
+      }
+    },
+    {
+      "name": "GoalSpecification",
+      "class": "C",
+      "side": "definition",
+      "description": "A Specification of a goal and of the measures that show whether it is reached.",
+      "parts": [
+        "Specification",
+        "Outcome",
+        "Measurement",
+        "Ownership",
+        "Lifecycle"
+      ],
+      "relations": [],
+      "schema": {
+        "required": [
+          "title",
+          "statement",
+          "owner"
+        ],
+        "properties": {
+          "title": {
+            "description": "Human-readable title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "description": "What the item is for. Informational; absent means none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "statement": {
+            "description": "The goal in plain language.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "owner": {
+            "$ref": "fragments/Ownership.schema.json"
+          },
+          "measures": {
+            "description": "Names of the Measurements that show progress. Absent equals the default, the empty list.",
+            "type": "array",
+            "maxItems": 16,
+            "uniqueItems": true,
+            "default": [],
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "lifecycle": {
+            "$ref": "fragments/Lifecycle.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "Service",
+      "class": "C",
+      "side": "definition",
+      "description": "A Capability that an owner offers to others through a stated Interface.",
+      "parts": [
+        "Capability",
+        "Resource",
+        "Interface",
+        "Ownership",
+        "Versioning",
+        "Lifecycle",
+        "Composition"
+      ],
+      "relations": [],
+      "schema": {
+        "required": [
+          "title",
+          "owner",
+          "interface"
+        ],
+        "properties": {
+          "title": {
+            "description": "Human-readable title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "description": "What the item is for. Informational; absent means none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "owner": {
+            "$ref": "fragments/Ownership.schema.json"
+          },
+          "interface": {
+            "$ref": "fragments/Interface.schema.json"
+          },
+          "version": {
+            "$ref": "fragments/Versioning.schema.json"
+          },
+          "lifecycle": {
+            "$ref": "fragments/Lifecycle.schema.json"
+          },
+          "uses": {
+            "description": "Resources and Capabilities that the service is built from.",
+            "$ref": "fragments/Composition.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "RoleSpecification",
+      "class": "C",
+      "side": "definition",
+      "description": "A Specification of how a Role is filled: how many holders it has and what they must be able to do.",
+      "parts": [
+        "Specification",
+        "Role",
+        "Capability",
+        "Identity",
+        "Cardinality",
+        "Composition"
+      ],
+      "relations": [],
+      "schema": {
+        "required": [
+          "title",
+          "role"
+        ],
+        "properties": {
+          "title": {
+            "description": "Human-readable title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "description": "What the item is for. Informational; absent means none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "role": {
+            "description": "The Role that is specified.",
+            "$ref": "fragments/Identity.schema.json"
+          },
+          "holders": {
+            "description": "How holders relate to Containers, for example many-to-one when each holder fills the Role in one Container.",
+            "$ref": "fragments/Cardinality.schema.json"
+          },
+          "capabilities": {
+            "description": "Capabilities or Skills that a holder needs.",
+            "$ref": "fragments/Composition.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "GateSpecification",
+      "class": "C",
+      "side": "definition",
+      "description": "A Specification of the conditions and the evidence that a Gate asks for.",
+      "parts": [
+        "Specification",
+        "Gate",
+        "Guard",
+        "Constraint",
+        "ValidationMode",
+        "Identity"
+      ],
+      "relations": [],
+      "schema": {
+        "required": [
+          "title",
+          "gate",
+          "guard"
+        ],
+        "properties": {
+          "title": {
+            "description": "Human-readable title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "description": "What the item is for. Informational; absent means none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "gate": {
+            "description": "The Gate that is specified.",
+            "$ref": "fragments/Identity.schema.json"
+          },
+          "guard": {
+            "$ref": "fragments/Guard.schema.json"
+          },
+          "constraints": {
+            "type": "array",
+            "maxItems": 64,
+            "default": [],
+            "items": {
+              "$ref": "fragments/Constraint.schema.json"
+            }
+          },
+          "validationMode": {
+            "$ref": "fragments/ValidationMode.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "SchemaSpecification",
+      "class": "C",
+      "side": "definition",
+      "description": "A Specification of the shape of a kind of content, given as a Schema.",
+      "parts": [
+        "Specification",
+        "Schema",
+        "Versioning",
+        "Uniqueness",
+        "Immutability"
+      ],
+      "relations": [],
+      "schema": {
+        "required": [
+          "title",
+          "schema",
+          "version"
+        ],
+        "properties": {
+          "title": {
+            "description": "Human-readable title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "description": "What the item is for. Informational; absent means none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "schema": {
+            "$ref": "fragments/Schema.schema.json"
+          },
+          "version": {
+            "$ref": "fragments/Versioning.schema.json"
+          },
+          "uniqueness": {
+            "$ref": "fragments/Uniqueness.schema.json"
+          },
+          "immutability": {
+            "$ref": "fragments/Immutability.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "ScheduleSpecification",
+      "class": "C",
+      "side": "definition",
+      "description": "A Specification of when recurring work takes place.",
+      "parts": [
+        "Specification",
+        "Recurrence",
+        "Identity",
+        "Ownership"
+      ],
+      "relations": [],
+      "schema": {
+        "required": [
+          "title",
+          "recurrence"
+        ],
+        "properties": {
+          "title": {
+            "description": "Human-readable title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "description": "What the item is for. Informational; absent means none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "recurrence": {
+            "description": "The Recurrence that sets the rhythm.",
+            "$ref": "fragments/Identity.schema.json"
+          },
+          "owner": {
+            "$ref": "fragments/Ownership.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "TestSpecification",
+      "class": "C",
+      "side": "definition",
+      "description": "A Specification of the checks that show whether something meets its requirements.",
+      "parts": [
+        "Specification",
+        "Outcome",
+        "Identity",
+        "ValidationMode"
+      ],
+      "relations": [],
+      "schema": {
+        "required": [
+          "title",
+          "subject",
+          "cases"
+        ],
+        "properties": {
+          "title": {
+            "description": "Human-readable title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "description": "What the item is for. Informational; absent means none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "subject": {
+            "description": "The item that is tested.",
+            "$ref": "fragments/Identity.schema.json"
+          },
+          "cases": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 256,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "expectation"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "expectation": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 600
+                }
+              }
+            }
+          },
+          "validationMode": {
+            "$ref": "fragments/ValidationMode.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "ChannelSpecification",
+      "class": "C",
+      "side": "definition",
+      "description": "A Specification of how a Channel is used and who its audience is.",
+      "parts": [
+        "Specification",
+        "Channel",
+        "Identity",
+        "Visibility",
+        "Labeling"
+      ],
+      "relations": [],
+      "schema": {
+        "required": [
+          "title",
+          "channel"
+        ],
+        "properties": {
+          "title": {
+            "description": "Human-readable title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "description": "What the item is for. Informational; absent means none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "channel": {
+            "description": "The Channel that is specified.",
+            "$ref": "fragments/Identity.schema.json"
+          },
+          "visibility": {
+            "$ref": "fragments/Visibility.schema.json"
+          },
+          "labels": {
+            "$ref": "fragments/Labeling.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "QueueSpecification",
+      "class": "C",
+      "side": "definition",
+      "description": "A Specification of what a Queue admits and in which order work leaves it.",
+      "parts": [
+        "Specification",
+        "Queue",
+        "WorkItem",
+        "Identity",
+        "State"
+      ],
+      "relations": [],
+      "schema": {
+        "required": [
+          "title",
+          "queue"
+        ],
+        "properties": {
+          "title": {
+            "description": "Human-readable title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "description": "What the item is for. Informational; absent means none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "queue": {
+            "description": "The Queue that is specified.",
+            "$ref": "fragments/Identity.schema.json"
+          },
+          "workItemTypes": {
+            "description": "Types of WorkItem that the Queue admits. Absent means every type; an empty list is not allowed.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 63
+            }
+          },
+          "admits": {
+            "description": "States in which work may enter. Absent means every state; an empty list is not allowed.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "fragments/State.schema.json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "WorkItemTemplate",
+      "class": "C",
+      "side": "definition",
+      "description": "A reusable definition of a type of WorkItem: its states, its transitions, and its labels.",
+      "parts": [
+        "WorkItem",
+        "StateMachine",
+        "State",
+        "Transition",
+        "Labeling"
+      ],
+      "relations": [],
+      "schema": {
+        "required": [
+          "title",
+          "workItemType",
+          "stateMachine"
+        ],
+        "properties": {
+          "title": {
+            "description": "Human-readable title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "description": "What the item is for. Informational; absent means none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "workItemType": {
+            "description": "For example story, task, or defect.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63
+          },
+          "stateMachine": {
+            "$ref": "fragments/StateMachine.schema.json"
+          },
+          "labels": {
+            "description": "Labels that a WorkItem of this type starts with.",
+            "$ref": "fragments/Labeling.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "Migration",
+      "class": "C",
+      "side": "definition",
+      "description": "A definition of the steps that move content from one version of a Specification to the next.",
+      "parts": [
+        "Specification",
+        "Versioning",
+        "Provenance"
+      ],
+      "relations": [],
+      "schema": {
+        "required": [
+          "title",
+          "from",
+          "to",
+          "steps"
+        ],
+        "properties": {
+          "title": {
+            "description": "Human-readable title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "description": "What the item is for. Informational; absent means none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "from": {
+            "$ref": "fragments/Versioning.schema.json"
+          },
+          "to": {
+            "$ref": "fragments/Versioning.schema.json"
+          },
+          "source": {
+            "$ref": "fragments/Provenance.schema.json"
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 256,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 600
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "ScopePlan",
+      "class": "C",
+      "side": "definition",
+      "description": "A plan that lists the work inside one Scope.",
+      "parts": [
+        "Scope",
+        "WorkItem",
+        "Composition",
+        "Identity",
+        "Ownership",
+        "Lifecycle"
+      ],
+      "relations": [],
+      "schema": {
+        "required": [
+          "title",
+          "scope",
+          "owner"
+        ],
+        "properties": {
+          "title": {
+            "description": "Human-readable title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "description": "What the item is for. Informational; absent means none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "scope": {
+            "description": "The Container with the discriminator Scope.",
+            "$ref": "fragments/Identity.schema.json"
+          },
+          "owner": {
+            "$ref": "fragments/Ownership.schema.json"
+          },
+          "items": {
+            "description": "The definitions that the planned work follows.",
+            "$ref": "fragments/Composition.schema.json"
+          },
+          "lifecycle": {
+            "$ref": "fragments/Lifecycle.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "Roadmap",
+      "class": "C",
+      "side": "definition",
+      "description": "An ordered view of the ScopePlans and Releases that an organization intends to deliver.",
+      "parts": [
+        "ScopePlan",
+        "Release",
+        "Composition",
+        "Ownership",
+        "Lifecycle"
+      ],
+      "relations": [],
+      "schema": {
+        "required": [
+          "title",
+          "owner",
+          "plans"
+        ],
+        "properties": {
+          "title": {
+            "description": "Human-readable title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "description": "What the item is for. Informational; absent means none.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "owner": {
+            "$ref": "fragments/Ownership.schema.json"
+          },
+          "plans": {
+            "description": "The ScopePlans, in intended order.",
+            "$ref": "fragments/Composition.schema.json"
+          },
+          "lifecycle": {
+            "$ref": "fragments/Lifecycle.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "ProgramIncrement",
+      "class": "C",
+      "side": "instance",
+      "description": "A fixed planning period of several Iterations in which an ART delivers together.",
+      "parts": [
+        "Iteration",
+        "ART"
+      ],
+      "relations": [],
+      "schema": {
+        "required": [
+          "name",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "start": {
+            "type": "string",
+            "format": "date"
+          },
+          "end": {
+            "type": "string",
+            "format": "date"
+          },
+          "iterations": {
+            "type": "array",
+            "uniqueItems": true,
+            "default": [],
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Iteration",
+      "class": "C",
+      "side": "instance",
+      "description": "A short, fixed period in which a team completes a set of WorkItems.",
+      "parts": [
+        "WorkItem",
+        "Recurrence",
+        "Team"
+      ],
+      "relations": [],
+      "schema": {
+        "required": [
+          "name",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "start": {
+            "type": "string",
+            "format": "date"
+          },
+          "end": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      }
+    },
+    {
+      "name": "Release",
+      "class": "C",
+      "side": "instance",
+      "description": "A version of a product that was made available to its users.",
+      "parts": [
+        "Artifact",
+        "Versioning",
+        "Record"
+      ],
+      "relations": [],
+      "schema": {
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "$ref": "fragments/Versioning.schema.json"
+          },
+          "releasedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "notes": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        }
+      }
+    },
+    {
+      "name": "Discussion",
+      "class": "C",
+      "side": "instance",
+      "description": "An exchange of Notes between Actors on one topic.",
+      "parts": [
+        "Note",
+        "Actor",
+        "Channel"
+      ],
+      "relations": [],
+      "schema": {
+        "required": [
+          "topic"
+        ],
+        "properties": {
+          "topic": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "participants": {
+            "type": "array",
+            "uniqueItems": true,
+            "default": [],
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          "channel": {
+            "description": "The Channel on which it takes place.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 230
+          }
+        }
+      }
+    },
+    {
+      "name": "EvaluationRun",
+      "class": "C",
+      "side": "instance",
+      "description": "One execution of a TestSpecification with its Measurements and its Outcome.",
+      "parts": [
+        "TestSpecification",
+        "Measurement",
+        "Outcome"
+      ],
+      "relations": [],
+      "schema": {
+        "required": [
+          "specification",
+          "startedAt"
+        ],
+        "properties": {
+          "specification": {
+            "$ref": "fragments/Identity.schema.json"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "result": {
+            "enum": [
+              "passed",
+              "failed",
+              "inconclusive"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

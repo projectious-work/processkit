@@ -1,0 +1,12 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Location",
+  "metadata": {
+    "name": "geographic-region-example"
+  },
+  "spec": {
+    "discriminator": "GeographicRegion",
+    "regionCode": "DE",
+    "title": "European Union member Germany"
+  }
+}

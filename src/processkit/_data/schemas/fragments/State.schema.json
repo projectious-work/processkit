@@ -1,0 +1,9 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/State.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Name of one state, in kebab-case. A state has no default: a member of this type is either present with a name or absent; null and the empty string are not allowed.",
+  "maxLength": 63,
+  "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+  "title": "State",
+  "type": "string"
+}

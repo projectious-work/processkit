@@ -1,0 +1,18 @@
+{
+  "files": [
+    {
+      "layer": "operator",
+      "loaded": false,
+      "path": null
+    }
+  ],
+  "values": [
+    {
+      "key": "logging.level",
+      "origin": null,
+      "redacted": false,
+      "source": "default",
+      "value": "warning"
+    }
+  ]
+}

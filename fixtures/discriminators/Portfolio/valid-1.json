@@ -1,0 +1,13 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Container",
+  "metadata": {
+    "name": "digital-products"
+  },
+  "spec": {
+    "discriminator": "Portfolio",
+    "lifecycle": "active",
+    "owner": "Head of Portfolio",
+    "title": "Digital products"
+  }
+}

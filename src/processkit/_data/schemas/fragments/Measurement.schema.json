@@ -1,0 +1,31 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Measurement.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One measured value of a metric at a point in time.",
+  "properties": {
+    "measuredAt": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "metric": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+    },
+    "unit": {
+      "maxLength": 63,
+      "minLength": 1,
+      "type": "string"
+    },
+    "value": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "metric",
+    "value"
+  ],
+  "title": "Measurement",
+  "type": "object"
+}

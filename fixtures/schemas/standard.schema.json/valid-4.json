@@ -1,0 +1,25 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Standard",
+  "metadata": {
+    "labels": {
+      "area": "replace-with-area"
+    },
+    "name": "git-branching"
+  },
+  "spec": {
+    "overrides": {
+      "effect": "amend",
+      "name": "x",
+      "reason": "r",
+      "ruleLevels": [
+        {
+          "level": "SHOULD",
+          "rule": "GB-001"
+        }
+      ],
+      "upstream": "c",
+      "version": "1.0.0"
+    }
+  }
+}

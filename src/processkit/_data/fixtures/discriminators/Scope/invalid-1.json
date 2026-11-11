@@ -1,0 +1,16 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Container",
+  "metadata": {
+    "name": "checkout-redesign"
+  },
+  "spec": {
+    "discriminator": [
+      "Scope",
+      "Portfolio"
+    ],
+    "lifecycle": "active",
+    "owner": "Product Owner",
+    "title": "Checkout redesign"
+  }
+}

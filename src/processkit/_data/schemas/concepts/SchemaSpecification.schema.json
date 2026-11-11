@@ -1,0 +1,60 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/concepts/SchemaSpecification.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A Specification of the shape of a kind of content, given as a Schema.",
+  "properties": {
+    "apiVersion": {
+      "const": "processkit.projectious.work/v1"
+    },
+    "kind": {
+      "const": "SchemaSpecification"
+    },
+    "metadata": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/resource-metadata.schema.json"
+    },
+    "spec": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "description": "What the item is for. Informational; absent means none.",
+          "maxLength": 600,
+          "minLength": 1,
+          "type": "string"
+        },
+        "immutability": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Immutability.schema.json"
+        },
+        "schema": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Schema.schema.json"
+        },
+        "title": {
+          "description": "Human-readable title.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "uniqueness": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Uniqueness.schema.json"
+        },
+        "version": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Versioning.schema.json"
+        }
+      },
+      "required": [
+        "title",
+        "schema",
+        "version"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "SchemaSpecification",
+  "type": "object"
+}

@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "action": "create",
+      "digest_after": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "digest_before": null,
+      "path": "a/b.json"
+    }
+  ],
+  "confirmationRequired": false,
+  "inputs": [
+    {
+      "digest": null,
+      "path": "a.json"
+    }
+  ],
+  "operation": "format",
+  "release": "1.0.0",
+  "root": ""
+}

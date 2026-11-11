@@ -1,0 +1,72 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/concepts/GoalSpecification.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A Specification of a goal and of the measures that show whether it is reached.",
+  "properties": {
+    "apiVersion": {
+      "const": "processkit.projectious.work/v1"
+    },
+    "kind": {
+      "const": "GoalSpecification"
+    },
+    "metadata": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/resource-metadata.schema.json"
+    },
+    "spec": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "description": "What the item is for. Informational; absent means none.",
+          "maxLength": 600,
+          "minLength": 1,
+          "type": "string"
+        },
+        "lifecycle": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Lifecycle.schema.json"
+        },
+        "measures": {
+          "default": [],
+          "description": "Names of the Measurements that show progress. Absent equals the default, the empty list.",
+          "items": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 16,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "owner": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Ownership.schema.json"
+        },
+        "statement": {
+          "description": "The goal in plain language.",
+          "maxLength": 600,
+          "minLength": 1,
+          "type": "string"
+        },
+        "title": {
+          "description": "Human-readable title.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "statement",
+        "owner"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "GoalSpecification",
+  "type": "object"
+}

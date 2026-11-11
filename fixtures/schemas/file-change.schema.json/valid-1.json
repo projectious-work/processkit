@@ -1,0 +1,6 @@
+{
+  "action": "create",
+  "digest_after": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "digest_before": null,
+  "path": "a/b.json"
+}

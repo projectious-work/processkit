@@ -1,0 +1,16 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Labeling.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": {
+    "pattern": "^([A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?)?$",
+    "type": "string"
+  },
+  "description": "Label keys and values with the syntax of metadata.labels. Absent and the empty map both mean no labels. A key with the empty string as value is a present label with an empty value. null is not allowed.",
+  "maxProperties": 64,
+  "propertyNames": {
+    "maxLength": 317,
+    "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$"
+  },
+  "title": "Labeling",
+  "type": "object"
+}

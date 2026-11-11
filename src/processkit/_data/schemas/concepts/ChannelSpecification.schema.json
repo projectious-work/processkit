@@ -1,0 +1,57 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/concepts/ChannelSpecification.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A Specification of how a Channel is used and who its audience is.",
+  "properties": {
+    "apiVersion": {
+      "const": "processkit.projectious.work/v1"
+    },
+    "kind": {
+      "const": "ChannelSpecification"
+    },
+    "metadata": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/resource-metadata.schema.json"
+    },
+    "spec": {
+      "additionalProperties": false,
+      "properties": {
+        "channel": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Identity.schema.json",
+          "description": "The Channel that is specified."
+        },
+        "description": {
+          "description": "What the item is for. Informational; absent means none.",
+          "maxLength": 600,
+          "minLength": 1,
+          "type": "string"
+        },
+        "labels": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Labeling.schema.json"
+        },
+        "title": {
+          "description": "Human-readable title.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "visibility": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Visibility.schema.json"
+        }
+      },
+      "required": [
+        "title",
+        "channel"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "ChannelSpecification",
+  "type": "object"
+}

@@ -1,0 +1,21 @@
+{
+  "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "provenance": {
+    "origin": {
+      "commit": null,
+      "path": "context/standards/a.json",
+      "source": null,
+      "upstream": null
+    },
+    "overrides": [],
+    "restricted": false
+  },
+  "source": {
+    "path": "context/standards/a.json"
+  },
+  "uncommitted": false,
+  "validation": {
+    "diagnostics": [],
+    "outcome": "valid"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "files": [],
+  "rejected": [],
+  "values": [
+    {
+      "key": "k",
+      "origin": null,
+      "redacted": false,
+      "source": "guess",
+      "value": 1
+    }
+  ]
+}

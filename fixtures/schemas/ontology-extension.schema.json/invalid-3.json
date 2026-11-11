@@ -1,0 +1,11 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "OntologyExtension",
+  "metadata": {
+    "name": "incident-management"
+  },
+  "spec": {
+    "namespace": "example.com",
+    "namespaceOwner": "Platform team"
+  }
+}

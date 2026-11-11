@@ -1,0 +1,249 @@
+"""In-memory fakes of the core ports, shared by the unit tests."""
+
+from __future__ import annotations
+
+import posixpath
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from processkit.core.ports import (
+    CONFIRMED,
+    DIRECTORY,
+    FILE,
+    LINK,
+    REQUIRED,
+    SPECIAL,
+    AtomicReplaceError,
+    FileStat,
+    GitStatus,
+)
+
+
+class MemoryFS:
+    """A filesystem held in dictionaries, with fault injection."""
+
+    def __init__(self, cwd: str = "/repo") -> None:
+        self.files: dict[str, bytes] = {}
+        self.dirs: set[str] = {"/"}
+        self.links: dict[str, str] = {}
+        self.specials: set[str] = set()
+        self.modes: dict[str, int] = {}
+        self.devices: dict[str, int] = {}
+        self.fail_write: dict[str, Exception] = {}
+        self.written: list[str] = []
+        self.before_write: Any = None
+        self._cwd = cwd
+        self.mkdir(cwd)
+
+    # -- arranging ---------------------------------------------------
+    def mkdir(self, path: str) -> None:
+        while path not in self.dirs:
+            self.dirs.add(path)
+            path = posixpath.dirname(path) or "/"
+
+    def put(self, path: str, data: bytes | str) -> None:
+        if isinstance(data, str):
+            data = data.encode("utf-8")
+        self.mkdir(posixpath.dirname(path))
+        self.files[path] = data
+
+    def link(self, path: str, target: str) -> None:
+        self.mkdir(posixpath.dirname(path))
+        self.links[path] = target
+
+    def special(self, path: str) -> None:
+        self.mkdir(posixpath.dirname(path))
+        self.specials.add(path)
+
+    def remove(self, path: str) -> None:
+        self.files.pop(path, None)
+        self.links.pop(path, None)
+        self.specials.discard(path)
+
+    # -- port --------------------------------------------------------
+    def cwd(self) -> str:
+        return self._cwd
+
+    def _device(self, path: str) -> int:
+        best = ""
+        for prefix in self.devices:
+            if (
+                path == prefix or path.startswith(prefix.rstrip("/") + "/")
+            ) and len(prefix) > len(best):
+                best = prefix
+        return self.devices.get(best, 1)
+
+    def _resolve(self, path: str, depth: int = 0) -> str:
+        if depth > 16:
+            return path
+        parts = [part for part in path.split("/") if part]
+        current = ""
+        for index, part in enumerate(parts):
+            current = f"{current}/{part}"
+            if current in self.links:
+                target = self.links[current]
+                if not target.startswith("/"):
+                    target = posixpath.join(posixpath.dirname(current), target)
+                rest = "/".join(parts[index + 1 :])
+                joined = posixpath.normpath(posixpath.join(target, rest))
+                return self._resolve(joined, depth + 1)
+        return current or "/"
+
+    def lstat(self, path: str) -> FileStat | None:
+        device = self._device(path)
+        if path in self.links:
+            return FileStat(LINK, 0, 0o777, device)
+        if path in self.files:
+            mode = self.modes.get(path, 0o644)
+            return FileStat(FILE, len(self.files[path]), mode, device)
+        if path in self.specials:
+            return FileStat(SPECIAL, 0, 0o644, device)
+        if path in self.dirs:
+            return FileStat(DIRECTORY, 0, 0o755, device)
+        return None
+
+    def stat(self, path: str) -> FileStat | None:
+        resolved = self._resolve(path)
+        return None if resolved in self.links else self.lstat(resolved)
+
+    def read_bytes(self, path: str, limit: int) -> bytes:
+        resolved = self._resolve(path)
+        if resolved not in self.files:
+            raise FileNotFoundError(path)
+        return self.files[resolved][: limit + 1]
+
+    def list_dir(self, path: str) -> list[str]:
+        resolved = self._resolve(path)
+        if resolved not in self.dirs:
+            raise NotADirectoryError(path)
+        prefix = resolved.rstrip("/") + "/"
+        names = set()
+        for group in (self.files, self.dirs, self.links, self.specials):
+            for item in group:
+                if item.startswith(prefix) and item != resolved:
+                    names.add(item[len(prefix) :].split("/")[0])
+        return sorted(names)
+
+    def real_path(self, path: str) -> str:
+        return self._resolve(path)
+
+    def make_dirs(self, path: str) -> None:
+        self.mkdir(path)
+
+    def write_atomic(self, path: str, data: bytes) -> None:
+        if self.before_write:
+            self.before_write(path)
+        if path in self.fail_write:
+            raise self.fail_write[path]
+        if posixpath.dirname(path) not in self.dirs:
+            raise FileNotFoundError(path)
+        self.files[path] = data
+        self.written.append(path)
+
+
+class FakeGit:
+    """Git facts set by the test."""
+
+    def __init__(
+        self, top: str | None = "/repo", commit: str | None = "a" * 40
+    ):
+        self.top = top
+        self.commit = commit
+        self.untracked: set[str] = set()
+        self.staged: set[str] = set()
+        self.unstaged: set[str] = set()
+        self.ignored: set[str] = set()
+        self.calls: list[tuple[Any, ...]] = []
+
+    def toplevel(self, directory: str) -> str | None:
+        self.calls.append(("toplevel", directory))
+        if self.top and (
+            directory == self.top or directory.startswith(self.top + "/")
+        ):
+            return self.top
+        return None
+
+    def head_commit(self, root: str) -> str | None:
+        return self.commit
+
+    def status(
+        self, root: str, paths: Sequence[str] | None = None
+    ) -> GitStatus:
+        self.calls.append(("status", root, tuple(paths or ())))
+
+        def pick(group: set[str]) -> frozenset[str]:
+            if paths is None:
+                return frozenset(group)
+            return frozenset(item for item in group if item in paths)
+
+        return GitStatus(
+            pick(self.untracked),
+            pick(self.staged),
+            pick(self.unstaged),
+            pick(self.ignored),
+        )
+
+
+class FakeClock:
+    def now_utc(self) -> str:
+        return "2026-11-11T00:00:00.000000Z"
+
+
+class FakeIdentity:
+    def login_name(self) -> str:
+        return "tester"
+
+
+class ListLog:
+    def __init__(self) -> None:
+        self.records: list[Mapping[str, Any]] = []
+
+    def emit(self, record: Mapping[str, Any]) -> None:
+        self.records.append(record)
+
+
+class FakeConfirmer:
+    """Answers with a fixed result and records what it was shown."""
+
+    def __init__(self, answer: str = REQUIRED) -> None:
+        self.answer = answer
+        self.presented: list[tuple[Mapping[str, Any], bool]] = []
+        self.asked = 0
+        self.on_confirm: Any = None
+
+    def present(self, plan: Mapping[str, Any], dry_run: bool) -> None:
+        self.presented.append((plan, dry_run))
+
+    def confirm(self, plan: Mapping[str, Any]) -> str:
+        self.asked += 1
+        if self.on_confirm:
+            self.on_confirm()
+        return self.answer
+
+
+class FakeInterrupt:
+    """Reports a signal once ``after`` writes were checked."""
+
+    def __init__(self, signal: int | None = None, after: int = 0) -> None:
+        self.signal = signal
+        self.after = after
+        self.checks = 0
+
+    def requested(self) -> int | None:
+        self.checks += 1
+        if self.signal is not None and self.checks > self.after:
+            return self.signal
+        return None
+
+
+__all__ = [
+    "AtomicReplaceError",
+    "CONFIRMED",
+    "FakeClock",
+    "FakeConfirmer",
+    "FakeGit",
+    "FakeIdentity",
+    "FakeInterrupt",
+    "ListLog",
+    "MemoryFS",
+]

@@ -1,0 +1,11 @@
+{
+  "category": "validation",
+  "code": "ontology.unknown-field",
+  "file": "",
+  "fix": "Remove the field or correct its name.",
+  "message": "The field /spec/x is not known here.",
+  "nextAction": "fix-content",
+  "pointer": "/spec/x",
+  "scope": "item",
+  "severity": "error"
+}

@@ -1,0 +1,59 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/concepts/RoleSpecification.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A Specification of how a Role is filled: how many holders it has and what they must be able to do.",
+  "properties": {
+    "apiVersion": {
+      "const": "processkit.projectious.work/v1"
+    },
+    "kind": {
+      "const": "RoleSpecification"
+    },
+    "metadata": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/resource-metadata.schema.json"
+    },
+    "spec": {
+      "additionalProperties": false,
+      "properties": {
+        "capabilities": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Composition.schema.json",
+          "description": "Capabilities or Skills that a holder needs."
+        },
+        "description": {
+          "description": "What the item is for. Informational; absent means none.",
+          "maxLength": 600,
+          "minLength": 1,
+          "type": "string"
+        },
+        "holders": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Cardinality.schema.json",
+          "description": "How holders relate to Containers, for example many-to-one when each holder fills the Role in one Container."
+        },
+        "role": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Identity.schema.json",
+          "description": "The Role that is specified."
+        },
+        "title": {
+          "description": "Human-readable title.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "role"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "RoleSpecification",
+  "type": "object"
+}

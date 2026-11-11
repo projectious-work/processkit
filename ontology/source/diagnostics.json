@@ -1,0 +1,1053 @@
+{
+  "codes": {
+    "access.invalid-validity": {
+      "category": "validation",
+      "fix": "Set from earlier than until.",
+      "message": "The validity bounds are not valid: {reason}.",
+      "nextAction": "fix-content",
+      "owner": "access-control@v1 (consumed)",
+      "scope": "item",
+      "severity": "error"
+    },
+    "access.schema-violation": {
+      "category": "validation",
+      "fix": "Correct the value so that it matches the published schema.",
+      "message": "The value violates the schema: {reason}.",
+      "nextAction": "fix-content",
+      "owner": "access-control@v1 (consumed)",
+      "scope": "item",
+      "severity": "error"
+    },
+    "cli.already-initialized": {
+      "category": "refused",
+      "fix": "Edit processkit.toml instead of running init again.",
+      "message": "The directory {root} already contains processkit.toml.",
+      "owner": "cli@v1",
+      "scope": "repository",
+      "severity": "error"
+    },
+    "cli.command-unavailable": {
+      "category": "environment",
+      "fix": "Use a release that includes phase {phase}.",
+      "message": "The command {command} is not available in this pre-release build; roadmap phase {phase} delivers it.",
+      "owner": "interim (baseline N-12); not part of any contract",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "cli.config-forbidden-key": {
+      "category": "validation",
+      "fix": "Remove it from processkit.toml; operator settings belong in the operator configuration file.",
+      "message": "The configuration key {key} is not allowed in project configuration: {reason}.",
+      "nextAction": "fix-configuration",
+      "owner": "cli@v1",
+      "scope": "configuration",
+      "severity": "error"
+    },
+    "cli.config-invalid-value": {
+      "category": "validation",
+      "fix": "Set a value of the documented type and range.",
+      "message": "The value of the configuration key {key} is not valid: {reason}.",
+      "nextAction": "fix-configuration",
+      "owner": "cli@v1",
+      "scope": "configuration",
+      "severity": "error"
+    },
+    "cli.config-unknown-key": {
+      "category": "validation",
+      "fix": "Remove the key or correct its name.",
+      "message": "The configuration key {key} is not known.",
+      "nextAction": "fix-configuration",
+      "owner": "cli@v1",
+      "scope": "configuration",
+      "severity": "error"
+    },
+    "cli.config-unreadable": {
+      "category": "environment",
+      "fix": "Name an existing, readable file with --config or PROCESSKIT_CONFIG.",
+      "message": "The configuration file {path} cannot be read.",
+      "nextAction": "fix-configuration",
+      "owner": "cli@v1",
+      "scope": "configuration",
+      "severity": "error"
+    },
+    "cli.config-version-unsupported": {
+      "category": "validation",
+      "fix": "Add the top-level key schema-version = 1.",
+      "message": "The configuration file {path} does not declare schema-version = 1.",
+      "nextAction": "fix-configuration",
+      "owner": "cli@v1",
+      "scope": "configuration",
+      "severity": "error"
+    },
+    "cli.confirmation-declined": {
+      "category": "refused",
+      "message": "The plan was not confirmed.",
+      "owner": "cli@v1",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "cli.confirmation-required": {
+      "category": "refused",
+      "fix": "Review the plan and run the command again with --yes.",
+      "message": "The plan needs confirmation and the run is not interactive.",
+      "nextAction": "confirm",
+      "owner": "cli@v1",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "cli.conflicting-options": {
+      "category": "usage",
+      "fix": "Give only one of them.",
+      "message": "The arguments {options} cannot be used together.",
+      "nextAction": "fix-invocation",
+      "owner": "cli@v1",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "cli.internal-error": {
+      "category": "internal",
+      "fix": "Report the defect with the command line that caused it.",
+      "message": "processkit failed with an internal error ({kind}).",
+      "nextAction": "report-defect",
+      "owner": "cli@v1",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "cli.interrupted": {
+      "category": "cancelled",
+      "message": "The command was interrupted by signal {signal}.",
+      "owner": "cli@v1",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "cli.invalid-option-value": {
+      "category": "usage",
+      "fix": "Use one of the values that --help lists for the option.",
+      "message": "The value {value} is not valid for {option}.",
+      "nextAction": "fix-invocation",
+      "owner": "cli@v1",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "cli.io-error": {
+      "category": "environment",
+      "fix": "Check that the path exists and is readable.",
+      "message": "The path {path} cannot be read: {reason}.",
+      "owner": "cli@v1",
+      "scope": "file",
+      "severity": "error"
+    },
+    "cli.log-sink-unavailable": {
+      "category": "environment",
+      "fix": "Point logging.file at a writable absolute path.",
+      "message": "The log file {path} cannot be opened for appending.",
+      "nextAction": "fix-configuration",
+      "owner": "cli@v1",
+      "scope": "configuration",
+      "severity": "error"
+    },
+    "cli.missing-argument": {
+      "category": "usage",
+      "fix": "Run the command with --help to see its operands.",
+      "message": "The command needs {argument}.",
+      "nextAction": "fix-invocation",
+      "owner": "cli@v1",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "cli.option-not-applicable": {
+      "category": "usage",
+      "fix": "Remove the option.",
+      "message": "The option {option} does not apply to {command}.",
+      "nextAction": "fix-invocation",
+      "owner": "cli@v1",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "cli.plan-stale": {
+      "category": "refused",
+      "fix": "Run the command again.",
+      "message": "The path {path} changed after the plan was computed.",
+      "nextAction": "rerun",
+      "owner": "cli@v1",
+      "scope": "repository",
+      "severity": "error"
+    },
+    "cli.root-normalized": {
+      "category": "validation",
+      "message": "The content directory {directory} was given as the root, so {root} is used.",
+      "owner": "cli@v1",
+      "scope": "repository",
+      "severity": "info"
+    },
+    "cli.root-not-found": {
+      "category": "environment",
+      "fix": "Run the command inside a repository with processkit.toml, pass --root, or run processkit init.",
+      "message": "No processkit repository root was found for {directory}.",
+      "nextAction": "fix-invocation",
+      "owner": "cli@v1",
+      "scope": "repository",
+      "severity": "error"
+    },
+    "cli.unexpected-argument": {
+      "category": "usage",
+      "fix": "Remove the argument, or run the command with --help.",
+      "message": "The argument {argument} is not expected here.",
+      "nextAction": "fix-invocation",
+      "owner": "cli@v1",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "cli.unknown-command": {
+      "category": "usage",
+      "fix": "Run processkit --help to list the commands.",
+      "message": "The command {command} does not exist.",
+      "nextAction": "fix-invocation",
+      "owner": "cli@v1",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "cli.unknown-environment-variable": {
+      "category": "validation",
+      "fix": "Unset the variable.",
+      "message": "The environment variable {variable} is not defined by processkit and is ignored.",
+      "owner": "cli@v1",
+      "scope": "invocation",
+      "severity": "warning"
+    },
+    "cli.unknown-option": {
+      "category": "usage",
+      "fix": "Run the command with --help to list its options.",
+      "message": "The option {option} does not exist.",
+      "nextAction": "fix-invocation",
+      "owner": "cli@v1",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "cli.upstream-not-fetched": {
+      "category": "environment",
+      "fix": "Run processkit fetch.",
+      "message": "The upstream {upstream} has not been fetched.",
+      "nextAction": "run-fetch",
+      "owner": "cli@v1",
+      "scope": "upstream",
+      "severity": "error"
+    },
+    "content-kinds.applicability-missing": {
+      "category": "validation",
+      "fix": "Add spec.applicability, at least one label, or both.",
+      "message": "The item declares neither spec.applicability nor a label.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "content-kinds.document-missing-field": {
+      "category": "validation",
+      "fix": "Add it to the front matter or to the document source.",
+      "message": "The Document has no {field} from front matter or its document source.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "content-kinds.document-name-collision": {
+      "category": "validation",
+      "fix": "Give one of them another name in its front matter.",
+      "message": "Two Documents are named {name} in the namespace {namespace}.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "content-kinds.document-name-invalid": {
+      "category": "validation",
+      "fix": "Set a valid name in the front matter or rename the file.",
+      "message": "The Document name {name} does not match the name syntax.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "content-kinds.document-source-overlap": {
+      "category": "validation",
+      "fix": "Make the document source patterns disjoint.",
+      "message": "The file matches more than one document source.",
+      "nextAction": "fix-configuration",
+      "owner": "content-kinds@v1",
+      "scope": "configuration",
+      "severity": "error"
+    },
+    "content-kinds.duplicate-id": {
+      "category": "validation",
+      "fix": "Give each one its own identifier.",
+      "message": "The {what} {id} is declared more than once.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "content-kinds.invalid-name": {
+      "category": "usage",
+      "fix": "Use lowercase letters, digits, and single hyphens, starting with a letter.",
+      "message": "The name {name} does not match the name syntax.",
+      "nextAction": "fix-invocation",
+      "owner": "content-kinds@v1",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "content-kinds.missing-field": {
+      "category": "validation",
+      "fix": "Add the field.",
+      "message": "The required field {field} is missing.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "content-kinds.no-template": {
+      "category": "usage",
+      "fix": "Write the file by hand at the kind's location.",
+      "message": "The kind {kind} has no published template.",
+      "nextAction": "fix-invocation",
+      "owner": "content-kinds@v1",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "content-kinds.override-duplicate-rule": {
+      "category": "validation",
+      "fix": "Give the added rule a new id.",
+      "message": "The override adds the rule {rule}, which the upstream Standard already has.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "content-kinds.override-unknown-rule": {
+      "category": "validation",
+      "fix": "Name an upstream rule id.",
+      "message": "The override names the rule {rule}, which the upstream Standard does not have.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "content-kinds.package-not-coordinate": {
+      "category": "validation",
+      "fix": "Use a coordinate such as npm:@scope/server@1.2.3, not a command line.",
+      "message": "The stdio package is not a package coordinate.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "content-kinds.process-no-terminal-state": {
+      "category": "validation",
+      "fix": "Set terminal to true on at least one state.",
+      "message": "The process declares no terminal state.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "content-kinds.process-not-linear": {
+      "category": "validation",
+      "fix": "Order the states as a chain or remove shape linear.",
+      "message": "The states do not form one ordered chain: {reason}.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "content-kinds.process-terminal-transition": {
+      "category": "validation",
+      "fix": "Remove the transition or make the state non-terminal.",
+      "message": "A transition leaves the terminal state {state}.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "content-kinds.process-unknown-artifact": {
+      "category": "validation",
+      "fix": "Declare the artifact in a state, or correct the name.",
+      "message": "The artifact {artifact} is not declared where the process needs it.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "content-kinds.process-unknown-state": {
+      "category": "validation",
+      "fix": "Name a declared state id.",
+      "message": "The state {state} is not declared.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "content-kinds.process-unreachable-state": {
+      "category": "validation",
+      "fix": "Add a transition to the state or remove it.",
+      "message": "No transition path reaches the state {state} from the initial state.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "content-kinds.schema-violation": {
+      "category": "validation",
+      "fix": "Correct the value so that it matches the published schema.",
+      "message": "The value violates the schema: {reason}.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "content-kinds.secret-in-catalog-entry": {
+      "category": "validation",
+      "fix": "Remove the credential from the entry.",
+      "message": "A value matches the secret pattern {pattern}.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "content-kinds.skill-part-missing": {
+      "category": "validation",
+      "fix": "Add the file or remove it from spec.parts.",
+      "message": "The skill part {path} does not exist in the skill directory.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "content-kinds.supersession-missing": {
+      "category": "validation",
+      "fix": "Name it in spec.supersedes of the record that replaces it.",
+      "message": "The record has status superseded, and no record names it in supersedes.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "warning"
+    },
+    "content-kinds.supersession-status": {
+      "category": "validation",
+      "fix": "Set its status to superseded.",
+      "message": "The superseded record {name} does not have status superseded.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "content-kinds.transport-not-https": {
+      "category": "validation",
+      "fix": "Use an https:// URL.",
+      "message": "The transport URL does not start with https://.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "content-kinds.undeclared-profile": {
+      "category": "validation",
+      "fix": "Add the profile to the profiles key of processkit.toml, or use a declared one.",
+      "message": "The profile {profile} is not declared by the repository.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "content-kinds.unknown-kind": {
+      "category": "usage",
+      "fix": "Run processkit api-resources to list the kinds.",
+      "message": "No kind is named {kind}.",
+      "nextAction": "fix-invocation",
+      "owner": "content-kinds@v1",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "content-kinds.unknown-section": {
+      "category": "usage",
+      "fix": "Read the item at level 1 to see its section index.",
+      "message": "The item has no section {section}.",
+      "nextAction": "fix-invocation",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "content-kinds.upstream-not-catalogued": {
+      "category": "validation",
+      "fix": "Add an MCPServer entry for it if it is trusted.",
+      "message": "The gateway upstream {name} has no MCPServer entry.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "warning"
+    },
+    "content-kinds.upstreams-not-allowed": {
+      "category": "validation",
+      "fix": "Remove upstreams or set role to gateway.",
+      "message": "An entry with role server declares upstreams.",
+      "nextAction": "fix-content",
+      "owner": "content-kinds@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "mcp-context-serving.cursor-invalid": {
+      "category": "usage",
+      "fix": "Start again without a cursor.",
+      "message": "The cursor does not belong to this request.",
+      "nextAction": "fix-invocation",
+      "owner": "mcp-context-serving@v1 (consumed)",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "mcp-context-serving.cursor-stale": {
+      "category": "usage",
+      "fix": "Start again from the first page.",
+      "message": "The cursor belongs to an earlier state of the repository.",
+      "nextAction": "rerun",
+      "owner": "mcp-context-serving@v1 (consumed)",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "mcp-context-serving.invalid-argument": {
+      "category": "usage",
+      "fix": "Correct the argument.",
+      "message": "The argument {argument} is not valid: {reason}.",
+      "nextAction": "fix-invocation",
+      "owner": "mcp-context-serving@v1 (consumed)",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "mcp-context-serving.item-not-found": {
+      "category": "usage",
+      "fix": "Check the kind, the namespace, and the name.",
+      "message": "No item {kind}/{namespace}/{name} is available.",
+      "nextAction": "fix-invocation",
+      "owner": "mcp-context-serving@v1 (consumed)",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.annotation-count": {
+      "category": "validation",
+      "fix": "Keep at most 64 annotations.",
+      "message": "The item has more than 64 annotations.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.annotation-key": {
+      "category": "validation",
+      "fix": "Shorten the key.",
+      "message": "An annotation key is longer than 317 characters.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.annotation-value": {
+      "category": "validation",
+      "fix": "Shorten the value.",
+      "message": "An annotation value is not a string of at most 4096 characters.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.authored-status": {
+      "category": "validation",
+      "fix": "Remove the top-level status member.",
+      "message": "The item sets status, which processkit derives.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.container-cycle": {
+      "category": "validation",
+      "fix": "Make the Containers form a tree.",
+      "message": "The Container {name} is part of a parent cycle.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.duplicate-container": {
+      "category": "validation",
+      "fix": "Give each Container its own name.",
+      "message": "The Container name {name} is declared more than once.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.duplicate-name": {
+      "category": "validation",
+      "fix": "Give each item of a kind its own name.",
+      "message": "The {kind} name {name} is declared more than once.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.extension-duplicate-name": {
+      "category": "validation",
+      "fix": "Keep the name in one extension only.",
+      "message": "The name {name} is added by more than one extension.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.extension-field-not-namespaced": {
+      "category": "validation",
+      "fix": "Prefix the key with a DNS name that you own.",
+      "message": "The extension-map key is not of the form <dns-prefix>/<name>.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.extension-invalid": {
+      "category": "validation",
+      "fix": "Correct the extension so that it matches the published metaschema.",
+      "message": "The OntologyExtension violates the extension metaschema: {reason}.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.extension-missing-owner": {
+      "category": "validation",
+      "fix": "Add spec.namespaceOwner.",
+      "message": "The OntologyExtension declares no namespace owner.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.extension-namespace-taken": {
+      "category": "validation",
+      "fix": "Use another namespace.",
+      "message": "The namespace {namespace} is declared by an inherited extension.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.extension-redefines-concept": {
+      "category": "validation",
+      "fix": "Choose another name.",
+      "message": "The extension adds {name}, which the published ontology already defines.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.extension-type-name-taken": {
+      "category": "validation",
+      "fix": "Choose another kind name, plural, or short name.",
+      "message": "The type name {name} is already used by another kind or is reserved.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.instance-kind": {
+      "category": "validation",
+      "fix": "Keep instances in the system that owns them; store definitions only.",
+      "message": "The kind {kind} is an instance concept, which processkit does not store.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.invalid-reference": {
+      "category": "validation",
+      "fix": "Use a typed reference, not a file path or link.",
+      "message": "The reference is not of the form <Kind>/<name> or <Kind>/<namespace>/<name>.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.invalid-selector": {
+      "category": "usage",
+      "fix": "Correct the selector; see processkit get --help.",
+      "message": "The selector is not valid at offset {offset}.",
+      "nextAction": "fix-invocation",
+      "owner": "ontology@v1",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "ontology.label-count": {
+      "category": "validation",
+      "fix": "Keep at most 64 labels.",
+      "message": "The item has more than 64 labels.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.label-key": {
+      "category": "validation",
+      "fix": "Use [prefix/]name with letters, digits, '-', '_', and '.'.",
+      "message": "A label key does not match the label key syntax.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.label-value": {
+      "category": "validation",
+      "fix": "Use at most 63 letters, digits, '-', '_', and '.'.",
+      "message": "A label value does not match the label value syntax.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.missing-field": {
+      "category": "validation",
+      "fix": "Add the field.",
+      "message": "The required field {field} is missing.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.namespace-not-allowed": {
+      "category": "validation",
+      "fix": "Remove metadata.namespace.",
+      "message": "A {kind} must not declare metadata.namespace.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.relation-cardinality": {
+      "category": "validation",
+      "fix": "Remove the extra Binding.",
+      "message": "The relation {relation} allows fewer targets for {subject}.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.relation-endpoint": {
+      "category": "validation",
+      "fix": "Use endpoints and scope that the relation type allows.",
+      "message": "The relation {relation} does not allow this: {reason}.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.reserved-key": {
+      "category": "validation",
+      "fix": "Use a prefix or namespace that you own.",
+      "message": "The key or namespace uses the reserved prefix processkit.projectious.work.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.root-parent": {
+      "category": "validation",
+      "fix": "Remove spec.parent from the Container root.",
+      "message": "The root Container declares a parent.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.schema-violation": {
+      "category": "validation",
+      "fix": "Correct the value so that it matches the published schema.",
+      "message": "The value violates the schema: {reason}.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.unknown-concept": {
+      "category": "usage",
+      "fix": "Run processkit api-resources to list the concepts.",
+      "message": "No concept or kind is named {concept}.",
+      "nextAction": "fix-invocation",
+      "owner": "ontology@v1",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "ontology.unknown-field": {
+      "category": "validation",
+      "fix": "Remove the field or correct its name.",
+      "message": "The field {field} is not known here.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.unknown-namespace": {
+      "category": "validation",
+      "fix": "Name an existing Container in metadata.namespace, or remove it.",
+      "message": "The namespace {namespace} names no known Container.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.unknown-parent": {
+      "category": "validation",
+      "fix": "Name an existing Container in spec.parent.",
+      "message": "The parent {parent} names no known Container.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.unknown-relation-type": {
+      "category": "validation",
+      "fix": "Use a relation type of the ontology registry or of an extension.",
+      "message": "The relation type {relation} is not known.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "ontology.unresolved-reference": {
+      "category": "validation",
+      "fix": "Create the item or correct the reference.",
+      "message": "The reference {ref} does not resolve to an item.",
+      "nextAction": "fix-content",
+      "owner": "ontology@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "security.connection-limit": {
+      "category": "usage",
+      "message": "The server has no free connection.",
+      "owner": "security@v1",
+      "scope": "server",
+      "severity": "error"
+    },
+    "security.credential-file-permissions": {
+      "category": "environment",
+      "fix": "Restrict the file to its owner.",
+      "message": "The credential file {path} is accessible to group or others.",
+      "nextAction": "fix-configuration",
+      "owner": "security@v1",
+      "scope": "configuration",
+      "severity": "error"
+    },
+    "security.credential-in-url": {
+      "category": "usage",
+      "message": "The request URL carries a credential.",
+      "owner": "security@v1",
+      "scope": "server",
+      "severity": "error"
+    },
+    "security.header-timeout": {
+      "category": "usage",
+      "message": "The request headers were not complete in time.",
+      "owner": "security@v1",
+      "scope": "server",
+      "severity": "error"
+    },
+    "security.header-too-large": {
+      "category": "usage",
+      "message": "The request headers exceed the limit.",
+      "owner": "security@v1",
+      "scope": "server",
+      "severity": "error"
+    },
+    "security.limit-exceeded": {
+      "category": "validation",
+      "fix": "Reduce the input, or ask the operator to raise the limit.",
+      "message": "The input exceeds the limit {limit} of {maximum}.",
+      "nextAction": "fix-content",
+      "owner": "security@v1",
+      "scope": "file",
+      "severity": "error"
+    },
+    "security.malformed-input": {
+      "category": "validation",
+      "fix": "Correct the syntax.",
+      "message": "The input is not syntactically valid {format}.",
+      "nextAction": "fix-content",
+      "owner": "security@v1",
+      "scope": "file",
+      "severity": "error"
+    },
+    "security.method-not-allowed": {
+      "category": "usage",
+      "message": "The HTTP method is not allowed here.",
+      "owner": "security@v1",
+      "scope": "server",
+      "severity": "error"
+    },
+    "security.origin-rejected": {
+      "category": "usage",
+      "message": "The Origin header is not accepted.",
+      "owner": "security@v1",
+      "scope": "server",
+      "severity": "error"
+    },
+    "security.session-rejected": {
+      "category": "usage",
+      "message": "The request carries an Mcp-Session-Id header.",
+      "owner": "security@v1",
+      "scope": "server",
+      "severity": "error"
+    },
+    "storage.atomic-replace-failed": {
+      "category": "environment",
+      "fix": "Fix the cause and run the command again; the destination is unchanged.",
+      "message": "The atomic replace of {path} failed: {reason}.",
+      "owner": "repository-storage@v1",
+      "scope": "file",
+      "severity": "error"
+    },
+    "storage.case-collision": {
+      "category": "by-origin",
+      "fix": "Rename one of the files.",
+      "message": "The path {path} collides with {other} after case normalization.",
+      "owner": "repository-storage@v1",
+      "scope": "file",
+      "severity": "error"
+    },
+    "storage.duplicate-key": {
+      "category": "validation",
+      "fix": "Keep each key once.",
+      "message": "An object or mapping repeats a key.",
+      "nextAction": "fix-content",
+      "owner": "repository-storage@v1",
+      "scope": "file",
+      "severity": "error"
+    },
+    "storage.front-matter-delimiter": {
+      "category": "validation",
+      "fix": "Open with --- or ---json on the first line, close with ---, and write one object or mapping.",
+      "message": "The front matter is not valid: {reason}.",
+      "nextAction": "fix-content",
+      "owner": "repository-storage@v1",
+      "scope": "file",
+      "severity": "error"
+    },
+    "storage.invalid-content-directory": {
+      "category": "usage",
+      "fix": "Set [content] directory in processkit.toml to a relative directory inside the repository.",
+      "message": "The content directory {directory} is not valid: {reason}.",
+      "nextAction": "fix-configuration",
+      "owner": "repository-storage@v1",
+      "scope": "configuration",
+      "severity": "error"
+    },
+    "storage.invalid-encoding": {
+      "category": "validation",
+      "fix": "Save the file as UTF-8 without a byte order mark.",
+      "message": "The file is not valid UTF-8 without a byte order mark.",
+      "nextAction": "fix-content",
+      "owner": "repository-storage@v1",
+      "scope": "file",
+      "severity": "error"
+    },
+    "storage.invalid-line-ending": {
+      "category": "validation",
+      "fix": "Use LF line endings, for example with processkit format.",
+      "message": "The file contains a carriage return.",
+      "nextAction": "fix-content",
+      "owner": "repository-storage@v1",
+      "scope": "file",
+      "severity": "error"
+    },
+    "storage.location-mismatch": {
+      "category": "validation",
+      "fix": "Make the file name stem, metadata.name, and kind agree with the location.",
+      "message": "The file does not match its location: {reason}.",
+      "nextAction": "fix-content",
+      "owner": "repository-storage@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "storage.not-a-working-copy": {
+      "category": "environment",
+      "fix": "Run the command at the top level of a Git working copy, or run git init there.",
+      "message": "The repository root {root} is not the top level of a Git working copy.",
+      "owner": "repository-storage@v1",
+      "scope": "repository",
+      "severity": "error"
+    },
+    "storage.path-traversal": {
+      "category": "by-origin",
+      "fix": "Use a name or path inside the repository.",
+      "message": "The path {path} leaves its root.",
+      "owner": "repository-storage@v1",
+      "scope": "file",
+      "severity": "error"
+    },
+    "storage.special-file": {
+      "category": "by-origin",
+      "fix": "Remove the special file from the declared location.",
+      "message": "The path {path} is not a regular file or directory.",
+      "owner": "repository-storage@v1",
+      "scope": "file",
+      "severity": "error"
+    },
+    "storage.symlink-escape": {
+      "category": "by-origin",
+      "fix": "Replace the link with a regular file inside the repository.",
+      "message": "The path {path} is a symbolic link that processkit does not follow: {reason}.",
+      "owner": "repository-storage@v1",
+      "scope": "file",
+      "severity": "error"
+    },
+    "storage.target-not-committed": {
+      "category": "refused",
+      "fix": "Commit or stash the change, then run the command again.",
+      "message": "The target {path} has uncommitted changes or is not tracked by Git.",
+      "nextAction": "commit-or-stash",
+      "owner": "repository-storage@v1",
+      "scope": "file",
+      "severity": "error"
+    },
+    "storage.undeclared-path": {
+      "category": "usage",
+      "fix": "Name a file or directory inside a declared location.",
+      "message": "The path {path} is outside every declared content location.",
+      "nextAction": "fix-invocation",
+      "owner": "repository-storage@v1",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "storage.unsafe-yaml": {
+      "category": "validation",
+      "fix": "Use plain mappings, sequences, and scalars only.",
+      "message": "The front matter uses a YAML construct outside the safe subset: {construct}.",
+      "nextAction": "fix-content",
+      "owner": "repository-storage@v1",
+      "scope": "file",
+      "severity": "error"
+    },
+    "storage.unsupported-api-version": {
+      "category": "validation",
+      "fix": "Use one of the versions that processkit version reports.",
+      "message": "The apiVersion {apiVersion} is not supported by this release.",
+      "nextAction": "fix-content",
+      "owner": "repository-storage@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "storage.write-failed": {
+      "category": "environment",
+      "fix": "Fix the cause and run the command again; the files already changed are listed.",
+      "message": "Writing {path} failed: {reason}.",
+      "owner": "repository-storage@v1",
+      "scope": "file",
+      "severity": "error"
+    }
+  }
+}

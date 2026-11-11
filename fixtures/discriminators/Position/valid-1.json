@@ -1,0 +1,12 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Binding",
+  "metadata": {
+    "name": "position-example"
+  },
+  "spec": {
+    "relation": "position",
+    "subject": "Role/tech-lead",
+    "target": "Container/platform-team"
+  }
+}

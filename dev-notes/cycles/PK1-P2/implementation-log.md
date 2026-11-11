@@ -1,0 +1,236 @@
+# PK1-P1/P2 — implementation log
+
+Kept by the implementation track. One section per wave; per work package:
+requirements addressed, files, tests, deviations, risks, proposed
+specification changes. The acceptance suite is never read or run here
+(amendment F-02); all tests of this track live under `tests/unit/`
+(the task brief narrows the plan's `tests/component` and
+`tests/conformance` directories to `tests/unit/`).
+
+## Wave 0 — foundations (WP-01, WP-02, WP-03) and WP-06
+
+### WP-01 Skeleton, tooling, architecture guard
+
+- Requirements: PK-SEC-005 (part), PK-SEC-011/-031 (repository part),
+  PK-ARCH-001, -002, -010, -011, -014, -015.
+- Files: `pyproject.toml` (ruff, line length 80), `uv.lock`,
+  `src/processkit/core/ports.py`, package skeleton, `tests/fakes/`,
+  `tests/unit/test_architecture.py`, `docs/dependencies.md`.
+- Deviation: the `Upstreams` port is `missing(names) -> names` and the
+  `AccessPolicy` port is `readable(verb, kind, namespace, name)`; the
+  plan's wider signatures arrive with P4 and P5. `Confirmer` gained
+  `present(plan, dry_run)` so the plan is shown before the
+  committed-target check (I-11 step 2).
+
+### WP-02 Result and diagnostic kernel
+
+- Requirements: PK-CLI-003, -027, -028; PK-OUT-004, -006, -007, -009;
+  PK-SEC-022.
+- Files: `src/processkit/core/kernel/*`; tests `tests/unit/kernel/`.
+- Deviation: `storage.path-traversal`, `.symlink-escape`,
+  `.special-file`, `.case-collision` take their category from the caller
+  (`usage` from an argument, `validation` in the repository), as
+  repository-storage@v1 `paths.category` states; I-01 named only the
+  severity override.
+- Risk: operator `redaction.patterns` are arbitrary regular expressions;
+  facts are cut to 8192 characters before redaction to bound the cost.
+
+### WP-03 Release data generator and catalogs
+
+- Requirements: PK-MODEL-004; PK-STORE-030; PK-PROC-006; PK-ARCH-013.
+- Files: `tools/generate.py`, `tools/gen/docs.py`, `ontology/source/
+  {kinds,diagnostics,config-keys,release}.json`, `src/processkit/_data/`,
+  `docs/reference/`, `src/processkit/adapters/release_data.py`.
+- Notes: every schema of every frozen specification is packaged by
+  `$id` (v0-migration included; harmless and needed by P7). Discriminator
+  fixtures are packaged under `_data/fixtures/` (F-11). The catalog also
+  lists the HTTP rejection codes of security@v1 (used from P5).
+- Interim, non-contract values (F-18): `cli.command-unavailable`;
+  `sourceCommit` of forty zeros in an unstamped tree.
+
+### WP-06 Ontology source, registry, concept schemas
+
+- Requirements: PK-PROD-003; PK-MODEL-001, -002, -005, -006, -016, -030,
+  -051 to -056, -058 to -060; PK-STD-004.
+- Files: `ontology/source/concepts.json`, `relation-types.json`,
+  `tools/gen/ontology.py`, `fixtures/discriminators/`, tests
+  `tests/unit/ontology/` (written by a sub-agent, gate re-run here).
+- Agent proposals awaiting owner sign-off (N-08): all 90 descriptions
+  and every authored concept schema and fragment.
+- Readings chosen: a concept's `relations` lists only relation types
+  that name it explicitly; Container and its discriminators list
+  `hierarchy` (registry example entry) although Bindings of that type
+  exclude Containers; the Lifecycle fragment is an object while the
+  frozen Container schema uses a bare enum.
+
+Tests after wave 0: `uv run pytest -q` 75 passed; `ruff` clean;
+`tools/generate.py --check` clean; freeze check clean.
+
+## Wave 1 — pure building blocks (WP-04, WP-05, WP-07)
+
+- Requirements: PK-STORE-010 to -013, -020, -040, -048, -049, -051 to
+  -053, -055, -058, -059; PK-DOC-005; PK-SEC-004, -021; PK-CLI-006,
+  -017; PK-MODEL-021, -044, -045, -067 to -069.
+- Files: `core/text/*`, `core/paths.py`, `core/ontology/{selectors,
+  references,registry,kinds}.py`, `adapters/*`; tests `tests/unit/{text,
+  paths,selectors,adapters}/`.
+- Deviations: the kind table is `core/ontology/kinds.py` (F-08).
+  `git status` asks for ignored files only when target paths are given,
+  so read commands do not walk ignored trees.
+- Readings: a key or value token that breaks its syntax or length bound
+  is reported at the token start (PK-MODEL-069); a selector over 4096
+  code points is reported at offset 4096. Heading extraction handles
+  top-level blocks; headings inside block quotes and list items are not
+  indexed (risk: CommonMark container blocks).
+
+## Wave 2 — repository model (WP-08, WP-09)
+
+- Requirements: PK-STORE-001, -002, -041 to -047, -054, -062;
+  PK-CONFIG-001 to -008; PK-SEC-017, -019, -020, -028; PK-CLI-008 to
+  -011, -039, -048; PK-PROD-001.
+- Files: `core/kernel/schemas.py` (schema store shared by configuration
+  and validation), `core/config/*`, `core/repository/*`,
+  `core/operations/context.py`; tests `tests/unit/{config,repository}/`.
+- Readings: `inheritance.import-access-rules` in `processkit.toml` is
+  `cli.config-unknown-key` (inheritance@v1 says "unknown key"; it is not
+  an authenticator, credential, listen address, executable, or limit).
+  The report of `config view` lists every project and operator key but
+  not `schema-version`, which marks the file format and is not a setting.
+  `storage.invalid-content-directory` keeps its catalog category `usage`
+  although it is found in a file.
+- Locations are read flat (amendment F-03); sub-directories of a
+  location are not entered, except a Skill directory and
+  `extensions/<Kind>/`.
+
+## Wave 3 — validation (WP-10, WP-11)
+
+- Requirements: the rows of plan WP-10 and WP-11.
+- Files: `core/validation/{schemas,refs,engine}.py`, `core/kinds/*`;
+  tests `tests/unit/{validation,kinds}/`.
+- Deviations from the plan's file list: Container, relation, extension,
+  and envelope rules live in `validation/engine.py`; Document rules too
+  (no `kinds/document.py`), because they need the document source.
+- Readings recorded (contract hierarchy: schema, requirement, journey):
+  1. `jsonschema` reports no `$ref` and no `if` in a schema path; the
+     absolute keyword location is computed by walking the packaged
+     schemas and switching the base wherever a node only has `$ref`.
+  2. An `anyOf`/`oneOf` whose branches hold only `required` (amending
+     override, Standard reference) is one schema violation at the
+     object, not a missing field (content-kinds journey 11 step 2).
+  3. Missing `spec.title` and other non-envelope members of a Container
+     are `ontology.schema-violation`; missing members of Role and
+     Binding are `ontology.missing-field` (ontology@v1
+     `relations.binding_fields`).
+  4. A second file with the name of an existing item (ontology J3 step
+     2, J4 step 4; storage journey 14) gets `storage.location-mismatch`
+     and `ontology.duplicate-name` (`.duplicate-container`); the
+     canonical file stays valid and served.
+  5. Items with `ontology.missing-field`, an instance kind, a location
+     mismatch, an unsupported `apiVersion`, an unknown namespace, or a
+     duplicate name are not served at all; every other invalid item is
+     shown as invalid (PK-CONT-018).
+  6. Cross-field kind rules run only on items that pass their schema.
+  7. PK-CONT-021 is not applied to an amending Standard, whose `spec`
+     may contain only `overrides` (PK-STD-006).
+  8. Gate ids are unique among the transitions that leave one state;
+     artifact names are unique within one state (errors table wording).
+  9. An unresolved Role capability is a warning (optional field of
+     access-control@v1); Binding endpoints and scope are errors.
+  10. An extension kind's `schema` must be a valid draft 2020-12 schema
+      without references outside its own document, else
+      `ontology.extension-invalid` (N-19, I-12).
+
+## Wave 4 — operations (WP-12 to WP-15)
+
+- Requirements: the rows of plan WP-12 to WP-15.
+- Files: `core/serving/*`, `core/writes/{plan,pipeline,gitignore,
+  overlay}.py`, `core/operations/*`; tests `tests/unit/{writes,serving,
+  operations}/`.
+- Readings:
+  1. E-02 as amended: `validate` data is `{outcome, items[{ref,
+     status}]}`; writing commands return `data` null.
+  2. `plan` and `changes` are in the envelope once a plan exists (I-05);
+     a writing command that fails before planning has neither.
+  3. Planned content of `create` and `apply` is validated through a
+     read-only overlay of the repository; `apply` validates in every
+     mode, `create` in `server` mode and in a real run (PK-CLI-052).
+  4. `apply` writes JSON documents in deterministic serialization and
+     Markdown documents as given; a document for an item of another
+     namespace with the same kind and name fails with
+     `ontology.duplicate-name` (F-03).
+  5. `format` reports an unparsable file and still plans the others;
+     the exit code is 1.
+  6. A cursor of another generation is `cursor-stale` even when the
+     access set changed with it; the generation is compared first.
+  7. `init` on an initialized root computes the plan, then refuses
+     (N-05).
+  8. `create TYPE ../x` is `storage.path-traversal` (usage); any other
+     bad name is `content-kinds.invalid-name`.
+
+## Wave 5 — CLI adapter (WP-16, WP-17)
+
+- Requirements: the rows of plan WP-16 and WP-17.
+- Files: `cli/{table,parser,main,confirm,signals}.py`, `cli/render/*`,
+  `__main__.py`; tests `tests/unit/cli/`.
+- Deviations: request building is in `cli/main.py`; name and diagnostic
+  rendering are in `cli/render/text.py` and `cli/main.py`.
+- Readings: `-o name` writes lines only when the command succeeded or
+  changed a file; `version --root` and a command with `--version` are
+  `cli.option-not-applicable`; an invalid `PROCESSKIT_LOG_LEVEL` is
+  `cli.invalid-option-value`; `apply -f - -f FILE` is accepted (only a
+  second `-f -` conflicts); a short option may carry its value attached
+  (`-ojson`, `-o=json`). Log events: `cli.command-started` and
+  `cli.command-finished` (debug), one warning record per warning
+  diagnostic, `cli.internal-error` (error).
+- Smoke run by hand in temporary Git repositories: cli journeys 1, 2,
+  3, 7 (non-terminal steps), 10, 11, 12, 13, 14 and storage journeys 1
+  and 6 behave as the journeys state, with the interim readings.
+
+## Wave 6 — conformance and closure (WP-18)
+
+- Files: `fixtures/schemas/**`, `tests/unit/conformance/`, `README.md`,
+  `CHANGELOG.md`, `dev-notes/PK1-P1-ontology-and-content-model.md`,
+  `dev-notes/PK1-P2-cli-authoring-and-validation.md`.
+- Tests: valid and invalid fixtures for every schema of the four content
+  and CLI specifications and for the consumed result, provenance, Role,
+  and Binding schemas; registry coverage; packaged discriminator
+  fixtures; a run of every command with network calls patched to fail
+  and started processes recorded (only `git`); no `.processkit/`, no
+  decision record, no marker file; stub list.
+
+## Contract defects and open readings for the owner
+
+| # | Reference | Finding | Reading used |
+|---|---|---|---|
+| D-01 | ontology J3 step 2, J4 step 4 against PK-STORE-046 | a second item with an existing name needs a file whose stem differs, which is itself a location mismatch | both codes on the extra file |
+| D-02 | security journey 1 step 3 against `document.schema.json` | a Document front matter key that names `../../outside.txt` is an unknown key, which the schema keeps and ignores; no diagnostic is defined | no diagnostic; nothing outside the root is read |
+| D-03 | ontology J2 step 3 | `get WorkItem -A` names no kind; the journey only says that nothing is served | `content-kinds.unknown-kind`, exit 2 |
+| D-04 | PK-CONFIG-007 | "every supported key" and the `schema-version` key of both files | key omitted from the report |
+| D-05 | cli@v1 `errors.owned` | `cli.root-normalized` is info only, but the diagnostic schema requires a category | category `validation` |
+| D-06 | PK-CONT-021 against PK-STD-006 | an amending Standard cannot declare applicability | rule skipped |
+| D-07 | content-kinds `errors` `duplicate-id` | scope of a duplicate gate id | per `from` state |
+| D-08 | PK-MCP-063 (consumed) | a repository change usually changes generation and access set together | `cursor-stale` |
+
+## Not satisfied or only in part
+
+- PK-TEST-001: no fixtures for the 66 generated concept schemas and
+  fragments that are not discriminators, nor for the schemas of
+  mcp-context-serving, inheritance, access-control, security, and
+  v0-migration beyond the consumed ones; their phases own them.
+- PK-CLI-045: the gate ran on CPython 3.13 only.
+- PK-CLI-029: interruption is tested by injection (as the journeys
+  state), not with real signals.
+- PK-STORE-044 (content directory inside a nested repository) and
+  PK-CLI-043 ("overrides, and the lock"): the first is implemented
+  without a CLI-level test; the second arrives with P4.
+- The acceptance suite was never read or run by this track (F-02).
+
+Tests after wave 6: `uv run pytest -q` 343 passed; `ruff format --check`
+and `ruff check` clean on `src`, `tools`, `tests/unit`, `tests/fakes`;
+`tools/generate.py --check` clean; `uv lock --check` clean.
+
+Incident: `ruff format` was run on `tests/` instead of `tests/unit` and
+`tests/fakes`, which reformatted `tests/acceptance/conftest.py` and five
+older test files in the working tree. The change was reverted with
+`git checkout` before any commit; no content of `tests/acceptance` was
+read, and no commit of this track touches it.
