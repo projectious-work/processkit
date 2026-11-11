@@ -536,6 +536,7 @@ def test_constraint_is_the_absolute_keyword_location() -> None:
     }
 
 
+@pytest.mark.req("PK-CONFIG-001")
 def test_context_carries_configuration_diagnostics() -> None:
     fs = repos.repo(toml=TOML + "colour = 1\n")
     assert [d.code for d in make_context(fs).config_diagnostics] == [

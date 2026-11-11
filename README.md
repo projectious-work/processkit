@@ -33,9 +33,11 @@
 > The current v1 release is `v1.0.0-alpha.5`. Its published native executable
 > supports Linux ARM64 GNU only.
 >
-> A [from-scratch replacement v1 product specification](docs/v1/README.md)
-> is proposed for review. Until accepted and implemented, it describes planned
-> behavior and does not replace the alpha.5 contracts documented below.
+> The [v1 specifications](docs/v1/README.md) under [`spec/`](spec/) are
+> frozen (#212). A new implementation against them is in development in
+> `src/processkit` (roadmap phases PK1-P1 and PK1-P2; see "v1 command-line
+> interface (pre-release)" below). Until it is released, the alpha.5
+> contracts documented below remain those of the published preview.
 
 ---
 

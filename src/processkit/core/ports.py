@@ -31,6 +31,10 @@ class AtomicReplaceError(OSError):
     """The atomic replace of a destination failed (PK-STORE-059)."""
 
 
+class GitError(Exception):
+    """The Git state could not be determined; callers fail closed."""
+
+
 @dataclass(frozen=True)
 class GitStatus:
     """Paths (relative to the root, POSIX) with a change against HEAD."""
@@ -90,7 +94,9 @@ class GitReader(Protocol):
 
     def status(
         self, root: str, paths: Sequence[str] | None = None
-    ) -> GitStatus: ...
+    ) -> GitStatus:
+        """Raise ``GitError`` when the state cannot be determined."""
+        ...
 
 
 class Clock(Protocol):

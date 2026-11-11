@@ -76,6 +76,7 @@ def test_invalid_selectors_report_the_offset(
     assert caught.value.offset == offset
 
 
+@pytest.mark.req("PK-MODEL-067")
 def test_in_is_a_key_name_outside_the_set_position() -> None:
     assert parse_selector("in=x").matches({"in": "x"})
     assert parse_selector("in in (a)").matches({"in": "a"})

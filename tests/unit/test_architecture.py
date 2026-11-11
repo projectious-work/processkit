@@ -83,6 +83,7 @@ def core_package(path: Path) -> str:
     return path.relative_to(SRC / "core").with_suffix("").parts[0]
 
 
+@pytest.mark.req("PK-ARCH-011")
 def test_detects_a_forbidden_import() -> None:
     found = imports_of("import os\nfrom processkit.adapters import x\n")
     assert hits(found, CORE_FORBIDDEN) == {
@@ -107,6 +108,7 @@ def test_no_module_imports_a_network_module() -> None:
         assert not bad, f"{path}: {sorted(bad)}"
 
 
+@pytest.mark.req("PK-ARCH-011", "PK-SEC-003")
 def test_subprocess_only_in_the_git_adapter() -> None:
     for path in modules():
         if path.name == "git_cli.py":
@@ -114,6 +116,7 @@ def test_subprocess_only_in_the_git_adapter() -> None:
         assert not hits(imports_of(path.read_text("utf-8")), {"subprocess"})
 
 
+@pytest.mark.req("PK-ARCH-010")
 def test_adapters_import_only_ports_and_kernel() -> None:
     for path in (SRC / "adapters").rglob("*.py"):
         for name in imports_of(path.read_text("utf-8")):
@@ -123,6 +126,7 @@ def test_adapters_import_only_ports_and_kernel() -> None:
                 ), f"{path}: {name}"
 
 
+@pytest.mark.req("PK-ARCH-010")
 def test_core_packages_are_layered() -> None:
     rank = {name: index for index, name in enumerate(CORE_ORDER)}
     for path in (SRC / "core").rglob("*.py"):

@@ -91,6 +91,13 @@ class Loader:
                     reason="its target is outside its root",
                 )
             found = self.fs.stat(self.absolute(relative))
+            if found is not None and found.kind == DIRECTORY:
+                return self.catalog.make(
+                    "storage.symlink-escape",
+                    file=relative,
+                    path=relative,
+                    reason="a link to a directory is not entered",
+                )
             if found is None or found.kind != FILE:
                 return self.catalog.make(
                     "storage.special-file", file=relative, path=relative
@@ -282,9 +289,14 @@ class Loader:
         """Load every item of the declared locations, sorted by path."""
         candidates: list[tuple[str, Callable[[], Item | None]]] = []
         specials: list[Item] = []
-        for directory, info in sorted(self.location_dirs().items()):
+        locations = sorted(self.location_dirs().items())
+        linked = self.linked_component(self.content)
+        if linked is not None:
+            specials.append(self._link_item(linked, None))
+            locations = []
+        for directory, info in locations:
             if info is None:
-                for name in self._subdirectories(directory):
+                for name in self._subdirectories(directory, specials):
                     self._scan(
                         f"{directory}/{name}", None, name, candidates, specials
                     )
@@ -311,20 +323,57 @@ class Loader:
                 items.append(loaded)
         return sorted(items, key=lambda item: item.path)
 
-    def _subdirectories(self, directory: str) -> list[str]:
+    def _subdirectories(
+        self, directory: str, specials: list[Item]
+    ) -> list[str]:
+        if self.linked_component(directory) is not None:
+            return []
         try:
             names = self.fs.list_dir(self.absolute(directory))
         except OSError:
             return []
-        return [
-            name
-            for name in names
-            if (found := self.fs.lstat(self.absolute(f"{directory}/{name}")))
-            and found.kind == DIRECTORY
-            and not self.is_nested_repository(f"{directory}/{name}")
-        ]
+        out = []
+        for name in names:
+            relative = f"{directory}/{name}"
+            found = self.fs.lstat(self.absolute(relative))
+            if found is None:
+                continue
+            if found.kind == LINK:
+                target = self.fs.stat(self.absolute(relative))
+                if target is not None and target.kind == DIRECTORY:
+                    specials.append(self._link_item(relative, name))
+            elif found.kind == DIRECTORY and not self.is_nested_repository(
+                relative
+            ):
+                out.append(name)
+        return out
+
+    def linked_component(self, relative: str) -> str | None:
+        """First component of a path below the root that is a link."""
+        current = ""
+        for part in relative.split("/"):
+            current = f"{current}/{part}" if current else part
+            found = self.fs.lstat(self.absolute(current))
+            if found is None:
+                return None
+            if found.kind == LINK:
+                return current
+        return None
+
+    def _link_item(self, relative: str, kind: str | None) -> Item:
+        made = self.catalog.make(
+            "storage.symlink-escape",
+            file=relative,
+            path=relative,
+            reason="a link to a directory is not entered",
+        )
+        return Item(relative, sha256_digest(b""), kind, diagnostics=[made])
 
     def _scan(self, directory, info, kind, candidates, specials) -> None:
+        linked = self.linked_component(directory)
+        if linked is not None:
+            specials.append(self._link_item(linked, kind))
+            return
         found = self.fs.lstat(self.absolute(directory))
         if found is None or found.kind != DIRECTORY:
             return
@@ -340,6 +389,11 @@ class Loader:
             entry = self.fs.lstat(self.absolute(relative))
             if entry is None or name.startswith("."):
                 continue
+            if entry.kind == LINK:
+                target = self.fs.stat(self.absolute(relative))
+                if target is not None and target.kind == DIRECTORY:
+                    specials.append(self._link_item(relative, kind))
+                    continue
             if info is not None and info.layout == DIRECTORY_LAYOUT:
                 if entry.kind == DIRECTORY and not self.is_nested_repository(
                     relative

@@ -10,6 +10,22 @@ from processkit.cli.render.yaml_out import to_yaml
 from processkit.core.kernel.diagnostics import Diagnostic
 from processkit.core.kernel.result import OperationResult
 
+_KEPT = "\n\t"
+
+
+def plain(text: str) -> str:
+    """Replace C0 and C1 control characters, except LF and TAB, by a
+    visible escape, so that no control sequence reaches a terminal
+    (PK-CLI-026, PK-SEC-001)."""
+    if text.isprintable():
+        return text
+    return "".join(
+        char
+        if char in _KEPT or not (ord(char) < 0x20 or 0x7F <= ord(char) < 0xA0)
+        else f"\\x{ord(char):02x}"
+        for char in text
+    )
+
 
 def diagnostic(item: Diagnostic) -> str:
     """Severity, code, and message; the fix, if any, is the last line."""

@@ -55,6 +55,7 @@ def test_failed_replace_leaves_destination_and_no_temporary(
         FS.write_atomic(str(tmp_path / "missing" / "a"), b"data")
 
 
+@pytest.mark.req("PK-STORE-013", "PK-SEC-021")
 def test_stat_kinds_and_bounded_read(tmp_path: Path) -> None:
     (tmp_path / "f").write_bytes(b"0123456789")
     os.symlink(tmp_path / "f", tmp_path / "l")
@@ -110,6 +111,7 @@ def test_git_reader_facts_and_no_state_change(repo: Path) -> None:
     assert snapshot(repo) == before
 
 
+@pytest.mark.req("PK-STORE-043", "PK-STORE-062")
 def test_git_reader_without_commit_and_outside(git_env: Path) -> None:
     reader = GitCli()
     fresh = git_env / "fresh"
@@ -121,6 +123,7 @@ def test_git_reader_without_commit_and_outside(git_env: Path) -> None:
     assert reader.toplevel(str(outside)) is None
 
 
+@pytest.mark.req("PK-STORE-043")
 def test_linked_worktree_is_its_own_toplevel(repo: Path, git_env: Path) -> None:
     linked = git_env / "linked"
     git(repo, "worktree", "add", "-q", str(linked), "-b", "other")
@@ -146,6 +149,7 @@ def test_git_argument_vector_has_no_shell(repo: Path, monkeypatch) -> None:
     assert kwargs["env"]["GIT_TERMINAL_PROMPT"] == "0"
 
 
+@pytest.mark.req("PK-STORE-030")
 def test_release_data_reads_packaged_files() -> None:
     data = PackageReleaseData()
     assert data.read("release.json").startswith(b"{")

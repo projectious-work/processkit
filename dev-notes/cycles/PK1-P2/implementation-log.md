@@ -255,3 +255,49 @@ are not counted on that path. Later-phase stubs select no root, so
 
 Tests after loop 1: `uv run pytest -q` 355 passed; ruff and the drift
 check clean.
+
+## Verification round 1 — closure items
+
+| Item | Status | Change | Tests |
+|---|---|---|---|
+| 1 link containment (blocking) | fixed | Reads: a link to a directory at the content directory, a location, an `extensions/<Kind>` directory, a Skill directory, or inside a Skill is `storage.symlink-escape` and is not entered; a content directory that resolves outside the working copy or into `.git`/`.processkit` is `storage.invalid-content-directory`. Writes: the pipeline walks every component of every target and of every planned directory; a link anywhere refuses the plan with `storage.symlink-escape` | `test_v1_01_*` (CLI, real links), `test_targets_behind_a_link_or_in_a_nested_repository_are_refused` |
+| 2 fail closed | fixed | new `GitError`; the adapter raises it when `git status` fails or times out; the committed-target check then reports every existing target; items and `revision` are `uncommitted: true` | `test_v1_02_*` (corrupt index), `test_unknown_git_state_refuses_every_existing_target` |
+| 3 hostile values | fixed | the JSON pre-scan rejects `NaN`, `Infinity`, integers over 4000 digits, and numbers outside the double range with line and column; unpaired surrogates and YAML/TOML equivalents are rejected after parsing; all are `security.malformed-input`, one per file; `format` uses the same reader, so it never writes such a value; an internal error keeps `root`, `revision`, `changes`, and the pipeline keeps the files already changed | `test_v1_03_*`, `test_a_defect_while_writing_keeps_the_change_report` |
+| 4 control characters | fixed | text output, `-o name`, text diagnostics, and text plans replace C0 and C1 characters other than LF and TAB by `\xNN`; JSON and YAML are unchanged | `test_v1_04_*` |
+| 5 plan inputs | fixed | `create` and `apply` bind `processkit.toml` and every repository file read for validation; `apply` binds each `-f` source (absolute path when outside the repository; standard input cannot be re-read and is not bound) | `test_v1_05_*` |
+| 6 nested repositories | fixed | a target below a directory with a `.git` entry is refused with `storage.undeclared-path` (category validation) | `test_v1_06_*` |
+| 7 case folding | fixed | `.GIT`, `.Processkit` | `test_v1_01_content_directory_*` |
+| 8 hang-up | fixed | a read error at the prompt is `cli.confirmation-declined` | `test_v1_08_*` |
+| 9 revision scope | reading kept | see below | — |
+| 10 evidence | fixed in part | dev notes, README banner, the nested content directory test, the PK-MODEL-030 and -050 inspections, requirement markers on every unit test; the roadmap links are the integration owner's; `sourceCommit` is a proposed deferral that needs the owner's record | — |
+| 11 owner decisions | no change | implementation follows the proposed readings | — |
+
+Readings kept, with reasons:
+
+- Item 9, `revision.uncommitted`: true when any servable item of the
+  repository is uncommitted, or `processkit.toml`/`processkit.lock` is.
+  Basis: PK-STORE-062 ("when any served item is uncommitted") read with
+  `mcp-context-serving@v1` `generations`, where one revision object is
+  part of the generation identifier of the whole served state; a value
+  per result would give two results of one generation different
+  revision objects. Per-item truth is in `status.uncommitted`. The owner
+  decides whether "served" means the result's items instead.
+- `sourceCommit`: not stamped; no specification says how a source tree
+  learns its commit, and reading it from Git at run time would report
+  the commit of whatever working copy the package sits in. Deferral to
+  PK1-P8 proposed.
+- Item 3 code choice: a JSON value that processkit cannot keep is
+  `security.malformed-input` (format json), not `security.limit-exceeded`,
+  because `evidence.limit` must name a configurable limit key and none
+  exists for number size.
+- Item 6 code choice: `storage.undeclared-path`, because a nested
+  repository is not part of any declared location (PK-STORE-044); no
+  specification names a code for this case.
+
+Behaviour-neutral refactoring: `core/validation/engine.py` is split into
+`base.py`, `extensions.py`, `containers.py`, `relations.py`, and the
+orchestrating `engine.py`. Request building and port signatures are left
+to P3 and P5.
+
+Tests after verification round 1: `uv run pytest -q` 368 passed; ruff
+and the drift check clean.

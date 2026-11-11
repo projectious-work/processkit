@@ -24,6 +24,24 @@ BASE = "https://schemas.projectious.work/processkit/v1/"
 SCALING = {"ART", "ValueStream", "ProgramIncrement", "WSJFEstimate"}
 MIXING_KINDS = {"other-parent", "several", "foreign-field"}
 
+pytestmark = pytest.mark.req(
+    "PK-PROD-003",
+    "PK-MODEL-001",
+    "PK-MODEL-002",
+    "PK-MODEL-005",
+    "PK-MODEL-006",
+    "PK-MODEL-051",
+    "PK-MODEL-052",
+    "PK-MODEL-053",
+    "PK-MODEL-054",
+    "PK-MODEL-055",
+    "PK-MODEL-056",
+    "PK-MODEL-058",
+    "PK-MODEL-059",
+    "PK-MODEL-060",
+    "PK-MODEL-070",
+)
+
 
 @pytest.fixture(scope="module")
 def out() -> Output:

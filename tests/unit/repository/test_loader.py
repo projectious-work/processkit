@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from fakes import repos
 from fakes.context import LIMITS, services
 from processkit.core.config.project import DocumentSource
@@ -25,6 +27,7 @@ def codes(item):
     return [d.code for d in item.diagnostics]
 
 
+@pytest.mark.req("PK-STORE-002", "PK-STORE-045")
 def test_one_item_per_declared_location() -> None:
     fs = repos.repo(
         repos.standard(),
@@ -54,6 +57,7 @@ def test_one_item_per_declared_location() -> None:
     )
 
 
+@pytest.mark.req("PK-STORE-002")
 def test_undeclared_paths_are_never_read() -> None:
     fs = repos.repo(repos.standard("example-rule"))
     repos.put(fs, "context/stray/other.json", repos.standard("other"))
@@ -63,6 +67,7 @@ def test_undeclared_paths_are_never_read() -> None:
     assert [i.path for i in load(fs)] == ["context/standards/example-rule.json"]
 
 
+@pytest.mark.req("PK-STORE-001", "PK-STORE-044")
 def test_nested_repositories_are_not_entered() -> None:
     fs = repos.repo(repos.standard("example-rule"))
     repos.put(fs, "context/skills/vendor/.git", "gitdir: x")
@@ -71,6 +76,7 @@ def test_nested_repositories_are_not_entered() -> None:
     assert load(fs) == []
 
 
+@pytest.mark.req("PK-STORE-013", "PK-STORE-055")
 def test_path_rules_for_links_special_files_and_collisions() -> None:
     fs = repos.repo(repos.standard("example-rule"))
     fs.put("/outside/secret.json", "{}")
@@ -100,6 +106,7 @@ def test_path_rules_for_links_special_files_and_collisions() -> None:
         assert all(d.category == "validation" for d in item.diagnostics)
 
 
+@pytest.mark.req("PK-STORE-048", "PK-STORE-049", "PK-STORE-051", "PK-SEC-021")
 def test_file_level_failures() -> None:
     fs = repos.repo()
     fs.put("/repo/context/standards/a.json", b"\xff\xfe")
@@ -125,6 +132,7 @@ def test_file_level_failures() -> None:
     }
 
 
+@pytest.mark.req("PK-STORE-054", "PK-SKILL-015")
 def test_skill_md_front_matter_name_must_match() -> None:
     fs = repos.repo(repos.skill("example-skill"))
     repos.put(
@@ -145,6 +153,7 @@ def test_skill_md_front_matter_name_must_match() -> None:
     assert codes(item) == [] and item.body == "No front matter\n"
 
 
+@pytest.mark.req("PK-DOC-001", "PK-DOC-004")
 def test_documents_come_from_declared_sources_only() -> None:
     fs = repos.repo(repos.standard())
     repos.put(
@@ -179,6 +188,7 @@ def test_documents_come_from_declared_sources_only() -> None:
     ]
 
 
+@pytest.mark.req("PK-STORE-041", "PK-STORE-062")
 def test_revision_and_generation() -> None:
     fs = repos.repo(repos.standard("a"), repos.standard("b"))
     items = load(fs)

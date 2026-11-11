@@ -59,7 +59,7 @@ class Plan:
 
 def current_digest(fs: FileSystem, root: str, path: str) -> str | None:
     """Digest of a repository file now; None when it does not exist."""
-    absolute = paths.join(root, path)
+    absolute = path if path.startswith("/") else paths.join(root, path)
     if fs.lstat(absolute) is None:
         return None
     try:

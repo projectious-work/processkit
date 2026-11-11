@@ -111,6 +111,7 @@ def test_this_repository_declares_no_private_concepts() -> None:
     assert not (REPO / "context" / "ontology" / "extensions").exists()
 
 
+@pytest.mark.req("PK-CLI-021")
 def test_later_phase_stubs_are_exactly_the_expected_list() -> None:
     stubs = {c.path for c in table.COMMANDS if c.later_phase}
     # PK1-P3 delivers ``get context`` and ``mcp serve --stdio``; of

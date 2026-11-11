@@ -17,6 +17,7 @@ def test_normalize() -> None:
         assert caught.value.code == "storage.path-traversal"
 
 
+@pytest.mark.req("PK-STORE-055")
 def test_containment_helpers() -> None:
     assert paths.is_inside("/r/a", "/r") and paths.is_inside("/r", "/r")
     assert not paths.is_inside("/rx/a", "/r")

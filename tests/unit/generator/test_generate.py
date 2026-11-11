@@ -34,11 +34,13 @@ def test_committed_outputs_have_no_drift() -> None:
     assert generate.main(["--check"], REPO) == 0
 
 
+@pytest.mark.req("PK-MODEL-004")
 def test_two_runs_are_byte_identical(tree: Path) -> None:
     assert generate.build(tree) == generate.build(tree)
     assert generate.main(["--check"], tree) == 0
 
 
+@pytest.mark.req("PK-MODEL-004", "PK-MODEL-058")
 def test_check_reports_drift(tree: Path, capsys) -> None:
     target = tree / generate.DATA / "kinds.json"
     target.write_text(target.read_text("utf-8") + " ", encoding="utf-8")
@@ -54,6 +56,7 @@ def test_check_reports_drift(tree: Path, capsys) -> None:
     assert generate.main(["--check"], tree) == 1
 
 
+@pytest.mark.req("PK-ARCH-013")
 def test_changed_frozen_file_fails(tree: Path, capsys) -> None:
     target = tree / "spec" / "cli" / "v1" / "overview.md"
     target.write_text("changed", encoding="utf-8")
@@ -61,6 +64,7 @@ def test_changed_frozen_file_fails(tree: Path, capsys) -> None:
     assert "frozen file spec/cli/v1/overview.md" in capsys.readouterr().err
 
 
+@pytest.mark.req("PK-ARCH-013")
 def test_same_id_with_different_bytes_fails(tree: Path) -> None:
     path = tree / "spec/content-kinds/v1/schemas/resource-metadata.schema.json"
     path.write_text(path.read_text("utf-8") + "\n", encoding="utf-8")
@@ -112,6 +116,7 @@ def test_templates_and_fixtures_are_packaged_byte_identical() -> None:
         assert (packaged / "invalid-1.json").is_file()
 
 
+@pytest.mark.req("PK-MODEL-061", "PK-CONT-017", "PK-OUT-007")
 def test_catalog_covers_every_code_of_the_errors_blocks() -> None:
     codes = json.loads((DATA / "diagnostics.json").read_text("utf-8"))["codes"]
     found = set()
@@ -133,6 +138,7 @@ def test_catalog_covers_every_code_of_the_errors_blocks() -> None:
     assert not found - set(codes)
 
 
+@pytest.mark.req("PK-OUT-010")
 def test_release_is_the_semver_form_of_the_package_version() -> None:
     project = tomllib.loads((REPO / "pyproject.toml").read_text("utf-8"))
     release = json.loads((DATA / "release.json").read_text("utf-8"))

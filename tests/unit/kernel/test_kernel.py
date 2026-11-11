@@ -94,6 +94,7 @@ def test_every_catalog_code_gives_a_schema_valid_diagnostic() -> None:
         assert item.message.count("\n") == 0
 
 
+@pytest.mark.req("PK-OUT-007")
 def test_unknown_code_is_a_programming_error() -> None:
     with pytest.raises(KeyError):
         catalog().make("cli.no-such-code")
@@ -153,6 +154,7 @@ def test_redaction_in_message_evidence_and_fix() -> None:
     assert url == "https://[REDACTED]@git.example/repo.git"
 
 
+@pytest.mark.req("PK-STORE-055", "PK-CLI-036")
 def test_category_override_for_path_codes() -> None:
     made = catalog()
     assert (
@@ -166,6 +168,7 @@ def test_category_override_for_path_codes() -> None:
     assert warning.severity == "warning" and not warning.is_error
 
 
+@pytest.mark.req("PK-OUT-007")
 def test_order_of_diagnostics() -> None:
     made = catalog()
     first = made.make("cli.root-normalized", directory="c", root="r")
@@ -179,6 +182,7 @@ def test_order_of_diagnostics() -> None:
     assert ordered([first], [b, a2, a1, a1]) == (first, a1, a2, b)
 
 
+@pytest.mark.req("PK-CLI-040")
 def test_jcs_vectors() -> None:
     assert jcs.canonical_bytes({"b": 1, "a": [True, None, "é/\n"]}) == (
         '{"a":[true,null,"é/\\n"],"b":1}'.encode()
@@ -194,6 +198,7 @@ def test_jcs_vectors() -> None:
         jcs.canonical_bytes({1: 2})
 
 
+@pytest.mark.req("PK-CLI-012")
 def test_digest_form() -> None:
     assert sha256_digest(b"") == (
         "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"

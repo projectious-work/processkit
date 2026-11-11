@@ -15,6 +15,7 @@ from processkit.core.ports import (
     SPECIAL,
     AtomicReplaceError,
     FileStat,
+    GitError,
     GitStatus,
 )
 
@@ -154,6 +155,7 @@ class FakeGit:
         self.unstaged: set[str] = set()
         self.ignored: set[str] = set()
         self.calls: list[tuple[Any, ...]] = []
+        self.fail_status = False
 
     def toplevel(self, directory: str) -> str | None:
         self.calls.append(("toplevel", directory))
@@ -170,6 +172,8 @@ class FakeGit:
         self, root: str, paths: Sequence[str] | None = None
     ) -> GitStatus:
         self.calls.append(("status", root, tuple(paths or ())))
+        if self.fail_status:
+            raise GitError("unreadable index")
 
         def pick(group: set[str]) -> frozenset[str]:
             if paths is None:

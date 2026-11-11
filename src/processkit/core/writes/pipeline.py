@@ -14,6 +14,7 @@ from processkit.core.ports import (
     AtomicReplaceError,
     Confirmer,
     FileSystem,
+    GitError,
     GitReader,
     Interrupt,
 )
@@ -38,7 +39,11 @@ def _uncommitted(
 ) -> list[Diagnostic]:
     """The committed-target check of PK-STORE-056."""
     targets = [c.path for c in plan.changes if c.action != "create"]
-    status = git.status(plan.root, targets)
+    try:
+        status = git.status(plan.root, targets)
+        failing = [path for path in targets if status.dirty(path)]
+    except GitError:
+        failing = targets
     return [
         catalog.make(
             "storage.target-not-committed",
@@ -46,9 +51,41 @@ def _uncommitted(
             path=path,
             severity=severity,
         )
-        for path in targets
-        if status.dirty(path)
+        for path in failing
     ]
+
+
+def _contained(
+    fs: FileSystem, catalog: DiagnosticCatalog, root: str, path: str
+) -> Diagnostic | None:
+    """Reject a target whose path passes a link or a nested repository.
+
+    processkit never writes through a link (``paths.rejected``) and
+    never into a nested repository (PK-STORE-001, PK-STORE-044).
+    """
+    current = root
+    parts = path.split("/")
+    for index, part in enumerate(parts):
+        current = paths.join(current, part)
+        found = fs.lstat(current)
+        if found is None:
+            return None
+        if found.kind == LINK:
+            return catalog.make(
+                "storage.symlink-escape",
+                file=path,
+                path="/".join(parts[: index + 1]),
+                reason="processkit never writes through a link",
+            )
+        last = index == len(parts) - 1
+        if not last and fs.lstat(current + "/.git") is not None:
+            return catalog.make(
+                "storage.undeclared-path",
+                file=path,
+                path=path,
+                category="validation",
+            )
+    return None
 
 
 def execute(
@@ -66,17 +103,10 @@ def execute(
     """Run the ordered steps of a writing command."""
     done = Written()
     confirmer.present(plan.to_json(), dry_run != NONE)
-    for change in plan.changes:
-        found = fs.lstat(paths.join(plan.root, change.path))
-        if found is not None and found.kind == LINK:
-            done.diagnostics.append(
-                catalog.make(
-                    "storage.symlink-escape",
-                    file=change.path,
-                    path=change.path,
-                    reason="processkit never writes through a link",
-                )
-            )
+    for path in (*(c.path for c in plan.changes), *plan.directories):
+        problem = _contained(fs, catalog, plan.root, path)
+        if problem is not None:
+            done.diagnostics.append(problem)
     if done.diagnostics:
         return done
     severity = "warning" if dry_run == CLIENT else None
@@ -150,6 +180,11 @@ def execute(
                     path=change.path,
                     reason=type(error).__name__,
                 )
+            )
+            return done
+        except Exception as error:  # noqa: BLE001 - keep the change report
+            done.diagnostics.append(
+                catalog.make("cli.internal-error", kind=type(error).__name__)
             )
             return done
         done.changes.append(change)
