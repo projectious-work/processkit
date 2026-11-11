@@ -28,6 +28,20 @@ Versions follow [Semantic Versioning](https://semver.org/).
   request limits. `processkit get context` returns the same result as
   the `get_context` tool. The protocol is implemented in the package;
   no runtime dependency was added.
+- Inheritance across governing repositories for roadmap phase PK1-P4
+  (pre-release): `[[upstream]]`, `[[winner]]`, and `[downstream]` in
+  `processkit.toml`; `processkit fetch`, the only command that reaches
+  a Git source, which stores locked commits as exported trees in the
+  local cache `.processkit/`; `processkit lock [--update]
+  [UPSTREAM...]`, which resolves only from the cache, reports the items
+  added, changed, removed, and newly conflicting, and writes
+  `processkit.lock` from a reviewed plan. Read commands and the MCP
+  server resolve inherited items offline from the lock and the cache,
+  apply `replace` and `amend` overrides, final items and rules, and
+  declared winners, and report provenance on every served item. The
+  health checks `lock` and `upstreams-fetched` are evaluated. Git 2.47
+  or later is needed for `fetch`. Reference:
+  `docs/reference/inheritance.md`.
 
 ### Changed
 

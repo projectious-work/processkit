@@ -434,6 +434,35 @@ uv run processkit get context --task "triage a new ticket" -o json
   results offline against `outputSchema` (for example the `mcp` Python
   SDK) rejects them until the specification bundles that schema.
 
+### Inheritance from governing repositories (pre-release)
+
+A repository can inherit content from pinned upstream governing
+repositories (company, team, project). Declare them in
+`processkit.toml`, fetch, then lock:
+
+```toml
+[[upstream]]
+name = "platform"
+source = "https://git.example.com/platform/standards.git"
+ref = "main"
+```
+
+```sh
+processkit fetch            # the only command that uses the network
+processkit lock             # resolves from the local cache; writes processkit.lock
+processkit lock --update platform --dry-run   # review upstream changes
+processkit describe standard api-design -o json   # provenance and overrides
+```
+
+Commit `processkit.lock`; `.processkit/` is a local cache and is never
+committed. Reads, validation, and the MCP server work offline from the
+lock and the cache and never fetch or update the lock. A local item
+overrides an inherited one only with an explicit `spec.overrides`
+(`replace`, or `amend` for Standards); upstreams can mark items and
+rules `final`. Upstream content is untrusted data: nothing of it is
+executed, and processkit passes no credential to Git. Reference:
+[`docs/reference/inheritance.md`](docs/reference/inheritance.md).
+
 ## Contributing
 
 Issues and pull requests are welcome. Start with

@@ -11,3 +11,17 @@ and PK-SEC-031 require. `uv.lock` pins every version and digest.
 
 Development-only dependencies (`[dependency-groups].dev`): `pytest`,
 `ruff`.
+
+## External runtime prerequisites
+
+Programs that processkit starts but does not ship (company security
+standard, "external runtime prerequisites are inventoried").
+
+| Program | Used by | Minimum version | Why this floor | Reviewed |
+|---|---|---|---|---|
+| `git` | every command, read-only (`rev-parse`, `status`); `processkit fetch` for upstream sources (`ls-remote`, `fetch`, `ls-tree`, `cat-file` in a private bare repository) | 2.47.0 for `fetch` (probed with `git version`; older versions fail with `inheritance.upstream-unreachable`, reason `git-version`) | contains the fixes of 2.45.1 for untrusted local repositories (among them CVE-2024-32004) and is the version line tested in the development container (2.47.3); the platform matrix of supported versions is PK1-P8 | 2026-11-11 |
+
+`processkit fetch` passes no credential to Git and adds none to its
+environment or configuration; Git uses the credential configuration of
+the operating-system user. The fixed arguments, variables, and bounds
+are listed in `docs/reference/inheritance.md`.

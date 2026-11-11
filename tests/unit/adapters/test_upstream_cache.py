@@ -352,3 +352,35 @@ def test_the_loader_reads_an_upstream_tree_like_a_working_copy() -> None:
     leak = items["context/standards/leak.json"]
     assert [d.code for d in leak.diagnostics] == ["storage.symlink-escape"]
     assert items["context/standards/alias.json"].name == "secure-coding"
+
+
+@pytest.mark.req("PK-STORE-013", "PK-SEC-001")
+def test_cache_writes_never_go_through_a_link(tmp_path: Path) -> None:
+    """Every write is relative to a directory opened without following
+    a link: a link anywhere inside the cache refuses the write."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    for inner in ("blobs", "sources", "tmp"):
+        repo = tmp_path / f"repo-{inner}"
+        base = repo / ".processkit" / "upstreams" / "v1"
+        base.mkdir(parents=True)
+        os.symlink(outside, base / inner)
+        cache = local(repo)
+        with pytest.raises(PermissionError):
+            store(cache)
+        if inner == "sources":
+            with pytest.raises(PermissionError):
+                cache.put_resolution(SOURCE, "main", COMMIT)
+        assert list(outside.iterdir()) == []
+        assert cache.record(SOURCE, COMMIT) is None
+    # a link in place of a blob file is not written through either
+    repo = tmp_path / "repo-file"
+    cache = local(repo)
+    victim = outside / "victim"
+    victim.write_bytes(b"keep")
+    sha = hashlib.sha256(b"hello\n").hexdigest()
+    target = repo / layout.blob_path(sha)
+    target.parent.mkdir(parents=True)
+    os.symlink(victim, target)
+    store(cache)
+    assert victim.read_bytes() == b"keep"

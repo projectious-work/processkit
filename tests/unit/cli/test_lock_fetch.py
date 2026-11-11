@@ -594,3 +594,225 @@ def test_a_stdio_session_serves_inherited_items(chain) -> None:
         "??",
         "processkit.lock",
     ]
+
+
+def replace_override(name: str, version: str, **spec) -> dict:
+    doc = standard(name, version, **spec)
+    doc["spec"]["overrides"] = {
+        "upstream": "platform",
+        "name": name,
+        "version": version,
+        "reason": "local need",
+        "effect": "replace",
+    }
+    return doc
+
+
+@pytest.mark.req(
+    "PK-INH-013", "PK-INH-051", "PK-INH-052", "PK-INH-053", "PK-TEST-003"
+)
+def test_journeys_3_and_10_final_items_rules_and_effects(chain) -> None:
+    """Three levels with real Git: final rule, final item, replace,
+    amend, and a stale override after an upstream change."""
+    project, platform, company = (
+        chain["project"],
+        chain["platform"],
+        chain["company"],
+    )
+    fetch_and_lock(project)
+    commit(project)
+    final_rule = [rule("SEC-001"), rule("SEC-002", final=True)]
+
+    def check(*docs: dict) -> Run:
+        put(project, *docs)
+        return run("validate", "-o", "json", cwd=project)
+
+    changed = [rule("SEC-001"), rule("SEC-002", "SHOULD", final=True)]
+    done = check(replace_override("secure-coding", "1.0.0", rules=changed))
+    assert done.code == 1 and done.codes == ["inheritance.override-final-rule"]
+    assert done.json["diagnostics"][0]["evidence"] == {"rule": "SEC-002"}
+    without = [rule("SEC-001"), rule("SEC-002")]
+    done = check(replace_override("secure-coding", "1.0.0", rules=without))
+    assert done.codes == ["inheritance.override-final-rule"]
+    kept = [rule("SEC-001", "SHOULD"), rule("SEC-002", final=True)]
+    done = check(replace_override("secure-coding", "1.0.0", rules=kept))
+    assert done.code == 0 and done.codes == []
+    served = run(
+        "describe", "Standard", "secure-coding", "-o", "json", cwd=project
+    )
+    provenance = served.data["item"]["status"]["provenance"]
+    assert provenance["origin"]["upstream"] == "platform/company"
+    assert provenance["overrides"][0]["effect"] == "replace"
+    assert served.data["item"]["status"]["source"]["path"] == (
+        "context/standards/secure-coding.json"
+    )
+    done = check(
+        override(
+            "secure-coding",
+            "platform",
+            "1.0.0",
+            ruleLevels=[{"rule": "SEC-002", "level": "SHOULD"}],
+        )
+    )
+    assert done.codes == ["inheritance.override-final-rule"]
+    (project / "context" / "standards" / "secure-coding.json").unlink()
+    # journey 10: added rules in order, a level change, unknown and
+    # duplicate rules
+    done = check(
+        override(
+            "api-design",
+            "platform",
+            "2.0.0",
+            addRules=[rule("API-003", "MAY")],
+            ruleLevels=[{"rule": "API-001", "level": "SHOULD"}],
+        )
+    )
+    assert done.code == 0
+    served = run("get", "Standard", "api-design", "-o", "json", cwd=project)
+    assert [(r["id"], r["level"]) for r in served.data["spec"]["rules"]] == [
+        ("API-001", "SHOULD"),
+        ("API-002", "SHOULD"),
+        ("API-003", "MAY"),
+    ]
+    done = check(
+        override(
+            "api-design",
+            "platform",
+            "2.0.0",
+            ruleLevels=[{"rule": "API-009", "level": "MUST"}],
+        )
+    )
+    assert done.codes == ["content-kinds.override-unknown-rule"]
+    done = check(
+        override("api-design", "platform", "2.0.0", addRules=[rule("API-001")])
+    )
+    assert done.codes == ["content-kinds.override-duplicate-rule"]
+    # journey 3 preconditions: code-review becomes final in company
+    # v1.1.0; platform moves to it; the project updates its lock
+    put(
+        company,
+        standard("code-review", "1.1.0", rules=[rule("REV-001")], final=True),
+    )
+    commit(company)
+    git(company, "tag", "v1.1.0")
+    declare(platform, ("company", company, "v1.1.0"))
+    fetch_and_lock(platform)
+    commit(platform)
+    put(
+        project,
+        override("api-design", "platform", "2.0.0", addRules=[rule("API-003")]),
+        replace_override("code-review", "1.0.0", rules=[rule("LOC-001")]),
+    )
+    commit(project)
+    locked = fetch_and_lock(project, "--update")
+    assert locked.data["changed"] == ["Standard/code-review"]
+    assert [row["name"] for row in locked.data["upstreams"]] == [
+        "platform",
+        "platform/company",
+    ]
+    done = run("validate", "-o", "json", cwd=project)
+    assert done.codes == ["inheritance.override-final-item"]
+    put(
+        project,
+        replace_override("code-review", "1.0.0", rules=[rule("LOC-001")]),
+    )
+    (project / "context" / "standards" / "code-review.json").unlink()
+    put(company, standard("secure-coding", "1.2.0", rules=final_rule))
+    commit(company)
+    git(company, "tag", "v1.2.0")
+    declare(platform, ("company", company, "v1.2.0"))
+    fetch_and_lock(platform)
+    commit(platform)
+    put(project, replace_override("secure-coding", "1.0.0", rules=final_rule))
+    commit(project)
+    fetch_and_lock(project, "--update", "platform")
+    done = run("validate", "-o", "json", cwd=project)
+    assert done.code == 1 and done.codes == ["inheritance.override-stale"]
+    assert done.json["diagnostics"][0]["evidence"] == {
+        "overrideVersion": "1.0.0",
+        "upstreamVersion": "1.2.0",
+    }
+    served = run("get", "Standard", "secure-coding", "-o", "json", cwd=project)
+    status = served.data["status"]
+    assert status["provenance"]["overrides"][0]["stale"] is True
+    assert status["validation"]["outcome"] == "valid"
+    assert served.data["spec"]["version"] == "1.0.0"  # the local item
+
+
+@pytest.mark.req("PK-INH-041", "PK-INH-047", "PK-INH-048", "PK-INH-032")
+def test_journeys_11_and_12_diamond_loose_and_declarations(
+    chain, git_env: Path
+) -> None:
+    project, platform, company = (
+        chain["project"],
+        chain["platform"],
+        chain["company"],
+    )
+    security = new_repo(git_env, "security")
+    declare(security, ("company", company, "v1.0.0"))
+    fetch_and_lock(security)
+    commit(security)
+    declare(
+        project, ("platform", platform, "main"), ("security", security, "main")
+    )
+    fetch_and_lock(project)
+    lock = json.loads((project / "processkit.lock").read_text())
+    entries = {e["name"]: e["commit"] for e in lock["upstreams"]}
+    assert sorted(entries) == [
+        "platform",
+        "platform/company",
+        "security",
+        "security/company",
+    ]
+    assert entries["platform/company"] == entries["security/company"]
+    assert run("validate", "-o", "json", cwd=project).code == 0
+    # step 5: platform adds a local item that conflicts there
+    put(platform, standard("code-review", rules=[rule("PLA-001")]))
+    commit(platform)
+    commit(project)
+    fetch_and_lock(project, "--update", "platform")
+    done = run("validate", "-o", "json", cwd=project)
+    assert done.code == 1 and done.codes == ["inheritance.upstream-invalid"]
+    assert done.json["diagnostics"][0]["evidence"] == {
+        "upstream": "platform",
+        "code": "inheritance.conflict",
+        "item": "Standard/code-review",
+    }
+    # step 4: an upstream that declares an upstream and commits no lock
+    loose = new_repo(git_env, "loose")
+    declare(loose, ("company", company, "v1.0.0"))
+    commit(loose)
+    declare(project, ("loose", loose, "main"))
+    done = run("fetch", "-o", "json", cwd=project)
+    assert done.code == 1
+    assert done.codes == ["inheritance.upstream-lock-invalid"]
+    assert done.json["diagnostics"][0]["evidence"] == {
+        "upstream": "loose",
+        "reason": "absent",
+    }
+    # journey 12: declarations and credentials
+    declare(project, ("same", loose, "main"), ("same", platform, "main"))
+    done = run("validate", "-o", "json", cwd=project)
+    assert done.code == 1 and done.codes == ["cli.config-invalid-value"]
+    declare(project, ("web", Path("http://git.example.com/x.git"), "main"))
+    path = project / "processkit.toml"
+    path.write_text(path.read_text().replace("http:/git", "http://git"))
+    assert run("validate", "-o", "json", cwd=project).codes == [
+        "cli.config-invalid-value"
+    ]
+    secret = "s3cret-token"
+    path.write_text(
+        path.read_text().replace(
+            "http://git.example.com", f"https://user:{secret}@git.example.com"
+        )
+    )
+    done = run("validate", "-o", "json", "--log-level", "debug", cwd=project)
+    view = run(
+        "config", "view", "-o", "json", "--log-level", "debug", cwd=project
+    )
+    assert done.code == 1 and done.codes == ["cli.config-forbidden-key"]
+    for output in (done.out, done.err, view.out, view.err):
+        assert secret not in output
+    fetched = run("fetch", "-o", "json", cwd=project)
+    assert fetched.code == 1 and secret not in fetched.out + fetched.err
+    assert not list((project / ".processkit").rglob("*git-*"))

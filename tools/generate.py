@@ -20,7 +20,7 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from tools.gen import docs, mcp_tools, ontology  # noqa: E402
+from tools.gen import docs, inheritance, mcp_tools, ontology  # noqa: E402
 
 ID_BASE = "https://schemas.projectious.work/processkit/v1/"
 DATA = "src/processkit/_data"
@@ -160,6 +160,7 @@ def build(repo: Path = REPO) -> dict[str, bytes]:
     pages = docs.render(catalogs, examples)
     pages["ontology.md"] = result.reference_md
     pages.update(mcp_tools.render(tools, release, catalogs["config-keys"]))
+    pages.update(inheritance.render(release, catalogs["diagnostics"]))
     for name, text in pages.items():
         files[f"docs/reference/{name}"] = text.encode("utf-8")
     return files
