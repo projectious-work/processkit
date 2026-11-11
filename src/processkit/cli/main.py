@@ -279,13 +279,25 @@ def _serve(
     for item in ctx.diagnostics:
         streams.stderr.write(text.diagnostic(item))
     streams.stderr.flush()
+
+    def disarm() -> None:
+        signals.raising = False
+
     signals.raising = True
     try:
+        if signals.pending is not None:
+            # A signal that arrived while the command was starting.
+            raise KeyboardInterrupt
         return mcp_serve.run(
-            ctx, pinned, _binary_in(streams.stdin), _binary_out(streams.stdout)
+            ctx,
+            pinned,
+            _binary_in(streams.stdin),
+            _binary_out(streams.stdout),
+            disarm,
+            lambda: signals.pending,
         )
     except KeyboardInterrupt:
-        return 0
+        return 143 if signals.pending == 15 else 130
     finally:
         signals.raising = False
 

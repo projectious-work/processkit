@@ -59,3 +59,14 @@ class LineWriter:
                 self._stream.flush()
             except (OSError, ValueError):
                 self.closed = True
+
+    def close(self) -> None:
+        """Write nothing further. A write in progress ends first, so no
+        thread holds the stream when the process exits."""
+        with self._lock:
+            if not self.closed:
+                try:
+                    self._stream.flush()
+                except (OSError, ValueError):
+                    pass
+            self.closed = True

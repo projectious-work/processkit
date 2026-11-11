@@ -270,7 +270,7 @@ def test_termination_and_start_refusals(governed: Path, tmp_path: Path) -> None:
     try:
         made.initialize()
         made.process.send_signal(signal.SIGTERM)
-        assert made.process.wait(20) == 0
+        assert made.process.wait(20) == 143
     finally:
         made.kill()
     pending = Client(governed, "--stdio")
