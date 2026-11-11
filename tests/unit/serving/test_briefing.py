@@ -208,7 +208,7 @@ def test_content_cannot_forge_a_heading() -> None:
         in lines
     )
     assert "\r" not in text and " " not in text and "\x00" not in text
-    assert briefing.neutral(" a \n\t b c ") == "a b c"
+    assert briefing.neutral(" a\n\tb\u2029c ") == "a b c"
 
 
 @pytest.mark.req("PK-ACC-023", "PK-MCP-052")
