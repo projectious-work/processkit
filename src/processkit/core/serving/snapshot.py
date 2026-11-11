@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from processkit.core.config.project import ProjectConfig
@@ -21,6 +21,7 @@ from processkit.core.kernel.diagnostics import Diagnostic
 from processkit.core.kernel.digest import sha256_digest
 from processkit.core.ports import (
     PASSED,
+    UNAVAILABLE,
     CheckOutcome,
     FileStat,
     FileSystem,
@@ -218,6 +219,17 @@ class Served:
 Load = Callable[[FileSystem, GitReader], Loaded]
 
 
+def _unsettled() -> Loaded:
+    skipped = CheckOutcome(UNAVAILABLE)
+    return Loaded(
+        snapshot=None,
+        working_copy=skipped,
+        configuration=skipped,
+        lock=skipped,
+        upstreams=skipped,
+    )
+
+
 class SnapshotManager:
     """Holds the current snapshot; one load at a time (single flight)."""
 
@@ -228,12 +240,14 @@ class SnapshotManager:
         probe: WorkingCopyProbe,
         root: str,
         load: Load,
+        unsettled: Callable[[], Loaded] | None = None,
     ) -> None:
         self._fs = fs
         self._git = git
         self._probe = probe
         self._root = root
         self._load = load
+        self._unsettled = unsettled or _unsettled
         self._lock = threading.Lock()
         self._served: Served | None = None
         self.loads = 0
@@ -247,10 +261,14 @@ class SnapshotManager:
             for _ in range(MAX_LOADS):
                 served = self._read()
                 if not self._moved(served, strict=False):
-                    break
+                    self._served = served
+                    return served
+            # The inputs moved during every load: what was read may mix
+            # two states, so it is never served (PK-MCP-042). The request
+            # gets a blocked state; the next request loads again.
             assert served is not None
-            self._served = served
-            return served
+            self._served = None
+            return replace(served, loaded=self._unsettled())
 
     def _read(self) -> Served:
         repository = self._probe.repository(self._root)

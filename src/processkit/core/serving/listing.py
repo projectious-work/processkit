@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -93,14 +94,11 @@ def _binding(arguments: Mapping[str, Any], access: str) -> str:
     return sha256_digest(jcs.canonical_bytes(bound))[7:39]
 
 
-def encode_cursor(
-    generation: str, arguments: Mapping[str, Any], access: str, position: int
-) -> str:
-    """Opaque cursor bound to generation, arguments, and access set."""
-    raw = json.dumps(
-        [generation[7:39], _binding(arguments, access), position],
-        separators=(",", ":"),
-    )
+_CURSOR = re.compile(r"[A-Za-z0-9_-]{1,512}")
+
+
+def _encode(value: list[Any]) -> str:
+    raw = json.dumps(value, separators=(",", ":"))
     return (
         base64.urlsafe_b64encode(raw.encode("ascii"))
         .decode("ascii")
@@ -108,19 +106,36 @@ def encode_cursor(
     )
 
 
+def encode_cursor(
+    generation: str, arguments: Mapping[str, Any], access: str, position: int
+) -> str:
+    """Opaque cursor bound to generation, arguments, and access set."""
+    return _encode([generation[7:39], _binding(arguments, access), position])
+
+
 def decode_cursor(
     cursor: str, generation: str, arguments: Mapping[str, Any], access: str
 ) -> int:
-    """Return the position of a cursor or raise ``CursorError``."""
+    """Return the position of a cursor or raise ``CursorError``.
+
+    Only the exact string ``encode_cursor`` gives is accepted: the
+    form of the input schema, no padding, no other spelling of the
+    same content (PK-MCP-063). The caller checks the position against
+    the length of its result."""
+    if not isinstance(cursor, str) or not _CURSOR.fullmatch(cursor):
+        raise CursorError(False)
     try:
         padded = cursor + "=" * (-len(cursor) % 4)
-        value = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")))
+        raw = base64.b64decode(padded.encode("ascii"), b"-_", validate=True)
+        value = json.loads(raw)
         made, bound, position = value
     except (ValueError, TypeError):
         raise CursorError(False) from None
-    if type(position) is not int or position < 0 or not isinstance(made, str):
+    if type(position) is not int or position < 1 or not isinstance(made, str):
         raise CursorError(False)
     if not isinstance(bound, str) or len(bound) != 32 or len(made) != 32:
+        raise CursorError(False)
+    if _encode([made, bound, position]) != cursor:
         raise CursorError(False)
     if made != generation[7:39]:
         raise CursorError(True)

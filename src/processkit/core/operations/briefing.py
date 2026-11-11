@@ -11,9 +11,11 @@ OVER_BUDGET = "mcp-context-serving.briefing-over-budget"
 
 def budget(ctx: Context) -> int:
     """``briefing.budget-bytes`` of ``processkit.toml`` or its default."""
-    default = ctx.services.keys.default(BUDGET_KEY)
-    value = ctx.project.values.get(BUDGET_KEY, default)
-    return value if type(value) is int else default
+    # A value that is set was checked when the configuration was
+    # loaded (integer, within the range); an invalid one blocks serving.
+    return ctx.project.values.get(
+        BUDGET_KEY, ctx.services.keys.default(BUDGET_KEY)
+    )
 
 
 def run(ctx: Context) -> str:

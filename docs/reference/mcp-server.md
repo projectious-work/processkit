@@ -29,6 +29,68 @@ network connection.
 `notifications/cancelled`. Any other method is answered with the
 JSON-RPC error -32601.
 
+## Lifecycle
+
+- The first request is `initialize`; its result carries the
+  protocol version, the capabilities, `serverInfo`, and the
+  briefing as `instructions`. The server does not wait for
+  `notifications/initialized`.
+- `ping` is answered at any time. Any other request before
+  `initialize`, and a second `initialize`, is answered with the
+  error -32600.
+- Notifications other than `notifications/cancelled` and responses
+  sent by the client are ignored. Empty lines are ignored.
+- Every request sees one state of the repository. A change of the
+  working copy, of `processkit.toml`, of `processkit.lock`, or of
+  the Git state is seen by the next request. While the working
+  copy keeps changing during a read, the request fails with
+  `mcp-context-serving.working-copy-changing`; repeat it.
+- A repository that becomes unusable after the start (working copy
+  removed, invalid `processkit.toml`, unfetched upstream) does not
+  end the server: tools return `data` null with the diagnostic, and
+  `processkit:health` reports `blocked`.
+
+## Errors
+
+A failed tool call is a tool result with `isError` true and the
+diagnostics in `structuredContent`; this includes wrong arguments
+(`mcp-context-serving.invalid-argument`). A request the server
+does not execute is answered with a JSON-RPC error whose `data` is
+one diagnostic, at most 8192 bytes, without request content:
+
+| Code | When | Diagnostic |
+|---|---|---|
+| -32700 | the line is not JSON or not UTF-8 | `security.malformed-input` |
+| -32600 | not a JSON-RPC 2.0 request (also a batch) | `security.malformed-input` |
+| -32600 | the line exceeds `mcp.max-request-bytes` (`id` null) | `mcp-context-serving.request-too-large` |
+| -32600 | nesting or member count over the parser limits | `security.limit-exceeded` |
+| -32600 | request before `initialize`, second `initialize`, or an `id` that is still running | `mcp-context-serving.invalid-argument` |
+| -32601 | unknown method | `mcp-context-serving.invalid-argument` |
+| -32602 | unknown tool, or `params` that is not an object | `mcp-context-serving.unknown-tool`, `mcp-context-serving.invalid-argument` |
+| -32602 | missing or unreadable resource or prompt; bad cursor of `resources/list` or `prompts/list` | `mcp-context-serving.item-not-found`, `.cursor-invalid`, `.cursor-stale` |
+| -32603 | resource or prompt request in a blocked state; a processkit defect outside a tool call | the blocking diagnostic; `cli.internal-error` |
+| -32000 | `mcp.max-concurrent-requests` requests already run; rejected at once | `mcp-context-serving.concurrency-limit` |
+| -32001 | the request ran longer than `mcp.request-timeout-seconds` | `mcp-context-serving.request-timeout` |
+
+## Cancellation and timeout
+
+`notifications/cancelled` with `requestId` cancels a running
+request; a cancelled request gets no response. At the timeout the
+request is answered with -32001 and cancelled. Cancelled work stops
+at the next step of the operation and counts against the
+concurrency limit until then; its result is never sent.
+
+## End of the server
+
+- End of input: the requests already received are answered, then
+  the process exits with code 0.
+- SIGTERM or SIGINT: running requests are abandoned, nothing
+  further is written, and the process exits with code 143 or 130.
+- The start is refused, with nothing on standard output, for a
+  usage error or an unknown `--profile` (exit code 2), a missing
+  repository root or operator file (3), or invalid configuration
+  (1).
+
 ## Request limits
 
 Operator configuration only.

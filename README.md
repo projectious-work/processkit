@@ -220,7 +220,11 @@ cp -a processkit-v0.27.1/.processkit ./.processkit
 cp processkit-v0.27.1/AGENTS.md ./AGENTS.md
 ```
 
-Then point your harness at the gateway MCP server. For stdio-based MCP:
+Then point your harness at the gateway MCP server. The commands in the
+rest of this section belong to v0 releases only; the v1 server is
+`processkit mcp serve --stdio`, described under
+[MCP server over stdio](#mcp-server-over-stdio-pre-release). For
+stdio-based MCP with v0:
 
 ```json
 {
@@ -239,7 +243,9 @@ Then point your harness at the gateway MCP server. For stdio-based MCP:
 }
 ```
 
-For a long-running local daemon:
+For a long-running local daemon (v0 only; v1 has no daemon, no
+`--transport`, `--host`, `--port`, or `--path` option, and no `mcp
+proxy` command):
 
 ```sh
 processkit mcp serve --root . \
@@ -249,15 +255,15 @@ processkit mcp serve --root . \
   --path /mcp
 ```
 
-Harnesses that only support stdio can connect to that daemon through the
-included proxy:
+Harnesses that only support stdio can connect to that v0 daemon through
+the proxy of v0:
 
 ```sh
 processkit mcp proxy --root . --url http://127.0.0.1:8000/mcp
 ```
 
-You can also run individual MCP servers when you want a smaller,
-explicit tool surface:
+With v0 you can also run individual MCP servers when you want a
+smaller, explicit tool surface:
 
 ```sh
 uv run context/skills/processkit/workitem-management/mcp/server.py
