@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from processkit.core.config.project import FILE_NAME, LOCK_NAME
@@ -84,6 +84,38 @@ def basic_revision(ctx: Context) -> dict[str, Any] | None:
         for path in dirty
     )
     return {"commit": commit, "uncommitted": uncommitted}
+
+
+CACHE_HIT = "mcp-context-serving.cache-hit"
+CACHE_MISS = "mcp-context-serving.cache-miss"
+
+
+def cached(
+    ctx: Context,
+    tool: str,
+    key: str,
+    build: Callable[[], OperationResult],
+) -> OperationResult:
+    """Answer from the result cache of the session, or assemble and
+    store. The cache state goes to the log, never into the result
+    (PK-MCP-086)."""
+    cache = ctx.cache
+    source = ctx.request.state.source_digest if ctx.request else ""
+    found = cache.get(key, source) if cache is not None else None
+    event = CACHE_HIT if found is not None else CACHE_MISS
+    ctx.log(
+        "info",
+        event,
+        f"{tool} answered {'from the cache' if found else 'by assembly'}",
+        fields={"tool": tool, "cacheKey": key},
+        operation=tool,
+    )
+    if found is not None:
+        return found
+    made = build()
+    if cache is not None:
+        cache.put(key, source, made)
+    return made
 
 
 def resolve_kind(

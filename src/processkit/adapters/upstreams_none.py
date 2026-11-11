@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from processkit.core.ports import FAILED, PASSED, UNAVAILABLE, CheckOutcome
+from processkit.core.ports import FAILED, PASSED, CheckOutcome
 
 
 class NoUpstreams:
@@ -16,9 +16,10 @@ class NoUpstreams:
     def health(
         self, upstream_names: Sequence[str], lock_present: bool
     ) -> tuple[CheckOutcome, CheckOutcome]:
-        """A lock file cannot be evaluated before PK1-P4, so its check
-        is unavailable; a declared upstream is never fetched."""
-        lock = CheckOutcome(UNAVAILABLE if lock_present else PASSED)
+        """Before PK1-P4 the lock is not evaluated: reads ignore it,
+        so the check passes, as the CLI reads do (amendment F-14). A
+        declared upstream is never fetched."""
+        lock = CheckOutcome(PASSED)
         if self.missing(upstream_names):
             return lock, CheckOutcome(FAILED, "cli.upstream-not-fetched")
         return lock, CheckOutcome(PASSED)

@@ -149,3 +149,67 @@ and `ruff check` clean on `src`, `tools`, `tests/unit`, `tests/fakes`;
 
 Tests after wave 1: `uv run pytest -q` 422 passed; ruff and the
 generator check clean.
+
+## Merge of the PK1-P2 integration fixes
+
+`git merge feat/pk1-p2-cli-impl` (commit `7362d1ff`) at the wave 1
+boundary; one conflict in `core/operations/common.py` (both sides added
+a function), resolved by keeping both. 434 tests passed after the merge.
+
+## Wave 2 — serving logic (WP3-04, WP3-05, WP3-08)
+
+### WP3-04 Matching and assembly
+
+- Requirements: PK-PROD-006, -007; PK-MCP-020, -030, -031, -034, -044,
+  -045, -052, -054, -060, -072, -073, -082, -083, -084, -087, -091;
+  PK-CONT-004.
+- Files: `core/serving/matching.py`, `core/serving/assembly.py`,
+  `core/operations/get_context.py`, `core/operations/common.py`
+  (`cached`, `access_of`, `pinned_of`); tests
+  `tests/unit/serving/test_matching.py` (matching and assembly in one
+  file).
+- Journey 1 and journey 8 step 3 values are reproduced on the fakes
+  (checkpoint C2).
+- Readings: an unknown profile gives one `unknown-profile` diagnostic
+  per unknown name; an invalid item is matched by its labels and by a
+  path only (its `spec` is not trusted) and is within every profile
+  set; several `paths` that match one item give one `path` basis (the
+  value is the source path); the `excluded.items` of `get_context` are
+  one list in entry order, with both reasons interleaved.
+- Not done: the cancel flag is not polled inside matching; an abandoned
+  request runs to its end and its result is dropped by the scheduler.
+
+### WP3-05 Listing under a pin, resources, prompts
+
+- Requirements: PK-MCP-023, -049, -050, -062, -063, -065, -067, -068.
+- Files: `core/operations/list_items.py`, `core/operations/get_item.py`
+  (`withinPin`, `exact`), `core/operations/validate.py` and
+  `ontology.py` (`exact`), `core/serving/catalog.py`,
+  `core/operations/resources.py`, `core/operations/prompts.py`,
+  `core/serving/listing.py` (entry level); tests
+  `tests/unit/serving/test_listing_pin.py`.
+- Readings: the MCP tools compare `kind` and `concept` exactly; a
+  resource URI or prompt name that fails its form is `item-not-found`
+  with the facts `?`; a failed `resources/read` of an unknown kind is
+  `item-not-found`, not `content-kinds.unknown-kind` (identical to a
+  missing item); a pin limits `resources/list` and `prompts/list`, not
+  `resources/read`; prompts list valid items only; a prompt name with
+  the namespace `root` written out is not a prompt name.
+
+### WP3-08 Health
+
+- Requirements: PK-MCP-046, -047, -088, -089.
+- Files: `core/serving/health.py`, `core/operations/health.py`,
+  `adapters/upstreams_none.py`.
+- Reading (F-14, N-11): before PK1-P4 the `lock` check passes whether
+  or not a lock file exists, because reads ignore the lock; a declared
+  upstream fails `upstreams-fetched` with `cli.upstream-not-fetched`.
+  Risk: a repository with an invalid lock file is reported healthy
+  until PK1-P4 evaluates the lock.
+
+Also written in this wave, tested in wave 3: `core/serving/cache.py`,
+`core/serving/session.py`, and the backend in
+`core/operations/serve.py`.
+
+Tests after wave 2: `uv run pytest -q` 455 passed; ruff and the
+generator check clean.

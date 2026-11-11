@@ -27,14 +27,17 @@ def api_resources(ctx: Context) -> OperationResult:
     )
 
 
-def explain(ctx: Context, token: str) -> OperationResult:
-    """One concept entry, by concept name or by a kind's type name."""
+def explain(ctx: Context, token: str, exact: bool = False) -> OperationResult:
+    """One concept entry, by concept name or by a kind's type name;
+    with ``exact`` (the MCP tool) by the concept name only."""
     opened = open_snapshot(ctx)
     if opened.snapshot is None:
         return result(ctx, "explain", diagnostics=opened.diagnostics)
     snapshot = opened.snapshot
     entry = snapshot.registry.concept(token)
-    if entry is None:
+    if exact and entry is not None and entry["name"] != token:
+        entry = None
+    if entry is None and not exact:
         info = snapshot.kinds.resolve(token)
         entry = snapshot.registry.concept(info.concept) if info else None
     if entry is None:

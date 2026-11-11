@@ -49,8 +49,10 @@ def select(
     return sorted(found, key=lambda item: (item.namespace, item.name))
 
 
-def entry(item: Item, commit: str | None, kinds: KindTable) -> dict[str, Any]:
-    """One list entry (``context-result`` ``$defs/entry``)."""
+def entry(
+    item: Item, commit: str | None, kinds: KindTable, level: int = 0
+) -> dict[str, Any]:
+    """One entry (``context-result`` ``$defs/entry``) at a level."""
     info = kinds.get(item.kind or "")
     trusted = item.valid and info is not None and info.trust == "instruction"
     return {
@@ -61,7 +63,7 @@ def entry(item: Item, commit: str | None, kinds: KindTable) -> dict[str, Any]:
         },
         "uri": f"processkit://{item.namespace}/{item.kind}/{item.name}",
         "trust": "instruction" if trusted else "reference",
-        "item": view(item, 0),
+        "item": view(item, level),
         "status": list_status(item, commit),
     }
 
