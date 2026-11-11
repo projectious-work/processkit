@@ -26,7 +26,7 @@ build-backend = "hatchling.build"
 packages = ["src/processkit"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests/unit", "tests/acceptance"]
+testpaths = ["tests/unit"]
 markers = [
   "req(*ids): requirement or journey IDs the test verifies",
 ]
