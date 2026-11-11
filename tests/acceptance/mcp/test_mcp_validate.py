@@ -164,6 +164,7 @@ def test_instance_concepts_are_not_content(cli, git, cat, server):
     assert call.diag("ontology.instance-kind")["severity"] == "error"
     # Step 3: the same item as a file is not served.
     path = cat / "context" / "processes" / "ticket-42.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(h2.canonical(item), encoding="utf-8")
     git.commit_all(cat, "instance file")
     listed = server.tool("list", kind="WorkItem")
