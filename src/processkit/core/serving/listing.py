@@ -13,7 +13,7 @@ from processkit.core.kernel import jcs
 from processkit.core.kernel.digest import sha256_digest
 from processkit.core.ontology.kinds import KindTable
 from processkit.core.ontology.selectors import Selector
-from processkit.core.ports import AccessPolicy
+from processkit.core.ports import AccessSet
 from processkit.core.repository.itemset import Item, Snapshot
 from processkit.core.serving.status import list_status
 from processkit.core.serving.views import view
@@ -30,26 +30,12 @@ class CursorError(Exception):
         self.stale = stale
 
 
-def access_digest(snapshot: Snapshot, access: AccessPolicy) -> str:
-    """Digest of the access set (access-control@v1 ``access_set``)."""
-    rows = [
-        [verb, item.kind, item.namespace, item.name]
-        for item in snapshot.served()
-        if item.valid
-        for verb in ("get", "list")
-        if access.readable(
-            verb, item.kind or "", item.namespace, item.name or ""
-        )
-    ]
-    return sha256_digest(jcs.canonical_bytes(sorted(rows)))
-
-
 def select(
     snapshot: Snapshot,
     kind: str,
     namespace: str | None,
     selector: Selector,
-    access: AccessPolicy,
+    access: AccessSet,
 ) -> list[Item]:
     """Items of a kind in scope, ordered by namespace, then name."""
     found = [
@@ -58,7 +44,7 @@ def select(
         if item.kind == kind
         and (namespace is None or item.namespace == namespace)
         and selector.matches(item.labels)
-        and access.readable("list", kind, item.namespace, item.name or "")
+        and access.may("list", kind, item.namespace, item.name or "")
     ]
     return sorted(found, key=lambda item: (item.namespace, item.name))
 

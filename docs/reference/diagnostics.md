@@ -9,29 +9,29 @@ the exit code; see [exit codes](exit-codes.md).
 |---|---|---|---|---|---|
 | `access.invalid-validity` | validation | error | item | fix-content | access-control@v1 (consumed) |
 | `access.schema-violation` | validation | error | item | fix-content | access-control@v1 (consumed) |
-| `cli.already-initialized` | refused | error | repository |  | cli@v1 |
-| `cli.command-unavailable` | environment | error | invocation |  | interim (baseline N-12); not part of any contract |
+| `cli.already-initialized` | refused | error | repository | fix-invocation | cli@v1 |
+| `cli.command-unavailable` | environment | error | invocation | fix-invocation | interim (baseline N-12); not part of any contract |
 | `cli.config-forbidden-key` | validation | error | configuration | fix-configuration | cli@v1 |
 | `cli.config-invalid-value` | validation | error | configuration | fix-configuration | cli@v1 |
 | `cli.config-unknown-key` | validation | error | configuration | fix-configuration | cli@v1 |
 | `cli.config-unreadable` | environment | error | configuration | fix-configuration | cli@v1 |
 | `cli.config-version-unsupported` | validation | error | configuration | fix-configuration | cli@v1 |
-| `cli.confirmation-declined` | refused | error | invocation |  | cli@v1 |
+| `cli.confirmation-declined` | refused | error | invocation | confirm | cli@v1 |
 | `cli.confirmation-required` | refused | error | invocation | confirm | cli@v1 |
 | `cli.conflicting-options` | usage | error | invocation | fix-invocation | cli@v1 |
 | `cli.internal-error` | internal | error | invocation | report-defect | cli@v1 |
-| `cli.interrupted` | cancelled | error | invocation |  | cli@v1 |
+| `cli.interrupted` | cancelled | error | invocation | rerun | cli@v1 |
 | `cli.invalid-option-value` | usage | error | invocation | fix-invocation | cli@v1 |
-| `cli.io-error` | environment | error | file |  | cli@v1 |
+| `cli.io-error` | environment | error | file | fix-invocation | cli@v1 |
 | `cli.log-sink-unavailable` | environment | error | configuration | fix-configuration | cli@v1 |
 | `cli.missing-argument` | usage | error | invocation | fix-invocation | cli@v1 |
 | `cli.option-not-applicable` | usage | error | invocation | fix-invocation | cli@v1 |
 | `cli.plan-stale` | refused | error | repository | rerun | cli@v1 |
-| `cli.root-normalized` | validation | info | repository |  | cli@v1 |
+| `cli.root-normalized` | validation | info | repository | fix-invocation | cli@v1 |
 | `cli.root-not-found` | environment | error | repository | fix-invocation | cli@v1 |
 | `cli.unexpected-argument` | usage | error | invocation | fix-invocation | cli@v1 |
 | `cli.unknown-command` | usage | error | invocation | fix-invocation | cli@v1 |
-| `cli.unknown-environment-variable` | validation | warning | invocation |  | cli@v1 |
+| `cli.unknown-environment-variable` | validation | warning | invocation | fix-invocation | cli@v1 |
 | `cli.unknown-option` | usage | error | invocation | fix-invocation | cli@v1 |
 | `cli.upstream-not-fetched` | environment | error | upstream | run-fetch | cli@v1 |
 | `content-kinds.applicability-missing` | validation | error | item | fix-content | content-kinds@v1 |
@@ -63,10 +63,16 @@ the exit code; see [exit codes](exit-codes.md).
 | `content-kinds.unknown-section` | usage | error | item | fix-invocation | content-kinds@v1 |
 | `content-kinds.upstream-not-catalogued` | validation | warning | item | fix-content | content-kinds@v1 |
 | `content-kinds.upstreams-not-allowed` | validation | error | item | fix-content | content-kinds@v1 |
+| `mcp-context-serving.concurrency-limit` | environment | error | server | rerun | mcp-context-serving@v1 |
 | `mcp-context-serving.cursor-invalid` | usage | error | invocation | fix-invocation | mcp-context-serving@v1 (consumed) |
 | `mcp-context-serving.cursor-stale` | usage | error | invocation | rerun | mcp-context-serving@v1 (consumed) |
 | `mcp-context-serving.invalid-argument` | usage | error | invocation | fix-invocation | mcp-context-serving@v1 (consumed) |
 | `mcp-context-serving.item-not-found` | usage | error | item | fix-invocation | mcp-context-serving@v1 (consumed) |
+| `mcp-context-serving.profiles-outside-pin` | usage | warning | invocation | fix-invocation | mcp-context-serving@v1 |
+| `mcp-context-serving.request-timeout` | environment | error | server | rerun | mcp-context-serving@v1 |
+| `mcp-context-serving.request-too-large` | usage | error | server | fix-invocation | mcp-context-serving@v1 |
+| `mcp-context-serving.unknown-profile` | usage | error | invocation | fix-invocation | mcp-context-serving@v1 |
+| `mcp-context-serving.unknown-tool` | usage | error | invocation | fix-invocation | mcp-context-serving@v1 |
 | `ontology.annotation-count` | validation | error | item | fix-content | ontology@v1 |
 | `ontology.annotation-key` | validation | error | item | fix-content | ontology@v1 |
 | `ontology.annotation-value` | validation | error | item | fix-content | ontology@v1 |
@@ -100,30 +106,30 @@ the exit code; see [exit codes](exit-codes.md).
 | `ontology.unknown-parent` | validation | error | item | fix-content | ontology@v1 |
 | `ontology.unknown-relation-type` | validation | error | item | fix-content | ontology@v1 |
 | `ontology.unresolved-reference` | validation | error | item | fix-content | ontology@v1 |
-| `security.connection-limit` | usage | error | server |  | security@v1 |
+| `security.connection-limit` | usage | error | server | rerun | security@v1 |
 | `security.credential-file-permissions` | environment | error | configuration | fix-configuration | security@v1 |
-| `security.credential-in-url` | usage | error | server |  | security@v1 |
-| `security.header-timeout` | usage | error | server |  | security@v1 |
-| `security.header-too-large` | usage | error | server |  | security@v1 |
+| `security.credential-in-url` | usage | error | server | fix-invocation | security@v1 |
+| `security.header-timeout` | usage | error | server | rerun | security@v1 |
+| `security.header-too-large` | usage | error | server | fix-invocation | security@v1 |
 | `security.limit-exceeded` | validation | error | file | fix-content | security@v1 |
 | `security.malformed-input` | validation | error | file | fix-content | security@v1 |
-| `security.method-not-allowed` | usage | error | server |  | security@v1 |
-| `security.origin-rejected` | usage | error | server |  | security@v1 |
-| `security.session-rejected` | usage | error | server |  | security@v1 |
-| `storage.atomic-replace-failed` | environment | error | file |  | repository-storage@v1 |
-| `storage.case-collision` | by-origin | error | file |  | repository-storage@v1 |
+| `security.method-not-allowed` | usage | error | server | fix-invocation | security@v1 |
+| `security.origin-rejected` | usage | error | server | fix-invocation | security@v1 |
+| `security.session-rejected` | usage | error | server | fix-invocation | security@v1 |
+| `storage.atomic-replace-failed` | environment | error | file | rerun | repository-storage@v1 |
+| `storage.case-collision` | by-origin | error | file | fix-content | repository-storage@v1 |
 | `storage.duplicate-key` | validation | error | file | fix-content | repository-storage@v1 |
 | `storage.front-matter-delimiter` | validation | error | file | fix-content | repository-storage@v1 |
 | `storage.invalid-content-directory` | usage | error | configuration | fix-configuration | repository-storage@v1 |
 | `storage.invalid-encoding` | validation | error | file | fix-content | repository-storage@v1 |
 | `storage.invalid-line-ending` | validation | error | file | fix-content | repository-storage@v1 |
 | `storage.location-mismatch` | validation | error | item | fix-content | repository-storage@v1 |
-| `storage.not-a-working-copy` | environment | error | repository |  | repository-storage@v1 |
-| `storage.path-traversal` | by-origin | error | file |  | repository-storage@v1 |
-| `storage.special-file` | by-origin | error | file |  | repository-storage@v1 |
-| `storage.symlink-escape` | by-origin | error | file |  | repository-storage@v1 |
+| `storage.not-a-working-copy` | environment | error | repository | fix-invocation | repository-storage@v1 |
+| `storage.path-traversal` | by-origin | error | file | fix-content | repository-storage@v1 |
+| `storage.special-file` | by-origin | error | file | fix-content | repository-storage@v1 |
+| `storage.symlink-escape` | by-origin | error | file | fix-content | repository-storage@v1 |
 | `storage.target-not-committed` | refused | error | file | commit-or-stash | repository-storage@v1 |
 | `storage.undeclared-path` | usage | error | invocation | fix-invocation | repository-storage@v1 |
 | `storage.unsafe-yaml` | validation | error | file | fix-content | repository-storage@v1 |
 | `storage.unsupported-api-version` | validation | error | item | fix-content | repository-storage@v1 |
-| `storage.write-failed` | environment | error | file |  | repository-storage@v1 |
+| `storage.write-failed` | environment | error | file | rerun | repository-storage@v1 |

@@ -8,6 +8,7 @@ from typing import Any
 from processkit.core.kernel.result import OperationResult
 from processkit.core.ontology.selectors import SelectorError, parse_selector
 from processkit.core.operations.common import (
+    access_of,
     invalid_argument,
     resolve_kind,
     result,
@@ -70,7 +71,8 @@ def run(ctx: Context, request: ListRequest) -> OperationResult:
         arguments["cursor"] = request.cursor
     arguments["excluded"] = bool(request.excluded)
     arguments["pinnedProfiles"] = []
-    access = listing.access_digest(snapshot, ctx.access)
+    granted = access_of(ctx, snapshot)
+    access = granted.digest
     position = 0
     if request.cursor is not None:
         try:
@@ -81,7 +83,7 @@ def run(ctx: Context, request: ListRequest) -> OperationResult:
             code = "cursor-stale" if error.stale else "cursor-invalid"
             return fail(ctx.catalog.make(f"mcp-context-serving.{code}"))
     items = listing.select(
-        snapshot, info.kind, request.namespace, selector, ctx.access
+        snapshot, info.kind, request.namespace, selector, granted
     )
     page = items[position : position + limit]
     following = position + limit

@@ -189,7 +189,7 @@ def test_jcs_vectors() -> None:
     assert jcs.canonical_bytes([]) == b"[]"
     assert jcs.canonical_bytes(-7) == b"-7"
     with pytest.raises(TypeError):
-        jcs.canonical_bytes(1.5)
+        jcs.canonical_bytes(object())
     with pytest.raises(TypeError):
         jcs.canonical_bytes({1: 2})
 

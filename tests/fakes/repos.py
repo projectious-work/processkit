@@ -175,3 +175,121 @@ def add(fs: MemoryFS, doc: dict) -> str:
         if f"{ROOT}/{md}" not in fs.files:
             put(fs, md, body)
     return path
+
+
+GOVERNED_TOML = (
+    'schema-version = 1\nprofiles = ["service", "documentation"]\n\n'
+    '[content]\ndirectory = "context"\n'
+)
+RULES = [
+    {
+        "id": "AO-001",
+        "level": "MUST",
+        "text": "Keep changes small.",
+        "rationale": "Small changes are reviewable.",
+    },
+    {
+        "id": "AO-002",
+        "level": "SHOULD",
+        "text": "Explain every decision.",
+        "rationale": "Decisions outlive their authors.",
+    },
+]
+
+
+def _profiles(*names: str) -> dict:
+    return {"profiles": list(names)}
+
+
+def governed_docs() -> list[dict]:
+    """The items of the "governed project" of mcp-context-serving@v1
+    ``journeys.md``."""
+    handling = process(
+        "ticket-handling",
+        labels={"area": "support"},
+        triggers=["new ticket"],
+        title="Ticket handling",
+        summary="How tickets are handled.",
+        stateMachine={
+            "initial": "new",
+            "states": [
+                {"id": "new", "title": "New", "description": "Arrived."},
+                {
+                    "id": "triaged",
+                    "title": "Triaged",
+                    "description": "Sorted by urgency.",
+                },
+                {
+                    "id": "done",
+                    "title": "Done",
+                    "description": "Closed.",
+                    "terminal": True,
+                },
+            ],
+            "transitions": [
+                {
+                    "from": "new",
+                    "to": "triaged",
+                    "title": "Triage",
+                    "roles": ["Role/triager"],
+                },
+                {
+                    "from": "triaged",
+                    "to": "done",
+                    "title": "Close",
+                    "roles": ["Role/triager"],
+                },
+            ],
+        },
+    )
+    return [
+        standard(
+            "always-on",
+            labels={},
+            alwaysOn=True,
+            applicability=_profiles("*"),
+            triggers=["every task"],
+            title="Always on",
+            summary="Rules for every task.",
+            rules=RULES,
+            sections=[],
+        ),
+        standard(
+            "release-rules",
+            labels={},
+            applicability=_profiles("service"),
+            triggers=["release checklist"],
+            title="Release rules",
+            summary="How to release.",
+        ),
+        standard(
+            "doc-style",
+            labels={},
+            applicability=_profiles("documentation"),
+            triggers=["ticket"],
+            title="Doc style",
+            summary="How to write.",
+        ),
+        handling,
+        skill(
+            "triage-ticket",
+            labels={},
+            applicability=_profiles("*"),
+            triggers=["ticket triage"],
+            title="Triage a ticket",
+            summary="Sort a ticket.",
+        ),
+        mcp_server(
+            "issue-tracker",
+            labels={"area": "support"},
+            triggers=["issue tracker"],
+            title="Issue tracker",
+            summary="The tracker.",
+        ),
+        role("triager"),
+    ]
+
+
+def governed(*extra: dict, toml: str = GOVERNED_TOML) -> MemoryFS:
+    """The governed project as an in-memory repository."""
+    return repo(*governed_docs(), *extra, toml=toml)

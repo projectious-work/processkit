@@ -247,3 +247,94 @@ __all__ = [
     "ListLog",
     "MemoryFS",
 ]
+
+
+class FakeAccessSet:
+    """An access set that hides the given (kind, namespace, name) keys,
+    or single verbs on them as (verb, kind, namespace, name)."""
+
+    def __init__(self, rows: list[list[str]]) -> None:
+        from processkit.adapters.access_local import digest_of
+
+        self.rows = {tuple(row) for row in rows}
+        self.digest = digest_of(rows)
+
+    def may(self, verb: str, kind: str, namespace: str, name: str) -> bool:
+        return (verb, kind, namespace, name) in self.rows
+
+
+class FakeAccess:
+    """A restricting access policy; counts how often it is asked."""
+
+    def __init__(self, hidden: Sequence[tuple[str, ...]] = ()) -> None:
+        self.hidden = set(hidden)
+        self.calls = 0
+        self.principals: list[Any] = []
+
+    def access_set(self, principal: Any, items: Any) -> FakeAccessSet:
+        self.calls += 1
+        self.principals.append(principal)
+        rows = []
+        for item in items:
+            key = (item.kind, item.namespace, item.name)
+            for verb in ("get", "list"):
+                if key in self.hidden or (verb, *key) in self.hidden:
+                    continue
+                rows.append([verb, *key])
+        return FakeAccessSet(rows)
+
+
+class FakePins:
+    """Pins the same profiles for every principal."""
+
+    def __init__(self, *profiles: str) -> None:
+        self.profiles = tuple(sorted(set(profiles)))
+
+    def pinned_profiles(self, principal: Any) -> tuple[str, ...]:
+        return self.profiles
+
+
+class FakeProbe:
+    """Stamps from the content of a ``MemoryFS`` and a ``FakeGit``."""
+
+    def __init__(self, fs: MemoryFS, git: FakeGit) -> None:
+        self.fs = fs
+        self.git = git
+        self.stamps = 0
+        self.racy: set[str] = set()
+        self.touched: dict[str, int] = {}
+
+    def stamp(self, path: str) -> Any:
+        from processkit.core.ports import Stamp
+
+        self.stamps += 1
+        fs = self.fs
+        resolved = fs._resolve(path)
+        if resolved in fs.files:
+            state: Any = ("file", fs.files[resolved])
+        elif resolved in fs.dirs:
+            state = ("directory", tuple(fs.list_dir(resolved)))
+        else:
+            state = None
+        return Stamp((state, self.touched.get(path, 0)), path in self.racy)
+
+    def repository(self, root: str) -> Any:
+        from processkit.core.ports import Stamp
+
+        git = self.git
+        state = (
+            git.top,
+            git.commit,
+            tuple(sorted(git.untracked)),
+            tuple(sorted(git.staged)),
+            tuple(sorted(git.unstaged)),
+        )
+        return Stamp(state)
+
+
+class FakeTimer:
+    def __init__(self, now: float = 0.0) -> None:
+        self.now = now
+
+    def monotonic(self) -> float:
+        return self.now

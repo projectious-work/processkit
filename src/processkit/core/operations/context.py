@@ -17,6 +17,7 @@ from processkit.core.config.project import (
     load_project,
 )
 from processkit.core.kernel.diagnostics import Diagnostic, DiagnosticCatalog
+from processkit.core.kernel.logrecord import enabled, make_record
 from processkit.core.kernel.redaction import Redactor
 from processkit.core.kernel.schemas import SchemaStore, load_store
 from processkit.core.ontology.kinds import KindTable
@@ -29,6 +30,8 @@ from processkit.core.ports import (
     GitReader,
     Identity,
     Interrupt,
+    LogSink,
+    Principal,
     ReleaseData,
     Upstreams,
 )
@@ -98,10 +101,53 @@ class Context:
     invocation: Invocation = field(default_factory=Invocation)
     diagnostics: list[Diagnostic] = field(default_factory=list)
     config_diagnostics: list[Diagnostic] = field(default_factory=list)
+    # Set per request by a serving session (``serving.session``): the
+    # snapshot, the access set, and the pinned profiles of the request.
+    request: Any = None
+    cache: Any = None
+    sink: LogSink | None = None
+    correlation_id: str = "-"
+    component: str = "core"
 
     @property
     def catalog(self) -> DiagnosticCatalog:
         return self.services.catalog
+
+    @property
+    def principal(self) -> Principal:
+        """The principal of the request, else the ``local`` principal."""
+        if self.request is not None:
+            return self.request.principal
+        return Principal(user=self.identity.login_name() or "local")
+
+    def for_request(self, **changes: Any) -> Context:
+        """A context of one request: own diagnostics, shared services."""
+        return replace(self, diagnostics=[], **changes)
+
+    def log(
+        self,
+        level: str,
+        event: str,
+        message: str,
+        fields: dict[str, Any] | None = None,
+        operation: str | None = None,
+    ) -> None:
+        """Write one redacted operational log record, if enabled."""
+        if self.sink is None or not enabled(level, self.settings.log_level):
+            return
+        self.sink.emit(
+            make_record(
+                time=self.clock.now_utc(),
+                level=level,
+                event=event,
+                message=message,
+                correlation_id=self.correlation_id,
+                redactor=self.catalog.redactor,
+                component=self.component,
+                operation=operation,
+                fields=fields,
+            )
+        )
 
     @property
     def release(self) -> str:

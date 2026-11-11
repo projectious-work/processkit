@@ -9,6 +9,7 @@ from processkit.core.kernel.diagnostics import Diagnostic, ordered
 from processkit.core.kernel.result import OperationResult
 from processkit.core.ontology.kinds import KindInfo
 from processkit.core.operations.context import Context
+from processkit.core.ports import AccessSet
 from processkit.core.repository.itemset import Item, Snapshot
 from processkit.core.writes.pipeline import Written
 from processkit.core.writes.plan import Plan
@@ -51,11 +52,25 @@ def result(
     )
 
 
+def access_of(ctx: Context, snapshot: Snapshot) -> AccessSet:
+    """The access set of the request (one per request, PK-MCP-080)."""
+    if ctx.request is not None:
+        return ctx.request.access
+    return ctx.access.access_set(ctx.principal, snapshot.served())
+
+
+def pinned_of(ctx: Context) -> tuple[str, ...]:
+    """The sorted pinned profiles of the request; empty for the CLI."""
+    return tuple(ctx.request.pinned) if ctx.request is not None else ()
+
+
 def resolve_kind(
-    ctx: Context, snapshot: Snapshot, token: str
+    ctx: Context, snapshot: Snapshot, token: str, exact: bool = False
 ) -> tuple[KindInfo | None, list[Diagnostic]]:
-    """Resolve a TYPE operand (PK-CLI-049, PK-CONT-019)."""
-    info = snapshot.kinds.resolve(token)
+    """Resolve a TYPE operand (PK-CLI-049), or with ``exact`` the
+    case-sensitive ``kind`` argument of a tool (PK-CONT-019)."""
+    kinds = snapshot.kinds
+    info = kinds.get(token) if exact else kinds.resolve(token)
     if info is None:
         return None, [
             ctx.catalog.make("content-kinds.unknown-kind", kind=token)
@@ -84,8 +99,10 @@ def invalid_argument(ctx: Context, argument: str, reason: str) -> Diagnostic:
 def find_item(
     ctx: Context, snapshot: Snapshot, kind: str, namespace: str, name: str
 ) -> Item | None:
-    """Find a served item the local principal may read."""
+    """Find a served item the principal may get; a forbidden item and
+    a missing item take the same path (PK-ACC-023)."""
     item = snapshot.find(kind, namespace, name)
-    if item is None or not ctx.access.readable("get", kind, namespace, name):
+    access = access_of(ctx, snapshot)
+    if item is None or not access.may("get", kind, namespace, name):
         return None
     return item

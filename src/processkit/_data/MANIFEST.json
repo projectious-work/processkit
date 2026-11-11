@@ -8,7 +8,7 @@
     {
       "origin": "ontology/source/diagnostics.json",
       "path": "diagnostics.json",
-      "sha256": "aba4b502155d088bc4b03ace7a40fa767c13131c7b9657040c879788677d90af"
+      "sha256": "d4d94b9620950ce378f9425471f1e30170104b028eaa0522eafd135df80773d7"
     },
     {
       "origin": "fixtures",
@@ -254,6 +254,11 @@
       "origin": "ontology/source/kinds.json",
       "path": "kinds.json",
       "sha256": "e7cf53d21e20a20461252891c844abf0f715993a3ce91e3c5c8f7bff5f12121c"
+    },
+    {
+      "origin": "ontology/source/mcp-tools.json",
+      "path": "mcp-tools.json",
+      "sha256": "ee8737341ee2a1c472555c27486e7e04c69d9711713a8a1c14800e52e50f84ae"
     },
     {
       "origin": "ontology/source",
