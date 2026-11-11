@@ -13,6 +13,7 @@ from processkit.core.ontology.references import ROOT, is_name
 from processkit.core.ontology.registry import Registry
 
 DRAFT_FILE = "-"
+STALE = "inheritance.override-stale"
 
 
 @dataclass
@@ -35,6 +36,17 @@ class Item:
     stop: bool = False
     shape_ok: bool = True
     references: list[dict[str, Any]] = field(default_factory=list)
+    # Inheritance (inheritance@v1). ``upstream`` is the lock entry name
+    # of the repository whose copy holds the envelope file (None: the
+    # serving repository). ``provenance`` is set by the resolver.
+    # ``override_files`` are the local files of an applied ``amend``
+    # override. A ``shadow`` is a local amending item: it is checked
+    # as a file, and the amended upstream item is served in its place.
+    upstream: str | None = None
+    provenance: dict[str, Any] | None = None
+    override_files: tuple[tuple[str, str], ...] = ()
+    shadow: bool = False
+    amended_by: Item | None = None
 
     @property
     def kind(self) -> str | None:
@@ -79,7 +91,25 @@ class Item:
 
     @property
     def valid(self) -> bool:
-        return not any(item.is_error for item in self.diagnostics)
+        """No error, a stale override aside: it is reported and the
+        override still applies (PK-INH-053, baseline N-13)."""
+        return not any(
+            made.is_error and made.code != STALE for made in self.diagnostics
+        )
+
+    def local_paths(self) -> set[str]:
+        """Files of the serving repository that the item depends on."""
+        if self.upstream is None:
+            return {self.path, *self.file_digests}
+        return {path for path, _ in self.override_files}
+
+    def file_pairs(self) -> list[list[str]]:
+        """Sorted [path, sha256] pairs of every file of the item; the
+        files of an applied override are kept even where a local path
+        equals an upstream path (baseline N-16, review F-13)."""
+        pairs = [[path, digest] for path, digest in self.file_digests.items()]
+        pairs += [[path, digest] for path, digest in self.override_files]
+        return sorted(pairs)
 
     @property
     def key(self) -> tuple[str, str, str]:
@@ -101,6 +131,7 @@ class Snapshot:
     generation: str
     diagnostics: list[Diagnostic] = field(default_factory=list)
     containers: frozenset[str] = frozenset({ROOT})
+    profiles: tuple[str, ...] = ()
 
     def served(self) -> list[Item]:
         """Items that results may show (valid, or invalid but shown)."""

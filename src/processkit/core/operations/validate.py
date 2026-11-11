@@ -10,7 +10,11 @@ from processkit.core.kernel.diagnostics import Diagnostic
 from processkit.core.kernel.digest import sha256_digest
 from processkit.core.kernel.result import OperationResult
 from processkit.core.ontology.kinds import MARKDOWN
-from processkit.core.operations.common import check_cancelled, result
+from processkit.core.operations.common import (
+    check_cancelled,
+    repository_diagnostics,
+    result,
+)
 from processkit.core.operations.context import Context
 from processkit.core.operations.repository import make_loader, open_snapshot
 from processkit.core.operations.selection import select_items
@@ -47,11 +51,12 @@ def run(ctx: Context, request: ValidateRequest) -> OperationResult:
         request.files,
     )
     found: list[Diagnostic] = list(problems)
+    found += repository_diagnostics(snapshot, COMMAND)
     for item in items:
         found += item.diagnostics
     commit = snapshot.revision["commit"]
     shown = sorted(
-        (item for item in items if item.identified),
+        (item for item in items if item.identified and not item.shadow),
         key=lambda item: (
             snapshot.kinds.order(item.kind or ""),
             item.namespace,

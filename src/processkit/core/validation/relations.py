@@ -23,14 +23,21 @@ class RelationRules(RuleBase):
                 item.kind, item.spec
             ):
                 resolved = False
+                key = None
                 if ref is not None and kinds.get(ref.kind) is not None:
                     key = target_key(ref, unscoped)
                     resolved = key in index or (
                         ref.kind == CONTAINER and ref.name in containers
                     )
-                item.references.append(
-                    {"pointer": pointer, "ref": text, "resolved": resolved}
+                entry = {"pointer": pointer, "ref": text, "resolved": resolved}
+                target = index.get(key) if resolved and ref else None
+                origin = (getattr(target, "provenance", None) or {}).get(
+                    "origin"
                 )
+                if origin and origin.get("upstream") is not None:
+                    # The target is inherited (PK-INH-055, N-15).
+                    entry["origin"] = dict(origin)
+                item.references.append(entry)
                 if ref is None or resolved or severity is None:
                     continue
                 self._add_severity(item, pointer, text, severity)

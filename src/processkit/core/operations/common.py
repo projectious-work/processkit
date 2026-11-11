@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 from typing import Any
 
 from processkit.core.config.project import FILE_NAME, LOCK_NAME
@@ -41,6 +42,8 @@ def result(
         found += written.diagnostics
         signal = written.signal
         changes = tuple(change.to_json() for change in written.changes)
+    if snapshot is not None:
+        found += repository_diagnostics(snapshot, command)
     revision = snapshot.revision if snapshot else basic_revision(ctx)
     return OperationResult(
         command=command,
@@ -55,6 +58,24 @@ def result(
         signal=signal,
         text=text or {},
     )
+
+
+LOCK_OUTDATED = "inheritance.lock-outdated"
+
+
+def repository_diagnostics(
+    snapshot: Snapshot, command: str
+) -> list[Diagnostic]:
+    """Findings of the resolution that no item carries: the lock, the
+    winners, the upstreams. ``inheritance.lock-outdated`` is an error
+    in every form of ``validate`` (also the MCP tool, review F-07) and
+    a warning elsewhere (PK-INH-045)."""
+    return [
+        replace(made, severity="error")
+        if command == "validate" and made.code == LOCK_OUTDATED
+        else made
+        for made in snapshot.diagnostics
+    ]
 
 
 def access_of(ctx: Context, snapshot: Snapshot) -> AccessSet:

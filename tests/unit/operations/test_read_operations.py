@@ -308,14 +308,21 @@ def test_config_view_and_stubs() -> None:
 
 @pytest.mark.req("PK-CLI-005")
 def test_declared_upstream_without_fetch_is_an_environment_failure() -> None:
-    toml = TOML + (
-        '\n[[upstream]]\nname = "company"\n'
-        'source = "https://git.example/gov.git"\nref = "main"\n'
-    )
-    ctx, _ = ctx_of(repos.standard(), toml=toml)
+    from fakes.inheritance import fixture
+
+    project, _, _ = fixture()
+    project.cache.wipe()
+    ctx = make_context(project.fs)
     done = validate.run(ctx, ValidateRequest())
+    assert codes(done) == ["cli.upstream-not-fetched"] * 2
+    assert done.data is None and exit_code(done.diagnostics) == 3
+    project, base, _ = fixture()
+    project.cache.forget(base.source, base.resolve("v1.0.0"))
+    done = validate.run(make_context(project.fs), ValidateRequest())
     assert codes(done) == ["cli.upstream-not-fetched"]
     made = done.diagnostics[0]
-    assert made.next_action == "run-fetch" and "company" in made.message
+    assert made.next_action == "run-fetch"
+    assert "platform/company" in made.message
+    assert made.evidence == {"upstream": "platform/company"}
     assert made.fix == "Run processkit fetch."
     assert exit_code(done.diagnostics) == 3

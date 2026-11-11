@@ -294,8 +294,10 @@ def test_only_the_fetch_operation_writes_the_cache() -> None:
             for node in ast.walk(tree)
             if isinstance(node, ast.Call)
             and isinstance(node.func, ast.Attribute)
-            and isinstance(node.func.value, ast.Name)
-            and node.func.value.id == "cache"
+            and (
+                getattr(node.func.value, "id", None) == "cache"
+                or getattr(node.func.value, "attr", None) == "cache"
+            )
         }
         assert not used & writes, name
 

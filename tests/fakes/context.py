@@ -14,7 +14,6 @@ from fakes import (
 )
 from processkit.adapters.access_local import LocalAccess
 from processkit.adapters.release_data import PackageReleaseData
-from processkit.adapters.upstreams_none import NoUpstreams
 from processkit.core.config.project import load_project
 from processkit.core.kernel.limits import Limits
 from processkit.core.operations.context import (
@@ -37,6 +36,8 @@ def make_context(
     fs: MemoryFS | None = None, git: FakeGit | None = None
 ) -> Context:
     """A context over a fake repository at ``/repo``."""
+    from fakes.inheritance import MemoryUpstreams
+
     fs = fs or MemoryFS()
     if "/repo/processkit.toml" not in fs.files:
         fs.put("/repo/processkit.toml", TOML)
@@ -51,7 +52,7 @@ def make_context(
         git=git or FakeGit(),
         clock=FakeClock(),
         identity=FakeIdentity(),
-        upstreams=NoUpstreams(),
+        upstreams=MemoryUpstreams(fs),
         access=LocalAccess(),
         confirmer=FakeConfirmer(),
         interrupt=FakeInterrupt(),

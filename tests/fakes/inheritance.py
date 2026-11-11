@@ -314,9 +314,7 @@ def override(
 
 
 def item_path(doc: Mapping[str, Any]) -> str:
-    kind = doc["kind"]
-    info = documents.services().kinds.get(kind)
-    return f"context/{info.location}/{doc['metadata']['name']}.json"
+    return documents.path_of(doc)
 
 
 class Repo:
@@ -436,3 +434,124 @@ def platform(upstream: Repo) -> Repo:
     )
     repo.commit()
     return repo
+
+
+class Project:
+    """A serving repository at ``/repo`` in a ``MemoryFS`` with a
+    cache, built from ``Repo`` objects."""
+
+    def __init__(self) -> None:
+        self.fs = MemoryFS()
+        self.cache = MemoryCache(self.fs)
+        self.fetcher = FakeFetcher()
+        self.settings: dict[str, Any] = {}
+        self.entries: list[LockEntry] = []
+        self.configure()
+
+    def configure(self, **settings: Any) -> Project:
+        self.settings = settings
+        self.fs.put("/repo/processkit.toml", toml(**settings))
+        return self
+
+    def add(self, *docs: Mapping[str, Any]) -> Project:
+        for doc in docs:
+            self.fs.put(f"/repo/{item_path(doc)}", documents.dumps(doc))
+        return self
+
+    def remove(self, doc: Mapping[str, Any]) -> Project:
+        self.fs.remove(f"/repo/{item_path(doc)}")
+        return self
+
+    def lock(self, *entries: LockEntry) -> Project:
+        self.entries = list(entries)
+        self.fs.put("/repo/processkit.lock", serialize(Lock.of(entries)))
+        return self
+
+    def unlock(self) -> Project:
+        self.fs.remove("/repo/processkit.lock")
+        return self
+
+    def store(self, *repos: Repo) -> Project:
+        for repo in repos:
+            repo.store(self.cache)
+            repo.publish(self.fetcher)
+        return self
+
+    def use(self, *named: tuple[str, Repo, str], **settings: Any) -> Project:
+        """Declare, store, and lock upstreams given as (name,
+        repository, ref); transitive entries come from their locks."""
+        declared = [(name, repo.source, ref) for name, repo, ref in named]
+        self.configure(upstreams=declared, **settings)
+        entries: list[LockEntry] = []
+        for name, repo, ref in named:
+            entries += repo.locked(name, ref)
+        return self.lock(*entries)
+
+    def env(self):
+        from fakes.context import LIMITS
+        from processkit.core.inheritance.service import Env
+
+        loaded = documents.services()
+        return Env(
+            loaded.catalog,
+            LIMITS,
+            loaded.schemas,
+            loaded.keys,
+            loaded.kinds,
+            loaded.kinds_data["extensionLocation"],
+        )
+
+    def project_config(self):
+        from processkit.core.config.project import load_project
+
+        loaded = documents.services()
+        config, found = load_project(
+            self.fs.files["/repo/processkit.toml"],
+            loaded.keys,
+            loaded.schemas,
+            loaded.catalog,
+        )
+        assert not found, found
+        return config
+
+    def local_items(self):
+        from fakes.context import LIMITS
+        from processkit.core.repository.loader import Loader
+
+        loaded = documents.services()
+        config = self.project_config()
+        loader = Loader(
+            self.fs,
+            "/repo",
+            config.content_directory,
+            LIMITS,
+            loaded.catalog,
+            loaded.kinds,
+            loaded.kinds_data["extensionLocation"],
+        )
+        return loader.load(config.document_sources)
+
+    def resolution(self, commit: str | None = "f" * 40):
+        """The resolution a read gets, before validation."""
+        from processkit.core.inheritance import service
+
+        return service.resolve_reads(
+            self.env(),
+            self.fs,
+            self.cache,
+            "/repo",
+            self.project_config(),
+            self.local_items(),
+            commit,
+        )
+
+
+def fixture() -> tuple[Project, Repo, Repo]:
+    """``payments-api`` of journey 1 after step 6: ``platform`` on
+    ``main`` declared, fetched, and locked; returns (project, company,
+    platform)."""
+    base = company()
+    middle = platform(base)
+    project = Project().store(base, middle)
+    project.use(("platform", middle, "main"))
+    return project, base, middle

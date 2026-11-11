@@ -212,11 +212,17 @@ class FakeConfirmer:
     def __init__(self, answer: str = REQUIRED) -> None:
         self.answer = answer
         self.presented: list[tuple[Mapping[str, Any], bool]] = []
+        self.notes: list[tuple[list[str], bool]] = []
+        self.events: list[str] = []
         self.asked = 0
         self.on_confirm: Any = None
 
     def present(self, plan: Mapping[str, Any], dry_run: bool) -> None:
         self.presented.append((plan, dry_run))
+
+    def note(self, lines, dry_run: bool = False) -> None:
+        self.notes.append((list(lines), dry_run))
+        self.events.append("note")
 
     def confirm(self, plan: Mapping[str, Any]) -> str:
         self.asked += 1

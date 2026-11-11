@@ -8,18 +8,22 @@ path: blobs are named by digest, sources by the digest of the source
 string, commits by their validated hexadecimal ID.
 
 Reads go through the ``FileSystem`` port they are given, so a serving
-snapshot stamps every cache file it used. Writes use the local
-filesystem directly and exist only for ``processkit fetch``.
+snapshot stamps every cache file it used. Writes exist only for
+``processkit fetch``; they use the local filesystem through directory
+descriptors opened without following a link, so nothing is ever written
+through a link, and every file appears by an atomic replace.
 """
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
 import re
 import secrets
 import shutil
+import stat
 import time
 from collections.abc import Iterable, Mapping
 from typing import Any
@@ -154,51 +158,121 @@ def _entry(row: Any) -> TreeEntry:
     return TreeEntry(path, row["type"], row["sha256"], size, stored)
 
 
+_DIR_FLAGS = (
+    os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+)
+_FILE_FLAGS = (
+    os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+)
+
+
+def _descend(root: str, relative: str) -> int:
+    """Open (and create) the directory ``relative`` below ``root``
+    component by component without following a link, and return its
+    descriptor. Every cache write is relative to such a descriptor, so
+    a link placed anywhere in the cache is never written through."""
+    current = os.open(root, _DIR_FLAGS)
+    try:
+        for part in relative.split("/"):
+            try:
+                following = os.open(part, _DIR_FLAGS, dir_fd=current)
+            except FileNotFoundError:
+                with contextlib.suppress(FileExistsError):
+                    os.mkdir(part, dir_fd=current)
+                following = os.open(part, _DIR_FLAGS, dir_fd=current)
+            os.close(current)
+            current = following
+    except OSError as error:
+        os.close(current)
+        raise PermissionError(
+            "a cache directory is a link or cannot be opened"
+        ) from error
+    return current
+
+
+def _write(folder: int, name: str, chunks: Iterable[bytes]) -> None:
+    """Create ``name`` exclusively in ``folder`` and write it."""
+    descriptor = os.open(name, _FILE_FLAGS, 0o666, dir_fd=folder)
+    with os.fdopen(descriptor, "wb") as handle:
+        for chunk in chunks:
+            handle.write(chunk)
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
+def _publish(root: str, relative: str, data: bytes) -> None:
+    """Write a cache file atomically: exclusive temporary file in the
+    destination directory, then a replace relative to that directory."""
+    directory, _, name = relative.rpartition("/")
+    folder = _descend(root, directory)
+    temporary = f".{name}.tmp-{secrets.token_hex(8)}"
+    try:
+        _write(folder, temporary, [data])
+        os.replace(temporary, name, src_dir_fd=folder, dst_dir_fd=folder)
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(temporary, dir_fd=folder)
+        os.close(folder)
+
+
 class _Staged:
     """Blobs of one commit in a private directory until sealed."""
 
-    def __init__(self, base: str, source: str, commit: str) -> None:
-        self._base = base
+    def __init__(self, root: str, source: str, commit: str) -> None:
+        self._root = root
         self._source = source
         self._commit = commit
-        self._directory = os.path.join(
-            base, "tmp", "stage-" + secrets.token_hex(8)
-        )
-        os.makedirs(self._directory)
+        self._name = "stage-" + secrets.token_hex(8)
+        self._tmp = _descend(root, f"{LAYOUT}/tmp")
+        try:
+            os.mkdir(self._name, dir_fd=self._tmp)
+            self._folder = os.open(self._name, _DIR_FLAGS, dir_fd=self._tmp)
+        except OSError:
+            os.close(self._tmp)
+            raise
         self._count = 0
+        self._open = True
 
     def add(self, chunks: Iterable[bytes]) -> int:
         number = self._count
         self._count += 1
-        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-        path = os.path.join(self._directory, str(number))
-        with os.fdopen(os.open(path, flags, 0o666), "wb") as handle:
-            for chunk in chunks:
-                handle.write(chunk)
+        _write(self._folder, str(number), chunks)
         return number
 
     def seal(self, record: CommitRecord, blobs: Mapping[int, str]) -> None:
-        root = os.path.dirname(os.path.dirname(os.path.dirname(self._base)))
-        for number, sha256 in sorted(blobs.items()):
-            staged = os.path.join(self._directory, str(number))
-            target = os.path.join(root, blob_path(sha256))
-            if os.path.lexists(target):
-                os.unlink(staged)
-                continue
-            os.makedirs(os.path.dirname(target), exist_ok=True)
-            os.replace(staged, target)
-        manifest = os.path.join(root, manifest_path(self._source, self._commit))
-        os.makedirs(os.path.dirname(manifest), exist_ok=True)
-        staged = os.path.join(self._directory, "manifest")
-        with open(staged, "xb") as handle:
-            handle.write(manifest_bytes(record))
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(staged, manifest)
-        self.discard()
+        try:
+            for number, sha256 in sorted(blobs.items()):
+                directory, _, name = blob_path(sha256).rpartition("/")
+                target = _descend(self._root, directory)
+                try:
+                    try:
+                        os.stat(name, dir_fd=target, follow_symlinks=False)
+                    except FileNotFoundError:
+                        os.replace(
+                            str(number),
+                            name,
+                            src_dir_fd=self._folder,
+                            dst_dir_fd=target,
+                        )
+                finally:
+                    os.close(target)
+            _publish(
+                self._root,
+                manifest_path(self._source, self._commit),
+                manifest_bytes(record),
+            )
+        finally:
+            self.discard()
 
     def discard(self) -> None:
-        shutil.rmtree(self._directory, ignore_errors=True)
+        if not self._open:
+            return
+        self._open = False
+        os.close(self._folder)
+        try:
+            shutil.rmtree(self._name, dir_fd=self._tmp, ignore_errors=True)
+        finally:
+            os.close(self._tmp)
 
 
 class FsUpstreamCache:
@@ -277,59 +351,54 @@ class FsUpstreamCache:
         return found
 
     # -- write side: ``processkit fetch`` only -----------------------
-    def _base(self) -> str:
+    def _check(self) -> None:
         if not self._writable:
             raise PermissionError("the upstream cache is read-only here")
-        current = self._root
-        for part in LAYOUT.split("/"):
-            current = os.path.join(current, part)
-            if os.path.islink(current):
-                raise PermissionError("the cache directory is a link")
-        os.makedirs(current, exist_ok=True)
-        return current
 
     def clean(self) -> None:
-        directory = os.path.join(self._base(), "tmp")
+        self._check()
+        folder = _descend(self._root, f"{LAYOUT}/tmp")
         try:
-            names = os.listdir(directory)
-        except OSError:
-            return
-        for name in names:
-            path = os.path.join(directory, name)
-            try:
-                age = time.time() - os.lstat(path).st_mtime
-            except OSError:
-                continue
-            if age > STALE_SECONDS:
-                shutil.rmtree(path, ignore_errors=True)
+            for name in os.listdir(folder):
+                try:
+                    found = os.stat(name, dir_fd=folder, follow_symlinks=False)
+                except OSError:
+                    continue
+                if time.time() - found.st_mtime <= STALE_SECONDS:
+                    continue
+                if stat.S_ISDIR(found.st_mode):
+                    shutil.rmtree(name, dir_fd=folder, ignore_errors=True)
+                else:
+                    with contextlib.suppress(OSError):
+                        os.unlink(name, dir_fd=folder)
+        finally:
+            os.close(folder)
 
     def stage(self, source: str, commit: str) -> _Staged:
+        self._check()
         if not is_commit_id(commit):
             raise ValueError("not a commit ID")
-        return _Staged(self._base(), source, commit)
+        return _Staged(self._root, source, commit)
 
     def put_resolution(self, source: str, ref: str, commit: str) -> None:
+        self._check()
         if not is_commit_id(commit):
             raise ValueError("not a commit ID")
-        base = self._base()
         known = self._resolutions(source)
         known[ref] = commit
-        target = os.path.join(self._root, refs_path(source))
-        os.makedirs(os.path.dirname(target), exist_ok=True)
-        os.makedirs(os.path.join(base, "tmp"), exist_ok=True)
-        staged = os.path.join(base, "tmp", "refs-" + secrets.token_hex(8))
-        with open(staged, "xb") as handle:
-            handle.write(_line(dict(sorted(known.items()))))
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(staged, target)
+        _publish(
+            self._root, refs_path(source), _line(dict(sorted(known.items())))
+        )
 
     def drop(self, source: str, commit: str) -> None:
-        self._base()
+        self._check()
+        directory, _, name = manifest_path(source, commit).rpartition("/")
+        folder = _descend(self._root, directory)
         try:
-            os.unlink(os.path.join(self._root, manifest_path(source, commit)))
-        except FileNotFoundError:
-            pass
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(name, dir_fd=folder)
+        finally:
+            os.close(folder)
 
 
 class LocalUpstreams:

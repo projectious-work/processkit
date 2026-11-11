@@ -4,11 +4,15 @@ from __future__ import annotations
 
 from typing import Any
 
+from processkit.core.inheritance.provenance import served as served_provenance
 from processkit.core.repository.itemset import Item
 
 
 def provenance(item: Item, commit: str | None) -> dict[str, Any]:
-    """Provenance of a local item (inheritance@v1 shape; P4 adds more)."""
+    """``status.provenance`` (PK-INH-055). The resolver sets it; an
+    item that was not resolved is a local item of the repository."""
+    if item.provenance is not None:
+        return served_provenance(item.provenance)
     return {
         "origin": {
             "upstream": None,

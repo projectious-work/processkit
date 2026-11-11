@@ -57,6 +57,11 @@ def bases(
             Basis(PROFILE, name) for name in set(declared) & set(profiles)
         ]
     source = item.path
+    origin = (item.provenance or {}).get("origin") or {}
+    if origin.get("upstream") is not None:
+        # An inherited or overridden item never matches by path
+        # (``matching.bases.path``, baseline N-29).
+        paths = ()
     if any(source == path or source.startswith(path + "/") for path in paths):
         found.append(Basis("path", source))
     for key, value in item.labels.items():

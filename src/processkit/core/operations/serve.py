@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from processkit.core import paths
-from processkit.core.config.project import LOCK_NAME, ProjectConfig
+from processkit.core.config.project import ProjectConfig
 from processkit.core.kernel.result import OperationResult
 from processkit.core.operations import (
     briefing,
@@ -81,13 +81,13 @@ def load_state(base: Context, fs: FileSystem, git: GitReader) -> Loaded:
             lock=_SKIPPED,
             upstreams=_SKIPPED,
         )
-    names = [entry["name"] for entry in ctx.project.upstreams]
-    present = fs.lstat(paths.join(root, LOCK_NAME)) is not None
-    lock, upstreams = ctx.upstreams.health(names, present)
-    if lock.outcome != PASSED:
-        upstreams = _SKIPPED
     notices = tuple(ctx.diagnostics)
     opened = open_snapshot(ctx)
+    # The lock and the upstream copies are judged by the same
+    # resolution that serves them (baseline N-02): an outdated or
+    # invalid lock fails the check ``lock`` while reads keep serving.
+    lock = opened.lock
+    upstreams = opened.fetched if lock.outcome == PASSED else _SKIPPED
     return Loaded(
         snapshot=opened.snapshot,
         blocking=tuple(opened.diagnostics),

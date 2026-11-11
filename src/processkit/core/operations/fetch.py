@@ -1,0 +1,378 @@
+"""``processkit fetch``: the only operation that reaches a Git source
+(PK-INH-003, -004, -036, -037, -039; PK-CLI-052; PK-SEC-005; plan
+section 4.12). It writes only the local cache, never a repository
+file, and it is the only caller of ``UpstreamFetcher`` and of the
+write side of ``UpstreamCache`` (invariants I-25, I-32)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from typing import Any
+
+from processkit.core.config.project import FILE_NAME, LOCK_NAME
+from processkit.core.inheritance import declarations, lockfile, refs, service
+from processkit.core.inheritance.digest import (
+    HashedStream,
+    blob_sha256,
+    content_digest,
+)
+from processkit.core.inheritance.fetchplan import (
+    FAILED,
+    FETCHED,
+    MAX_BLOB_BYTES,
+    MAX_COMMIT_BYTES,
+    MAX_PATH_BYTES,
+    MAX_TREE_ENTRIES,
+    PRESENT,
+    Need,
+    Needs,
+)
+from processkit.core.kernel.diagnostics import Diagnostic
+from processkit.core.kernel.digest import sha256_digest
+from processkit.core.kernel.result import OperationResult
+from processkit.core.operations.common import result
+from processkit.core.operations.context import Context
+from processkit.core.operations.repository import inheritance_env
+from processkit.core.ports import (
+    MISSING,
+    TOO_LARGE,
+    CommitRecord,
+    FetchFailure,
+    TreeEntry,
+    UpstreamCache,
+    UpstreamFetcher,
+)
+from processkit.core.writes.pipeline import CLIENT, NONE
+from processkit.core.writes.plan import build_plan
+
+COMMAND = "fetch"
+
+
+@dataclass(frozen=True)
+class FetchRequest:
+    dry_run: str = NONE
+    yes: bool = False
+
+
+class _Interrupted(Exception):
+    def __init__(self, signal: int) -> None:
+        super().__init__(signal)
+        self.signal = signal
+
+
+class _Fetch:
+    def __init__(
+        self,
+        ctx: Context,
+        request: FetchRequest,
+        fetcher: UpstreamFetcher,
+        cache: UpstreamCache,
+    ) -> None:
+        self.ctx = ctx
+        self.env = inheritance_env(ctx)
+        self.fetcher = fetcher
+        self.cache = cache
+        self.live = request.dry_run != CLIENT
+        self.writes = request.dry_run == NONE
+        self.needs = Needs()
+        self.found: list[Diagnostic] = []
+        self.unusable: FetchFailure | None = None
+
+    # -- diagnostics -------------------------------------------------
+    def report(
+        self, code: str, upstream: str, evidence: dict[str, Any], **facts: Any
+    ) -> None:
+        self.found.append(
+            self.ctx.catalog.make(
+                code,
+                evidence={"upstream": upstream, **evidence},
+                upstream=upstream,
+                **facts,
+            )
+        )
+
+    def failed(self, upstream: str, failure: FetchFailure, **facts: Any):
+        """One diagnostic for one failure; never output of Git."""
+        if failure.kind == MISSING:
+            what = "ref" if "ref" in facts else "commit"
+            evidence = {what: facts[what]} if what in facts else {}
+            self.report(
+                "inheritance.upstream-missing", upstream, evidence, what=what
+            )
+        elif failure.kind == TOO_LARGE:
+            self.found.append(
+                self.ctx.catalog.make(
+                    "security.limit-exceeded",
+                    evidence={"upstream": upstream, "limit": failure.reason},
+                    limit=failure.reason,
+                    maximum="its release constant",
+                )
+            )
+        else:
+            reason = failure.reason or "unreachable"
+            self.report(
+                "inheritance.upstream-unreachable",
+                upstream,
+                {"reason": reason},
+                reason=reason,
+            )
+
+    def check_interrupt(self) -> None:
+        signal = self.ctx.interrupt.requested()
+        if signal is not None:
+            raise _Interrupted(signal)
+
+    # -- steps -------------------------------------------------------
+    def resolve(self, decl: declarations.UpstreamDecl) -> str | None:
+        """The commit of a declared ref at its source (PK-INH-035)."""
+        if refs.classify(decl.ref) == refs.COMMIT:
+            return decl.ref
+        names = refs.wanted(decl.ref)
+        missing = FetchFailure(MISSING, "ref")
+        if not names:
+            # Not a reference name: missing, and no process is started.
+            self.failed(decl.name, missing, ref=decl.ref)
+            return None
+        if self.unusable is not None:
+            self.failed(decl.name, self.unusable)
+            return None
+        self.ctx.confirmer.note([f"fetch: listing refs of {decl.source}"])
+        try:
+            listed = self.fetcher.list_refs(decl.source, names)
+        except FetchFailure as failure:
+            self.failed(decl.name, failure, ref=decl.ref)
+            return None
+        commit = refs.resolve(decl.ref, listed)
+        if commit is None:
+            self.failed(decl.name, missing, ref=decl.ref)
+        return commit
+
+    def stored(self, need: Need) -> CommitRecord | None:
+        """A cached commit whose manifest and blobs still verify
+        (baseline N-07); a damaged one is removed."""
+        record = self.cache.record(need.source, need.commit)
+        if record is None:
+            return None
+        fine = content_digest(record.entries) == record.digest
+        if fine and self.writes:
+            for entry in record.entries:
+                if not entry.stored:
+                    continue
+                try:
+                    data = self.cache.blob(entry.sha256, MAX_BLOB_BYTES)
+                except OSError:
+                    fine = False
+                    break
+                if blob_sha256(data) != entry.sha256:
+                    fine = False
+                    break
+        if not fine:
+            if self.writes:
+                self.cache.drop(need.source, need.commit)
+            return None
+        return record
+
+    def export(self, need: Need):
+        """Copy a commit out of Git into a staged cache entry and
+        compute its content digest; raises ``FetchFailure``."""
+        cache = self.cache
+        staged = cache.stage(need.source, need.commit)
+        entries: list[TreeEntry] = []
+        blobs: dict[int, str] = {}
+        total = 0
+        try:
+            with self.fetcher.export(need.source, need.commit) as exported:
+                for path, kind, size, chunks in exported:
+                    if len(entries) >= MAX_TREE_ENTRIES:
+                        raise FetchFailure(TOO_LARGE, "upstream-tree-entries")
+                    if len(path) > MAX_PATH_BYTES:
+                        raise FetchFailure(TOO_LARGE, "upstream-path-bytes")
+                    stream = HashedStream(chunks)
+                    keep = size <= MAX_BLOB_BYTES
+                    if keep:
+                        number = staged.add(stream)
+                    else:
+                        stream.drain()
+                    total += stream.size
+                    if total > MAX_COMMIT_BYTES:
+                        raise FetchFailure(TOO_LARGE, "upstream-commit-bytes")
+                    if keep:
+                        blobs[number] = stream.sha256
+                    entries.append(
+                        TreeEntry(path, kind, stream.sha256, stream.size, keep)
+                    )
+        except BaseException:
+            staged.discard()
+            raise
+        fmt = "sha256" if len(need.commit) == 64 else "sha1"
+        record = CommitRecord(
+            need.commit, fmt, content_digest(entries), tuple(entries)
+        )
+        return record, staged, blobs
+
+    def mismatch(self, need: Need, actual: str) -> None:
+        for name in need.mismatched(actual):
+            self.report(
+                "inheritance.digest-mismatch",
+                name,
+                {"expected": need.digests[name], "actual": actual},
+            )
+
+    def obtain(self, need: Need) -> CommitRecord | None:
+        """Make one needed commit available; set ``need.result``."""
+        self.check_interrupt()
+        first = sorted(need.names)[0]
+        record = self.stored(need)
+        if not self.writes:
+            # A dry run lists only what is already in the cache.
+            if record is not None and need.keeps(record.digest):
+                need.result = PRESENT
+                return record
+            return None
+        if record is not None:
+            self.mismatch(need, record.digest)
+            if need.keeps(record.digest):
+                need.result = PRESENT
+                return record
+            self.cache.drop(need.source, need.commit)
+            need.result = FAILED
+            return None
+        need.result = FAILED
+        if self.unusable is not None:
+            self.failed(first, self.unusable)
+            return None
+        self.ctx.confirmer.note([f"fetch: reading {need.source}"])
+        try:
+            record, staged, blobs = self.export(need)
+        except FetchFailure as failure:
+            self.failed(first, failure, commit=need.commit)
+            return None
+        self.mismatch(need, record.digest)
+        if not need.keeps(record.digest):
+            staged.discard()  # PK-INH-037: the commit is not kept
+            return None
+        staged.seal(record, blobs)
+        need.result = FETCHED
+        return record
+
+    def transitive(self, name: str, record: CommitRecord) -> None:
+        """Add every commit that the lock of a stored commit of a
+        declared upstream names (PK-INH-036, PK-INH-041)."""
+        lock, problem, code = service.inspect(self.env, self.cache, record)
+        if problem is not None:
+            evidence = {"reason": problem}
+            if code:
+                evidence["code"] = code
+            self.report(
+                "inheritance.upstream-lock-invalid",
+                name,
+                evidence,
+                reason=problem,
+            )
+            return
+        for entry in lock.entries if lock else ():
+            self.needs.add(
+                entry.source, entry.commit, f"{name}/{entry.name}", entry.digest
+            )
+
+    def run(self) -> dict[str, Any]:
+        ctx = self.ctx
+        env = self.env
+        assert ctx.root is not None
+        declared = declarations.upstreams(ctx.project)
+        read = service.read_lock(env, ctx.fs, ctx.root, ctx.project)
+        if read.state == lockfile.BROKEN:
+            # Reported; the declared upstreams are still fetched.
+            self.found += read.diagnostics
+        if self.writes:
+            self.cache.clean()
+        if self.live and declared:
+            try:
+                self.fetcher.probe()
+            except FetchFailure as failure:
+                self.unusable = failure
+        rows = []
+        resolved: dict[str, str] = {}
+        first: dict[str, list[Need]] = {}
+        for decl in declared:
+            self.check_interrupt()
+            commit = self.resolve(decl) if self.live else None
+            rows.append(
+                {
+                    "upstream": decl.name,
+                    "source": decl.source,
+                    "ref": decl.ref,
+                    "commit": commit,
+                }
+            )
+            if commit is not None:
+                resolved[decl.name] = commit
+                need = self.needs.add(decl.source, commit, decl.name)
+                first.setdefault(decl.name, []).append(need)
+        names = {decl.name for decl in declared}
+        for entry in read.lock.entries if read.lock else ():
+            need = self.needs.add(
+                entry.source, entry.commit, entry.name, entry.digest
+            )
+            if entry.name in names and need is not None:
+                first.setdefault(entry.name, []).append(need)
+        # Commits of declared upstreams first: their locks name more.
+        for name in sorted(first):
+            for need in first[name]:
+                record = (
+                    self.obtain(need)
+                    if need.result is None
+                    else self.cache.record(need.source, need.commit)
+                )
+                if record is not None and need.result != FAILED:
+                    self.transitive(name, record)
+        for need in self.needs.pending():
+            self.obtain(need)
+        if self.writes:
+            for decl in declared:
+                commit = resolved.get(decl.name)
+                if commit and self.cache.record(decl.source, commit):
+                    # A resolution is stored only with its commit (N-06).
+                    self.cache.put_resolution(decl.source, decl.ref, commit)
+        only = None if self.writes else (PRESENT,)
+        return {"refs": rows, "commits": self.needs.rows(only)}
+
+
+def run(
+    ctx: Context,
+    request: FetchRequest,
+    fetcher: UpstreamFetcher,
+    cache: UpstreamCache,
+) -> OperationResult:
+    """Fetch the declared and locked upstreams into the local cache."""
+    assert ctx.root is not None
+    work = _Fetch(ctx, request, fetcher, cache)
+    lock_now = None
+    lock_path = f"{ctx.root}/{LOCK_NAME}"
+    if ctx.fs.lstat(lock_path) is not None:
+        try:
+            lock_now = sha256_digest(
+                ctx.fs.read_bytes(lock_path, ctx.settings.limits.file_bytes)
+            )
+        except OSError:
+            lock_now = None
+    plan = build_plan(
+        ctx.fs,
+        operation=COMMAND,
+        root=ctx.root,
+        release=ctx.release,
+        contents={},
+        inputs={
+            FILE_NAME: sha256_digest(ctx.project_bytes or b""),
+            LOCK_NAME: lock_now,
+        },
+    )
+    signal = None
+    data = None
+    try:
+        data = work.run()
+    except _Interrupted as stopped:
+        signal = stopped.signal
+        work.found.append(ctx.catalog.make("cli.interrupted", signal=signal))
+    made = result(ctx, COMMAND, data=data, diagnostics=work.found, plan=plan)
+    return replace(made, signal=signal) if signal is not None else made

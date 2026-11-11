@@ -16,7 +16,7 @@ class ContainerRules(RuleBase):
         groups: dict[tuple[str, str], list[Item]] = {}
         documents: dict[tuple[str, str], list[Item]] = {}
         for item in items:
-            if item.doc is None or item.draft or not item.kind:
+            if item.doc is None or item.draft or not item.kind or item.shadow:
                 continue
             name = item.metadata.get("name")
             if not isinstance(name, str):

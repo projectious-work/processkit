@@ -132,6 +132,11 @@ class Confirmer(Protocol):
 
     def present(self, plan: Mapping[str, Any], dry_run: bool) -> None: ...
 
+    def note(self, lines: Sequence[str], dry_run: bool = False) -> None:
+        """Show lines that belong to a plan, before any prompt: the
+        change summary of ``lock``, the sources ``fetch`` contacts."""
+        ...
+
     def confirm(self, plan: Mapping[str, Any]) -> str:
         """Return ``CONFIRMED``, ``DECLINED``, or ``REQUIRED``."""
         ...
@@ -255,16 +260,6 @@ class Upstreams(Protocol):
     given filesystem, so a serving snapshot stamps what it read."""
 
     def cache(self, fs: FileSystem, root: str) -> UpstreamCache: ...
-
-    def missing(self, upstream_names: Sequence[str]) -> list[str]:
-        """Interim (PK1-P2): names without data; removed in wave 4."""
-        ...
-
-    def health(
-        self, upstream_names: Sequence[str], lock_present: bool
-    ) -> tuple[CheckOutcome, CheckOutcome]:
-        """Interim (PK1-P3): removed in wave 4."""
-        ...
 
 
 ExportedBlob = tuple[bytes, str, int, Iterable[bytes]]

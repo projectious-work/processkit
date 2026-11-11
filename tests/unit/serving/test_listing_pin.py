@@ -399,10 +399,17 @@ def test_journey_10_health_variants() -> None:
     healthy = health(Serving(repos.governed()))
     assert healthy["state"] == "healthy"
     assert all(c["outcome"] == "passed" for c in healthy["checks"])
-    # (b) before PK1-P4: a declared upstream is never fetched (F-14).
-    upstream = health(
-        Serving(repos.governed(toml=repos.GOVERNED_TOML + UPSTREAM))
+    # (b) a locked upstream that is not in the local cache.
+    from fakes.inheritance import company, toml
+    from processkit.core.inheritance.lockfile import Lock, serialize
+
+    base = company()
+    unfetched = repos.governed(
+        toml=toml(upstreams=[("company", base.source, "v1.0.0")])
     )
+    lock = Lock.of([base.entry("company", "v1.0.0")])
+    unfetched.put("/repo/processkit.lock", serialize(lock))
+    upstream = health(Serving(unfetched))
     assert upstream["state"] == "blocked"
     assert outcomes(upstream)[2:] == [
         ("lock", "passed", None),
@@ -462,25 +469,19 @@ def test_each_blocking_check_and_the_lock_file() -> None:
     ]
     # Before PK1-P4 a lock file is not evaluated (amendment F-14).
     locked = repos.governed()
-    locked.put("/repo/processkit.lock", "{}\n")
+    from processkit.core.inheritance.lockfile import Lock, serialize
+
+    locked.put("/repo/processkit.lock", serialize(Lock()))
     lock = health(Serving(locked))
     assert lock["state"] == "healthy"
-
-    class Unavailable:
-        def missing(self, names):
-            return []
-
-        def health(self, names, lock_present):
-            from processkit.core.ports import CheckOutcome
-
-            return CheckOutcome("unavailable"), CheckOutcome("passed")
-
+    # Since PK1-P4 the lock is evaluated: a file that is not a lock
+    # fails the check, and the checks after it are unavailable.
+    locked.put("/repo/processkit.lock", "{}\n")
     served = Serving(locked)
-    served.base.upstreams = Unavailable()
     unknown = health(served)
     assert unknown["state"] == "blocked"
     assert outcomes(unknown)[2:] == [
-        ("lock", "unavailable", None),
+        ("lock", "failed", "inheritance.lock-invalid"),
         ("upstreams-fetched", "unavailable", None),
         ("content", "unavailable", None),
     ]

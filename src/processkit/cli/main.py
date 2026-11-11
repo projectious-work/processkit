@@ -18,7 +18,7 @@ from processkit.adapters.git_cli import GitCli
 from processkit.adapters.identity_os import OsIdentity
 from processkit.adapters.log_sinks import StreamSink, open_file_sink
 from processkit.adapters.release_data import PackageReleaseData
-from processkit.adapters.upstreams_none import NoUpstreams
+from processkit.adapters.upstream_cache_fs import LocalUpstreams
 from processkit.cli import table
 from processkit.cli.confirm import TerminalConfirmer
 from processkit.cli.parser import STDIN, Parsed, parse
@@ -393,7 +393,7 @@ def _run(
         git=GitCli(),
         clock=SystemClock(),
         identity=OsIdentity(),
-        upstreams=NoUpstreams(),
+        upstreams=LocalUpstreams(),
         access=LocalAccess(),
         confirmer=TerminalConfirmer(
             streams.stdin,

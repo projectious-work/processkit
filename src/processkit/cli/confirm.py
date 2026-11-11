@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any, TextIO
 
 from processkit.cli.render import text
@@ -40,6 +40,13 @@ class TerminalConfirmer:
             self._stderr.write(text.plain(text.plan(plan)))
             self._stderr.flush()
             self._shown_on_stderr = True
+
+    def note(self, lines: Sequence[str], dry_run: bool = False) -> None:
+        if not self._text_mode or not lines:
+            return
+        stream = self._stdout if dry_run else self._stderr
+        stream.write(text.plain("".join(f"{line}\n" for line in lines)))
+        stream.flush()
 
     def confirm(self, plan: Mapping[str, Any]) -> str:
         if not self._interactive:

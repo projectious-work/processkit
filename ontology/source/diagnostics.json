@@ -1271,7 +1271,7 @@
     "inheritance.upstream-invalid": {
       "category": "validation",
       "fix": "Correct the upstream repository, then run processkit fetch and processkit lock --update.",
-      "message": "The upstream {upstream} is not valid: {code}.",
+      "message": "The upstream {upstream} is not valid: {cause}.",
       "nextAction": "fix-content",
       "owner": "inheritance@v1",
       "scope": "upstream",
