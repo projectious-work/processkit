@@ -79,12 +79,7 @@ def _contained(
             )
         last = index == len(parts) - 1
         if not last and fs.lstat(current + "/.git") is not None:
-            return catalog.make(
-                "storage.undeclared-path",
-                file=path,
-                path=path,
-                category="validation",
-            )
+            return catalog.make("storage.undeclared-path", file=path, path=path)
     return None
 
 
@@ -146,10 +141,21 @@ def execute(
             )
     if not done.diagnostics:
         done.diagnostics += _uncommitted(git, catalog, plan, None)
+    # Repeat the containment check after confirmation, immediately before
+    # the first write: a link may have appeared while the prompt waited.
+    checked = (*(c.path for c in plan.changes), *plan.directories)
+    for path in checked:
+        problem = _contained(fs, catalog, plan.root, path)
+        if problem is not None:
+            done.diagnostics.append(problem)
     if done.diagnostics:
         return done
     for directory in plan.directories:
         fs.make_dirs(paths.join(plan.root, directory))
+        problem = _contained(fs, catalog, plan.root, directory)
+        if problem is not None:
+            done.diagnostics.append(problem)
+            return done
     for change in plan.changes:
         signal = interrupt.requested()
         if signal is not None:
@@ -160,7 +166,13 @@ def execute(
             return done
         target = paths.join(plan.root, change.path)
         try:
-            fs.make_dirs(paths.parent(target))
+            problem = _contained(fs, catalog, plan.root, change.path)
+            if problem is None:
+                fs.make_dirs(paths.parent(target))
+                problem = _contained(fs, catalog, plan.root, change.path)
+            if problem is not None:
+                done.diagnostics.append(problem)
+                return done
             fs.write_atomic(target, plan.contents[change.path])
         except AtomicReplaceError as error:
             done.diagnostics.append(

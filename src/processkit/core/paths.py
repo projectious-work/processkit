@@ -80,6 +80,22 @@ def parent(path: str) -> str:
     return head or ("/" if path.startswith("/") else "")
 
 
+def is_utf8(text: str) -> bool:
+    """Whether a name or argument from the platform is valid UTF-8."""
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def printable(text: str) -> str:
+    """Form of a name that is safe to report: undecodable bytes become
+    ``\\xNN``."""
+    raw = text.encode("utf-8", "surrogateescape")
+    return raw.decode("utf-8", "backslashreplace")
+
+
 def collision_key(path: str) -> str:
     """NFC followed by full case folding (PK-STORE-055)."""
     return unicodedata.normalize("NFC", path).casefold()
