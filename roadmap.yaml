@@ -33,6 +33,7 @@ groups:
           entries, decision records, and documents. Define the repository
           layout and deterministic serialization.
         status: planned
+        devNote: dev-notes/PK1-P1-ontology-and-content-model.md
         specs:
           - ontology@v1
           - repository-storage@v1
@@ -46,6 +47,7 @@ groups:
           drafts with exact diagnostics, and inspect resolved content through
           the processkit CLI, without a harness or a running server.
         status: planned
+        devNote: dev-notes/PK1-P2-cli-authoring-and-validation.md
         specs:
           - cli@v1
           - security@v1
