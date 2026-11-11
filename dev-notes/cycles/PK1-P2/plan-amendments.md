@@ -47,3 +47,17 @@ cycle traces them; the owner confirms or extends the roadmap `specs`.
 The later-phase halves of the 36 partly in-scope rows of
 `traceability.md` are handed off the same way, by the phase each row
 names.
+
+## Readings added during integration and verification
+
+Recorded for the owner with the items above (verification round 2,
+R-04 and R-05).
+
+| Item | Interim reading | Proposed specification change |
+|---|---|---|
+| IL1-04 (PK-PROC-012) | Gate evidence may name an artifact that any state of the process declares; the numbered requirement governs over the "from state" wording of `interfaces.yaml` and the schema description. | `content-kinds@v2`: align `interfaces.yaml` and the schema description. |
+| D-06 (PK-CONT-021, PK-STD-006) | An amending Standard need not declare applicability. | `content-kinds@v2`: state the exception. |
+| PK-STORE-062 | `revision.uncommitted` covers the whole item set, because one revision object feeds the generation identifier of `mcp-context-serving@v1`; per-item truth is `status.uncommitted`. | `repository-storage@v2`: align `revision.schema.json` ("served item"). |
+| Nested repository target | A write target inside a nested repository is refused with `storage.undeclared-path`. | `repository-storage@v2`: name the code and category. |
+| PK-OUT-005 `sourceCommit` | An unstamped source tree reports forty zeros; the release build stamps the commit. Proposed deferral to PK1-P8. | none; owner authorizes the deferral. |
+| Hostile values | Numbers outside the representable range, `NaN`, `Infinity`, and unpaired surrogates are `security.malformed-input`. | `security@v2`: list them. |
