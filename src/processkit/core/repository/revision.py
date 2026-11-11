@@ -1,0 +1,69 @@
+"""Working-copy revision and the generation identifier
+(PK-STORE-041, -062; mcp-context-serving@v1 ``generations``)."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from typing import Any
+
+from processkit.core.kernel import jcs
+from processkit.core.kernel.digest import sha256_digest
+from processkit.core.ports import GitStatus
+from processkit.core.repository.itemset import Item
+
+
+def mark_uncommitted(
+    items: Iterable[Item], commit: str | None, status: GitStatus
+) -> None:
+    """Set ``uncommitted`` on every item from one status call."""
+    dirty = status.all_paths()
+    for item in items:
+        files = set(item.file_digests) | {item.path}
+        item.uncommitted = commit is None or bool(files & dirty)
+
+
+def revision_object(
+    commit: str | None,
+    status: GitStatus,
+    items: Iterable[Item],
+    watched: Iterable[str],
+) -> dict[str, Any]:
+    """Build the object of ``revision.schema.json``."""
+    dirty = status.all_paths()
+    uncommitted = (
+        commit is None
+        or any(path in dirty for path in watched)
+        or any(item.uncommitted for item in items if not item.unserved)
+    )
+    return {"commit": commit, "uncommitted": bool(uncommitted)}
+
+
+def generation(
+    revision: dict[str, Any],
+    config_digest: str,
+    lock_digest: str | None,
+    items: Iterable[Item],
+) -> str:
+    """Identifier of the served state; equal content gives equal values."""
+    rows = []
+    for item in items:
+        if not item.identified:
+            continue
+        pairs = sorted(
+            [path, digest] for path, digest in item.file_digests.items()
+        )
+        rows.append(
+            [
+                item.kind,
+                item.namespace,
+                item.name,
+                sha256_digest(jcs.canonical_bytes(pairs)),
+            ]
+        )
+    document = {
+        "revision": revision,
+        "configDigest": config_digest,
+        "lockDigest": lock_digest,
+        "items": sorted(rows),
+    }
+    return sha256_digest(jcs.canonical_bytes(document))
