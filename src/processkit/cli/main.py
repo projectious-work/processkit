@@ -15,10 +15,14 @@ from processkit.adapters.access_local import LocalAccess
 from processkit.adapters.clock_system import SystemClock
 from processkit.adapters.fs_local import LocalFileSystem
 from processkit.adapters.git_cli import GitCli
+from processkit.adapters.git_fetch import GitFetcher
 from processkit.adapters.identity_os import OsIdentity
 from processkit.adapters.log_sinks import StreamSink, open_file_sink
 from processkit.adapters.release_data import PackageReleaseData
-from processkit.adapters.upstream_cache_fs import LocalUpstreams
+from processkit.adapters.upstream_cache_fs import (
+    FsUpstreamCache,
+    LocalUpstreams,
+)
 from processkit.cli import table
 from processkit.cli.confirm import TerminalConfirmer
 from processkit.cli.parser import STDIN, Parsed, parse
@@ -32,10 +36,12 @@ from processkit.core.operations import (
     apply,
     config_view,
     create,
+    fetch,
     get_context,
     get_item,
     init,
     list_items,
+    lock,
     ontology,
     unavailable,
     validate,
@@ -112,6 +118,26 @@ def _dispatch(
                 True if options.get("excluded") else None,
             ),
         )
+    if path == "lock":
+        return lock.run(
+            ctx,
+            lock.LockRequest(
+                bool(options.get("update")), tuple(operands), dry_run, yes
+            ),
+        )
+    if path == "fetch":
+        # The only place that builds a fetcher: no other command can
+        # reach a Git source (PK-INH-003, PK-SEC-005).
+        assert ctx.root is not None
+        fetcher = GitFetcher(
+            ctx.root,
+            interrupted=lambda: ctx.interrupt.requested() is not None,
+            debug=lambda output: ctx.log(
+                "debug", "inheritance.git-output", output, operation="fetch"
+            ),
+        )
+        cache = FsUpstreamCache(ctx.fs, ctx.root, writable=True)
+        return fetch.run(ctx, fetch.FetchRequest(dry_run, yes), fetcher, cache)
     if path == "version":
         return version.run(ctx)
     if path == "config view":

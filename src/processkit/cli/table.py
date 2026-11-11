@@ -267,9 +267,8 @@ COMMANDS = (
         ("processkit lock", "processkit lock --update company"),
         ("update", *WRITING),
         (0, None),
+        "UPSTREAM",
         writing=True,
-        needs_root=False,
-        later_phase=True,
         envelope="lock",
     ),
     Command(
@@ -279,8 +278,6 @@ COMMANDS = (
         ("processkit fetch", "processkit fetch --dry-run"),
         WRITING,
         writing=True,
-        needs_root=False,
-        later_phase=True,
         envelope="fetch",
     ),
     Command(

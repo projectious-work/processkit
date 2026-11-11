@@ -15,6 +15,7 @@ from processkit.adapters.pin_static import StaticPins
 from processkit.adapters.probe_local import LocalProbe
 from processkit.core.kernel.diagnostics import Diagnostic
 from processkit.core.operations.context import Context
+from processkit.core.operations.repository import open_snapshot
 from processkit.core.operations.serve import ServingBackend
 from processkit.core.ports import LogSink
 from processkit.core.serving import profiles
@@ -42,13 +43,20 @@ class _LockedSink:
 
 def unknown_profiles(ctx: Context, pinned: Sequence[str]) -> list[Diagnostic]:
     """``unknown-profile`` for every ``--profile`` that is not known."""
+    known = tuple(ctx.project.profiles)
+    if pinned and profiles.unknown(pinned, known) and ctx.root is not None:
+        # Profiles of fetched upstreams are known too (PK-MCP-090); in
+        # a blocked state only those of the repository (N-26).
+        opened = open_snapshot(ctx)
+        if opened.snapshot is not None:
+            known = tuple(opened.snapshot.profiles)
     return [
         ctx.catalog.make(
             "mcp-context-serving.unknown-profile",
             evidence={"profile": name},
             profile=name,
         )
-        for name in profiles.unknown(pinned, ctx.project.profiles)
+        for name in profiles.unknown(pinned, known)
     ]
 
 

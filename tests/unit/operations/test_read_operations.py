@@ -295,13 +295,11 @@ def test_config_view_and_stubs() -> None:
     ]
     assert unavailable.later_phase_commands(ctx) == {
         "mcp serve --http": "PK1-P5",
-        "lock": "PK1-P4",
-        "fetch": "PK1-P4",
         "auth whoami": "PK1-P5",
         "auth can-i": "PK1-P5",
         "migrate": "PK1-P7",
     }
-    stub = unavailable.run(ctx, "lock")
+    stub = unavailable.run(ctx, "migrate")
     assert codes(stub) == ["cli.command-unavailable"]
     assert exit_code(stub.diagnostics) == 3 and stub.data is None
 

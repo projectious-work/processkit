@@ -357,6 +357,8 @@ class FsUpstreamCache:
 
     def clean(self) -> None:
         self._check()
+        if not os.path.isdir(os.path.join(self._root, LAYOUT, "tmp")):
+            return  # nothing to clean, and nothing is created
         folder = _descend(self._root, f"{LAYOUT}/tmp")
         try:
             for name in os.listdir(folder):
