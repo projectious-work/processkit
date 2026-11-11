@@ -1,0 +1,62 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/concepts/Artifact.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A document or another product of work. processkit stores an Artifact only when it is a governance document.",
+  "properties": {
+    "apiVersion": {
+      "const": "processkit.projectious.work/v1"
+    },
+    "kind": {
+      "const": "Artifact"
+    },
+    "metadata": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/resource-metadata.schema.json"
+    },
+    "spec": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "description": "What the item is for. Informational; absent means none.",
+          "maxLength": 600,
+          "minLength": 1,
+          "type": "string"
+        },
+        "immutability": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Immutability.schema.json"
+        },
+        "mediaType": {
+          "description": "Media type, for example text/markdown.",
+          "maxLength": 127,
+          "minLength": 1,
+          "type": "string"
+        },
+        "source": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Provenance.schema.json"
+        },
+        "title": {
+          "description": "Human-readable title.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "version": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Versioning.schema.json"
+        }
+      },
+      "required": [
+        "title",
+        "source"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "Artifact",
+  "type": "object"
+}

@@ -1,0 +1,14 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Location",
+  "metadata": {
+    "name": "coordinate-example"
+  },
+  "spec": {
+    "discriminator": "Coordinate",
+    "latitude": 52.5163,
+    "longitude": 13.3777,
+    "title": "Brandenburg Gate",
+    "tz": "Europe/Berlin"
+  }
+}

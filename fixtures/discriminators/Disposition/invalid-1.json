@@ -1,0 +1,13 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Capability",
+  "metadata": {
+    "name": "careful-changes"
+  },
+  "spec": {
+    "discriminator": "Belief",
+    "level": "high",
+    "title": "Careful with irreversible changes",
+    "trait": "conscientiousness"
+  }
+}

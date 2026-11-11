@@ -1,0 +1,153 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/concepts/Location.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A place, physical or logical, where work happens or where something is kept.",
+  "properties": {
+    "apiVersion": {
+      "const": "processkit.projectious.work/v1"
+    },
+    "kind": {
+      "const": "Location"
+    },
+    "metadata": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/resource-metadata.schema.json"
+    },
+    "spec": {
+      "additionalProperties": false,
+      "dependentSchemas": {
+        "address": {
+          "properties": {
+            "discriminator": {
+              "const": "Site"
+            }
+          },
+          "required": [
+            "discriminator"
+          ]
+        },
+        "latitude": {
+          "properties": {
+            "discriminator": {
+              "const": "Coordinate"
+            }
+          },
+          "required": [
+            "discriminator"
+          ]
+        },
+        "longitude": {
+          "properties": {
+            "discriminator": {
+              "const": "Coordinate"
+            }
+          },
+          "required": [
+            "discriminator"
+          ]
+        },
+        "regionCode": {
+          "properties": {
+            "discriminator": {
+              "const": "GeographicRegion"
+            }
+          },
+          "required": [
+            "discriminator"
+          ]
+        },
+        "regionId": {
+          "properties": {
+            "discriminator": {
+              "const": "LogicalRegion"
+            }
+          },
+          "required": [
+            "discriminator"
+          ]
+        },
+        "tz": {
+          "properties": {
+            "discriminator": {
+              "const": "Timezone"
+            }
+          },
+          "required": [
+            "discriminator"
+          ]
+        }
+      },
+      "properties": {
+        "address": {
+          "description": "Site only: postal address.",
+          "maxLength": 600,
+          "minLength": 1,
+          "type": "string"
+        },
+        "description": {
+          "description": "What the item is for. Informational; absent means none.",
+          "maxLength": 600,
+          "minLength": 1,
+          "type": "string"
+        },
+        "discriminator": {
+          "description": "Location discriminator. Absent means a place that is described by its title only.",
+          "enum": [
+            "GeographicRegion",
+            "Site",
+            "Coordinate",
+            "LogicalRegion",
+            "Timezone"
+          ]
+        },
+        "latitude": {
+          "description": "Coordinate only: degrees north, WGS 84.",
+          "maximum": 90,
+          "minimum": -90,
+          "type": "number"
+        },
+        "longitude": {
+          "description": "Coordinate only: degrees east, WGS 84.",
+          "maximum": 180,
+          "minimum": -180,
+          "type": "number"
+        },
+        "regionCode": {
+          "description": "GeographicRegion only: ISO 3166 country or subdivision code.",
+          "pattern": "^[A-Z]{2}(-[A-Z0-9]{1,3})?$",
+          "type": "string"
+        },
+        "regionId": {
+          "description": "LogicalRegion only: identifier of the region, for example a cloud region.",
+          "maxLength": 63,
+          "minLength": 1,
+          "type": "string"
+        },
+        "title": {
+          "description": "Human-readable title.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "tz": {
+          "description": "Timezone only: IANA time zone name.",
+          "maxLength": 63,
+          "pattern": "^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "Location",
+  "type": "object"
+}

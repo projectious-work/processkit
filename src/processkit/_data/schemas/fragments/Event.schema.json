@@ -1,0 +1,29 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Event.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Something that happened at a point in time.",
+  "properties": {
+    "occurredAt": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "subject": {
+      "description": "What the event is about.",
+      "maxLength": 230,
+      "minLength": 1,
+      "type": "string"
+    },
+    "type": {
+      "maxLength": 63,
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "type",
+    "occurredAt"
+  ],
+  "title": "Event",
+  "type": "object"
+}

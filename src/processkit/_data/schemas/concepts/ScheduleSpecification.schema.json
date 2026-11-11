@@ -1,0 +1,54 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/concepts/ScheduleSpecification.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A Specification of when recurring work takes place.",
+  "properties": {
+    "apiVersion": {
+      "const": "processkit.projectious.work/v1"
+    },
+    "kind": {
+      "const": "ScheduleSpecification"
+    },
+    "metadata": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/resource-metadata.schema.json"
+    },
+    "spec": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "description": "What the item is for. Informational; absent means none.",
+          "maxLength": 600,
+          "minLength": 1,
+          "type": "string"
+        },
+        "owner": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Ownership.schema.json"
+        },
+        "recurrence": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Identity.schema.json",
+          "description": "The Recurrence that sets the rhythm."
+        },
+        "title": {
+          "description": "Human-readable title.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "recurrence"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "ScheduleSpecification",
+  "type": "object"
+}

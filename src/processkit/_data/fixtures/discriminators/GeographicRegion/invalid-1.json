@@ -1,0 +1,13 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Location",
+  "metadata": {
+    "name": "geographic-region-example"
+  },
+  "spec": {
+    "address": "Unter den Linden 1, 10117 Berlin",
+    "discriminator": "GeographicRegion",
+    "regionCode": "DE",
+    "title": "European Union member Germany"
+  }
+}

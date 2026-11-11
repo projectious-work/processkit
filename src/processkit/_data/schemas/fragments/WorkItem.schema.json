@@ -1,0 +1,30 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/WorkItem.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A unit of work that someone plans, does, and finishes.",
+  "properties": {
+    "owner": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Ownership.schema.json"
+    },
+    "state": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/fragments/State.schema.json"
+    },
+    "title": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+    },
+    "type": {
+      "description": "For example story, task, or defect.",
+      "maxLength": 63,
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "title"
+  ],
+  "title": "WorkItem",
+  "type": "object"
+}

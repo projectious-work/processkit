@@ -1,0 +1,13 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Container",
+  "metadata": {
+    "name": "payments-train"
+  },
+  "spec": {
+    "discriminator": "Risk",
+    "lifecycle": "active",
+    "owner": "Release Train Engineer",
+    "title": "Payments train"
+  }
+}

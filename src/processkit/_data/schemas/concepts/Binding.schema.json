@@ -1,0 +1,5 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/concepts/Binding.schema.json",
+  "$ref": "https://schemas.projectious.work/processkit/v1/binding.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -1,0 +1,28 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Record.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A lasting account of something that was done, decided, or observed.",
+  "properties": {
+    "recordedAt": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "recordedBy": {
+      "maxLength": 256,
+      "minLength": 1,
+      "type": "string"
+    },
+    "summary": {
+      "maxLength": 600,
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "summary",
+    "recordedAt"
+  ],
+  "title": "Record",
+  "type": "object"
+}

@@ -1,0 +1,15 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Binding",
+  "metadata": {
+    "name": "ownership-link-example"
+  },
+  "spec": {
+    "relation": [
+      "ownership-link",
+      "position"
+    ],
+    "subject": "Service/billing",
+    "target": "Container/payments"
+  }
+}

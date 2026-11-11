@@ -1,0 +1,28 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/EvaluationRun.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One execution of a TestSpecification with its Measurements and its Outcome.",
+  "properties": {
+    "result": {
+      "enum": [
+        "passed",
+        "failed",
+        "inconclusive"
+      ]
+    },
+    "specification": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Identity.schema.json"
+    },
+    "startedAt": {
+      "format": "date-time",
+      "type": "string"
+    }
+  },
+  "required": [
+    "specification",
+    "startedAt"
+  ],
+  "title": "EvaluationRun",
+  "type": "object"
+}

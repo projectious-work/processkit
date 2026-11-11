@@ -1,0 +1,23 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Transition.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One allowed move between two states. An absent guard means the move is always allowed; null is not allowed.",
+  "properties": {
+    "from": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/fragments/State.schema.json"
+    },
+    "guard": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Guard.schema.json"
+    },
+    "to": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/fragments/State.schema.json"
+    }
+  },
+  "required": [
+    "from",
+    "to"
+  ],
+  "title": "Transition",
+  "type": "object"
+}

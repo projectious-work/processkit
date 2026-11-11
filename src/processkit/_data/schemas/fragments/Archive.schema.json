@@ -1,0 +1,29 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Archive.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A set of Records that is kept unchanged after the work has ended.",
+  "properties": {
+    "archivedAt": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "immutability": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Immutability.schema.json"
+    },
+    "records": {
+      "items": {
+        "maxLength": 600,
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array"
+    }
+  },
+  "required": [
+    "records"
+  ],
+  "title": "Archive",
+  "type": "object"
+}

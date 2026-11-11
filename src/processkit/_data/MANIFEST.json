@@ -1,0 +1,989 @@
+{
+  "files": [
+    {
+      "origin": "ontology/source/config-keys.json",
+      "path": "config-keys.json",
+      "sha256": "1f90e41300a93c1bd2222d30cd85d6c0937ef42e5b4a27502aeac820448da6df"
+    },
+    {
+      "origin": "ontology/source/diagnostics.json",
+      "path": "diagnostics.json",
+      "sha256": "aba4b502155d088bc4b03ace7a40fa767c13131c7b9657040c879788677d90af"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/ART/invalid-1.json",
+      "sha256": "71d4f26ad885b76bc16806bf4230bb6bdd3fc2967b8a358e96863f91348e149d"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/ART/valid-1.json",
+      "sha256": "0a73ad068e6394a52c6601abc4d9d7c21fd9e2820608b6e3db9a59aa5f964a2b"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Assumption/invalid-1.json",
+      "sha256": "9433bb368a28474a9d9554d8264bf713f767408d78f694dec7f21da4a0ab5c80"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Assumption/valid-1.json",
+      "sha256": "183a8e403e47107e5dd6b22915e9388874b4e31b237702dc6ce25967bff4dab8"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Belief/invalid-1.json",
+      "sha256": "bce8a9ed95feb7124084b3b218b13d23e4498035d5ba802670d1900c6af155d4"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Belief/valid-1.json",
+      "sha256": "ecd5dd09f543106972077daeb2914dd942b0745590fec756efc48fa2e65534e6"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Coordinate/invalid-1.json",
+      "sha256": "c92060041a1cec3e53ad41480881847d0c914e83a20ea0d9a74e8b7d8d6a4c26"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Coordinate/valid-1.json",
+      "sha256": "13395ddf963913b856606e634efc197646115747fef7ae9d48fa2222a178ab74"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Correlation/invalid-1.json",
+      "sha256": "336a7bbf71746ad0d4eb3ade15d3a95bf0586472177720e81d0cfb767cdac544"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Correlation/valid-1.json",
+      "sha256": "8c85ab221d9482d63913691a087f61bdc86bc970d0a4a8b77d70ce719e0bfd05"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Dependency/invalid-1.json",
+      "sha256": "2330fa1fe0f1db439e62a8c5221803bb1dae9867dc92567c5d12c088037952e4"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Dependency/valid-1.json",
+      "sha256": "4de47d444e8dd949ffc0d78953421008f950147c5f565a8dcebd9f37ace80937"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Disposition/invalid-1.json",
+      "sha256": "29185e206ecd21b210618b58bfce335e36d5fcce8f561a7fc3f3a2d0295d7248"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Disposition/valid-1.json",
+      "sha256": "f5a7cac1f572231bb7e945e8eff574e3dee78448f2c20a56293ba514946af820"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/GeographicRegion/invalid-1.json",
+      "sha256": "1a43bc1b3f21a26c6425a4b989c404d58a90d7c2c098baf4a3dad3246c532048"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/GeographicRegion/valid-1.json",
+      "sha256": "0c9c1a104d89b88761eeb847096d1ec0b953c8511588cf954559635e0b701a1e"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Hierarchy/invalid-1.json",
+      "sha256": "9b5f2f12a137c80ccf445b53a11e9d2230feb3b7e4881dc4dfbfcf1722146a8d"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Hierarchy/valid-1.json",
+      "sha256": "bcb7b2854fcc74ac3e5aaa0ba840fadb7066ad1715ccf16cf6bf8f0247376a06"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/LogicalRegion/invalid-1.json",
+      "sha256": "4eb3024ae5b0718eab003fce7146149b3847bed2dbead58a7879a4e5dba21497"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/LogicalRegion/valid-1.json",
+      "sha256": "75cfcd0c80655b3376f202194f8f13b97768dda07781b875197232e59458e800"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/OwnershipLink/invalid-1.json",
+      "sha256": "6dd1c371e6b1065bb174b9fcc77395d3c2b7086bc891ab123536cbf3f562c82e"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/OwnershipLink/valid-1.json",
+      "sha256": "f311e6e211140af5f87b238fd366d2cdea90d2f826f8da34083345b52b17265a"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Portfolio/invalid-1.json",
+      "sha256": "cbb95d75de0691e47b8d4575d5004c6ced0db20a46f473373d133cde202e219b"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Portfolio/valid-1.json",
+      "sha256": "ec05db0ce8a47be961c007f2cdf68f1df25900b6224305a78ccdec94040d9d5b"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Position/invalid-1.json",
+      "sha256": "97180d4280076e042ef630ca4794b9b36e0bdc2a5a444f42269514333687e6b6"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Position/valid-1.json",
+      "sha256": "095e0f1f04d0a63d7918baa2f1e8f503cab2b9cb3cafce727adc56d75d78021e"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Project/invalid-1.json",
+      "sha256": "0f64def5b392e22bfbd58522589aa1a05a844b32b7e7f1bf5e6e833079e48cb2"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Project/valid-1.json",
+      "sha256": "0569ecadc1d37b4fad8fc3543c0eb401f1a89584d139091076ea7c3af037cd61"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/ProvenanceLink/invalid-1.json",
+      "sha256": "cfcd372529628d3a7b73baad00d060b50f67a9277f800a1d40d0fc622d56c83e"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/ProvenanceLink/valid-1.json",
+      "sha256": "2981ac80283daa6a9c7734da49e51a4c6d0b19aa60e3a494f0b5844cfe790963"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/RelatedTo/invalid-1.json",
+      "sha256": "ea790c9fe31c7ad8a49efa2c149f28234ac189af4e798525c577e2f9bb084fcd"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/RelatedTo/valid-1.json",
+      "sha256": "1015a95f6ac466cf9001f023f3d6147fb748bcde5bfe22d6e4c981389cd395d1"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Risk/invalid-1.json",
+      "sha256": "6f0dab1f45787b05d9c96dbc604391e356b1acbe65e4af4b9dc1f0c7a4c10d20"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Risk/valid-1.json",
+      "sha256": "4bcc4e48c803317f1b4270489bed2f40d2077779334b45bb5fb7da0131733275"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Scope/invalid-1.json",
+      "sha256": "b96a38d71bde3d8fd9df8e57aea1a9de1a625e54f9c9036d6690b4ad8dd7b589"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Scope/valid-1.json",
+      "sha256": "42a0dbcc62caab548f34009330ae14a701cf1eb35efbd5f468fbdd0e5e808a12"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Site/invalid-1.json",
+      "sha256": "a8ce1f550601412021910ffa38b7e11dde8a334a5c1695e2e02be59310f7fa30"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Site/valid-1.json",
+      "sha256": "0998221fe71158a809d1f7b3ad492e49e58dafd6443836a89bf425db9e7d8255"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Team/invalid-1.json",
+      "sha256": "9890cd03a63df74f391090314255d649169abe2e1fd595e3dc1b2d296142d2e1"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Team/valid-1.json",
+      "sha256": "1965b48441fcb026bbd2847096555928d68f1c1f782367d9029cc993748118e0"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Timezone/invalid-1.json",
+      "sha256": "17bb897979b03e2468dcfc420c705563d6a50aa0f007a4871346f4969bebeadf"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/Timezone/valid-1.json",
+      "sha256": "4d2ca310509ae298e5e44bf1f421db758c9f54c88ace534846561ce036374705"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/ValueStream/invalid-1.json",
+      "sha256": "ae6d96bbb064190c05e202818db289add3dfb0e6ae17071815abb6ed8abed54a"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/ValueStream/valid-1.json",
+      "sha256": "b6cd356f3cde0219c325679de7a3850c4d863b403c6bd31bba445ef434394441"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/WSJFEstimate/invalid-1.json",
+      "sha256": "cd409ed54f34ce768c741aaa5571aa117fce748d51cbed90abbf53c77d6ce900"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/WSJFEstimate/valid-1.json",
+      "sha256": "a39379b3c1bccbd558ea4fceecf99dabff16923c6f04233dc12cde3dc716302c"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/WorldFact/invalid-1.json",
+      "sha256": "b12bce5250a16da6c81786b872cc80ad06a6a338fa677758032d3e7da310963a"
+    },
+    {
+      "origin": "fixtures",
+      "path": "fixtures/discriminators/WorldFact/valid-1.json",
+      "sha256": "8500efd767f77cdf9dd5db04de30d1b87b398042d28d7e6818f41c871bcd98c3"
+    },
+    {
+      "origin": "ontology/source/kinds.json",
+      "path": "kinds.json",
+      "sha256": "e7cf53d21e20a20461252891c844abf0f715993a3ce91e3c5c8f7bff5f12121c"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "ontology-registry.json",
+      "sha256": "816fd7f251035e0da81fd1c37173c78e0b1a801b1652bbcb6922b1749cd62ad1"
+    },
+    {
+      "origin": "ontology/source/release.json",
+      "path": "release.json",
+      "sha256": "f546556c9796d71fe68b9c6cfee2968da25eb9b1781f82bce8c8f98071de1e86"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/access-control/access-log-record.schema.json",
+      "sha256": "6413b7d48d332b89a3ec1a16ad0853ee9344ca33e0f9de98e116b47cfbf60f54"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/access-control/access-rejection.schema.json",
+      "sha256": "df754e24fdd13669793e6b273a9da06c22f208e8fc6ea54379c653219c2ecf88"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/access-control/can-i-result.schema.json",
+      "sha256": "6edc3838feaaecd3094fefaf01a9c126fa6ed0e08787ab28ec7ed6e2dc468a52"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/access-control/health.schema.json",
+      "sha256": "77e707730126162d318e6994f022fbb419dfc350c1d18ae0ea337d141a3ab026"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/access-control/principal.schema.json",
+      "sha256": "ea1ef5d00b83babf00f529e12a17ca461b39f686c00dd4c40ad3c2d8f82e75c9"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/binding.schema.json",
+      "sha256": "57dbb7ce199b178aa2c8d169b3898edda7157e4201a47d963400497530992632"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/cli/config-report.schema.json",
+      "sha256": "d6f107aa0540b9426e5c785ee61ea4b0d2a78460ee58366d79abd975edd6d706"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/cli/diagnostic.schema.json",
+      "sha256": "b07243a6683b4c3b949f0b69f5befff91bb1c092fe3845248873aa4189b65f67"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/cli/log-record.schema.json",
+      "sha256": "f4eabbc3090cfe04d4a44f5d07dbe90c59e1e0bb3dae2cdc7e195160aedf071d"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/cli/plan.schema.json",
+      "sha256": "7f6be91b4db3d7347621f06caff6a9234454ed91991c9e9ba3a411d02c24a3ae"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/cli/result-envelope.schema.json",
+      "sha256": "2e77949b1babfe964c81971258bf5b26eceb74f9637d1330a0f4e3ecf9963f44"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/cli/version.schema.json",
+      "sha256": "ec900496318d6a6dcce06d1d14a7ca744a172082a2db91edde25d3d849470b6e"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/ART.schema.json",
+      "sha256": "15c3888954068d2f547f7646fa7db4f17f22a90fc8de5db40b2edf8695269d8c"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Artifact.schema.json",
+      "sha256": "eb490116909b475dd8b6adb025fd971a58ab84dc4cd95df91cc8a82fc1c611c5"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Binding.schema.json",
+      "sha256": "9657f7143241fa794e338da2e542cd4443aa63bb92aaca7d57a2c073d2630864"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Capability.schema.json",
+      "sha256": "320301b69a97bfe2181dfb3f990470e9a1fa3a56bf53544a6fa511b8aa994b2b"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Channel.schema.json",
+      "sha256": "e36e927132537f21f6920b6e7917398480965914a0953746bb846e386602f6e5"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/ChannelSpecification.schema.json",
+      "sha256": "26f05b183c7707c0db8637bd8d94fcd02973501482e2cc239025123d6388f5cb"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Container.schema.json",
+      "sha256": "67a470d708676e1622162c96c572776663862df9c88955257458b44ac8fbecde"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Coordinate.schema.json",
+      "sha256": "6e5bf4f29b18aa0324e149b0fb709885aaf0376cb7f75bfde6e3a312964dcf4e"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Correlation.schema.json",
+      "sha256": "cf135648d8e95fef48a4205987cd6c9745cfec305c5a77546facfab9142dbb8a"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/DecisionRecord.schema.json",
+      "sha256": "386d11beec939c98a3f6483200d610162fc6ef315d5404fd12328e7c0e1f1666"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Dependency.schema.json",
+      "sha256": "bf272f976b40cebcdec29bb84f8c68972e2551f3aeb05b24f03fa14bb604592c"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Disposition.schema.json",
+      "sha256": "3732286a639f847899be1541a3eb23403dfa4997b3e9c537b4dcc6c680284c44"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Gate.schema.json",
+      "sha256": "98eb1e8d99068b47b67aec5679f62fafff6d23b20e5a62247876525f2f863d1f"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/GateSpecification.schema.json",
+      "sha256": "051f7d8c96b95acf295fe989560eaf55e33b590c2842e218ac7c60b4bf85a452"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/GeographicRegion.schema.json",
+      "sha256": "b7ae363ec9b4f7adc8457728a4f080621534ca51750121bbd6b92f77da800393"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/GoalSpecification.schema.json",
+      "sha256": "03cd27b8b8a0522e07380d5ee4d68bf1814770872239aa9458b5a5c6c2ef9ec7"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Hierarchy.schema.json",
+      "sha256": "08c26157110d2e82491dec0969ce4d089a2350af225135cefc49e1f9d28ba242"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Location.schema.json",
+      "sha256": "74f993151a6c9af791bdb4e1f1133738224d560c44a6ff0b2399758c66055a72"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/LogicalRegion.schema.json",
+      "sha256": "94559c545f5d23b1d89c3e3e71febf3958f3ff18c11285d4466dcbb348df2e63"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Migration.schema.json",
+      "sha256": "9cff1eab5fe55849f620fa746aa5278c5cedd9deaee72652f61ecaaa57021906"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/OwnershipLink.schema.json",
+      "sha256": "55f0f44cce2890f9c645301d351df2f74c7cf364b4bde139292e71fcf0fb6fab"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Policy.schema.json",
+      "sha256": "c3ac29444159df904d6891346638d3e83c8e0b57cec880c78b6ee393c18b0e7b"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Portfolio.schema.json",
+      "sha256": "54c46e846f0bbfb55ca296bb66f519343127c56855e8078e2a82d8d072513fc5"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Position.schema.json",
+      "sha256": "350ace366cf5ba4b011ff08698f65a605b40d9074948788ee410bb634013b0f5"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/ProcessSpecification.schema.json",
+      "sha256": "690a21f699c342f374ec884163ee2986ed74bb94e54195bb335f83fd6cc92481"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Project.schema.json",
+      "sha256": "68cb6212ce1519d7a41ab4161dd2c632c6ad9aad3976893ba063bcc6d1ac7a0a"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/ProvenanceLink.schema.json",
+      "sha256": "8c6037b8afcbac51b54401c05844945a586b57cde01c86ed2dcf341b382e033d"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Queue.schema.json",
+      "sha256": "5f23d17bde9c82460e39fc74f5550b77b3fdbd2afa70d16cc8d90d000ea1eaf3"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/QueueSpecification.schema.json",
+      "sha256": "eeb069907a3af977557fb7282572ad9ccf979de3e3e61dc3564311215aea02e6"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Recurrence.schema.json",
+      "sha256": "e448853a2097fbec8cc3140fbaf642e0910542a97f183332dddcc8b4fee3f481"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/RelatedTo.schema.json",
+      "sha256": "f68f564a402f46d6e47f277f4a4ca8507abcf4c60019458eea08c21bb119bd7f"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Resource.schema.json",
+      "sha256": "29416c4c077076e07e2f6e563a6c9738c0282691b244461a868b0326eceb38cc"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Roadmap.schema.json",
+      "sha256": "2dffe8b0961d667009d5e8fd5ab889d6959e9bdf1b88e05a1d7c858d4558c391"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Role.schema.json",
+      "sha256": "c12636e18974a03dc60320522b9720543bbd3f9181375ef2e54a295c68970fd5"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/RoleSpecification.schema.json",
+      "sha256": "5f80c4fcc47f58fe58d08e95b497383f188aa319641f406d8ee800f4589c73fc"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/ScheduleSpecification.schema.json",
+      "sha256": "e422cd3f53056d934831c8f4c536e68173b697e2b4dfab4a81836d95d59a61d6"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/SchemaSpecification.schema.json",
+      "sha256": "43db0ddc7dc3c7a0210dbdbd8ee5de1eff02c2c16ea006e439aef045d2c8cdd4"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Scope.schema.json",
+      "sha256": "d5e53dc15dc52b3332d3bf791a07f0e18124f9a13265c166c0994a557f3b8d46"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/ScopePlan.schema.json",
+      "sha256": "89bd76cf149e8b3a0690188e61fcd488cf44a88a41968bab8d8ab6294f118062"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Service.schema.json",
+      "sha256": "4613a792bf4ad90aedaa0158042ade31906927e61af3b179ec6ae438c200772a"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Site.schema.json",
+      "sha256": "241273ca98554e18389b3d3853c1861c31abc6240d2761879a53ddaeead1abde"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Skill.schema.json",
+      "sha256": "49c8164874da507b33b7ebf75aad6baf6a93372bc895949f98fcaaa24656d3ca"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Specification.schema.json",
+      "sha256": "0827b9a2f12140278832e4fc36615309d1caedc7c64ea81e57ef7fe5ac270b04"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Team.schema.json",
+      "sha256": "a8c2ea0be9c6e5654cb2ea0987bcdadc484f5745197ddcc9569a650e178b2831"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/TestSpecification.schema.json",
+      "sha256": "3d06692beabe8cd5f5c461cb731aa63dcf7af191183d5d0a9bc127902f02447b"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/Timezone.schema.json",
+      "sha256": "42728221e764f511cec6813b501f05de800dcfe7ae18bf9a61430284599b4e36"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/ValueStream.schema.json",
+      "sha256": "291c5fc882ed07480beadf6ea6931e0b79fd395e3a00ae21b6dd57b1165bba44"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/concepts/WorkItemTemplate.schema.json",
+      "sha256": "96d265b27cdc0ddb0fa4dbc6833eea7ec7d7db5f370008bf79c67efe0054c7de"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/container.schema.json",
+      "sha256": "9e6fefa26a3a70f0628a6312ce16869a7a281f03d0ead351be2c954863808e24"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/content-common.schema.json",
+      "sha256": "336ee44c3dc86b18306ee67e7edf8fd22a9fa0d1d9ba7030d838b5aeee312619"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/content-config.schema.json",
+      "sha256": "18482ff2ef7dc4cb7b43feeb85fd809ae9a69459e1eda1babf715104f1fb28db"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/decision-record.schema.json",
+      "sha256": "dafccf9e2640b42feb897cfb78b3293c0ac774356cd5d873dce7d94527ea2ea2"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/document-sources.schema.json",
+      "sha256": "4b98028a19a2cc6da370cad15fc6e4b8cc2ed5d5276b38831314d85a03021770"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/document.schema.json",
+      "sha256": "6d8c6f09b68abc003fb9845bd2f7eb4b17ed80af1f27173752539064002e8bcd"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/file-change.schema.json",
+      "sha256": "46adfbc550f2a7c67c539fa40872d8713bb9ce0123c1f14a7fe46db699350265"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Actor.schema.json",
+      "sha256": "b4af429213dcc8697bdc568c7413957433acb5955c6e526f80c19cb0fbbb9ce4"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Archive.schema.json",
+      "sha256": "c832852b62def4341fbfa5bd0d09a717631b0052f88b5bf1edb58688b7ec9921"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Assumption.schema.json",
+      "sha256": "4b26f66984619e16c38f748929a3c69a2c114dfabe96c4be100e13f4b44ee27e"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Belief.schema.json",
+      "sha256": "78c18eb3f2f3d06a1380715aec293d679191d5a2195a9e8470f11e7f4a54ac37"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Cardinality.schema.json",
+      "sha256": "093ac1d6ecab23b0d3bd41cd8585ea1d9589a4c601d8a254fd6db51a2b0a1a67"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Command.schema.json",
+      "sha256": "dcaa6eabf983b8d30b086e83febee16be0e4875e9f454a88f5186dd8866f9d44"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Composition.schema.json",
+      "sha256": "58a4063c0a5898a9bcb63353aea010085483633ce79d9620af0f692815914f27"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Constraint.schema.json",
+      "sha256": "8e813835c547e84678100f72a396a5b668823a24893a865cf87e88e2122174bc"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Discussion.schema.json",
+      "sha256": "32a29034ac34d54cb99f4bc1bb383c77dd3d5909ccf0bb438261dc8f7c2610a2"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/EvaluationRun.schema.json",
+      "sha256": "2c90e1c459fef88b5fddb7861544596d35b7e4a635b7ded6abc98002f5478f84"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Event.schema.json",
+      "sha256": "d4ed17c8368ea2e7b3ee65a6ff817f9f89296d1c5026be2a88fc0894a93cd0a8"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Guard.schema.json",
+      "sha256": "b25e269c94716b21fc5812f5b1184504c7ba21fadc5440d4c93a81aa85f73927"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Identity.schema.json",
+      "sha256": "f5edb3d202b8cf0368e1fc9f2fcfa5b43653445e2057424a0c46dee066a6e127"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Immutability.schema.json",
+      "sha256": "d0b2f7c8bbd0e49381e7fb8576360ee385136a938152db7caf553a11d2895dca"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Inheritance.schema.json",
+      "sha256": "2bbe10c5fceb205d2277fd8752a70da8863c107b712658d696f747af494012ee"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Interface.schema.json",
+      "sha256": "1cfad2147a60d9d1aff09ba7ca870c93b6457d943b65e41039b7060594dd756a"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Iteration.schema.json",
+      "sha256": "d5d27434c500bd77363d4fd0019cfba797870b79357ed3e6a84a705158175dba"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Labeling.schema.json",
+      "sha256": "d0958123956193bc4ba738a9740288fdcb071901c760ebf63db6d6a5b4e0a3d0"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Lifecycle.schema.json",
+      "sha256": "0a4ade80f918c06c8f376d110f5287e31e61c1abb65dd417414dd3f9e8bab779"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/LogEntry.schema.json",
+      "sha256": "b7c548c2a8bfa8ea31c42a2880924b1592c31f9a9b7779724146bffa5ebb34d2"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Measurement.schema.json",
+      "sha256": "c161d884de3a0de7d841947662a1d7d6cba784a29999f4590718d6b88e2442e0"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Note.schema.json",
+      "sha256": "63ec487c947ab46bea457d343543e16ae6ab32e06178c1627024b3c834d66301"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Outcome.schema.json",
+      "sha256": "035f489e57dd1589d6138f02cc4588c816870802ce9dbb62bc6c256181d7959d"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Ownership.schema.json",
+      "sha256": "61b3359a5891f3fc7efc3baa1cdbe196c8edf7dd3d45b438cb9ae9b88b55409d"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/ProgramIncrement.schema.json",
+      "sha256": "666120f7d6108a79da42a2fe465598ef9fed579178f02eaf1afc8baf3bbf24ea"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Proposition.schema.json",
+      "sha256": "1d7e9706ee1e3e0c69502c0db54e7e35f3e4e2b77a527e7a1b0c771b6752eb8d"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Provenance.schema.json",
+      "sha256": "1896abb4b91985cb04bbea4bf2ac62ad33a7bea350f0be8be74ad5e5491e7f35"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Record.schema.json",
+      "sha256": "3eda43dfb19133a30cbc181d3016ef864ee175ddac37c1c49e7dcd4278efa977"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Release.schema.json",
+      "sha256": "8351e62ac8dc2533717c7a39ff2d232a3788205c2483e0dc78ee1e14a3c56af7"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Risk.schema.json",
+      "sha256": "2052f1f20912d812ab25ca80b3d2f87e0a6dacc0fca9801e91cd8a23f005d7c0"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Schema.schema.json",
+      "sha256": "a49c3b9a0682a3c6ed30af0aa31cb2801e30058f0de1b57a6a0f50c0acb8d1c5"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/State.schema.json",
+      "sha256": "8130ef92da2d54f939e4206e1c4ab044e2e2da1d2387b4e7e68496dfcb5569c1"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/StateMachine.schema.json",
+      "sha256": "a73a9fc4c1936d6dfaefe4a30b71dead7fdf009dd5d67a6b42ec0a8bbce40599"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/TeamMember.schema.json",
+      "sha256": "c313f204856a9f7ef899ce6004f3577b829d26ec23013500005a28f2e75769d3"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Transition.schema.json",
+      "sha256": "fbcf3895314fcb9bedc0055c5a81a9702aee8e27fcd4db19b4616c27d6d5eaa3"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Uniqueness.schema.json",
+      "sha256": "5481978573ae0a77489a3d40258f3cd35308489a6bbcf322e90a6e55ae843cab"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/ValidationMode.schema.json",
+      "sha256": "fe3a17b163753605fa9feac4f5136cb263e00780e120a681b9c1e4c0118a167f"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Versioning.schema.json",
+      "sha256": "46fa23da453a3075faaf0e0bf9a1b4318f9ef29f1972a294d308c99b3369281e"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/Visibility.schema.json",
+      "sha256": "6b16c744213f5333de8be360cc540bfa219a1abf3674c34a8adced97df105759"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/WSJFEstimate.schema.json",
+      "sha256": "c5e0533655ba1af3cec7b551c858282821a809a5964c339ca74987c967f6dc9a"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/WorkItem.schema.json",
+      "sha256": "9c9f9bf6412a66c26757cc7d85c66017c8546c3b7221f6221285ffceb000f01b"
+    },
+    {
+      "origin": "ontology/source",
+      "path": "schemas/fragments/WorldFact.schema.json",
+      "sha256": "5612a071380a4344add373a4ddc1d8fffb9156d1dfff3489286bed897f7bde79"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/inheritance/fetch-result.schema.json",
+      "sha256": "780b14b2522a57a195ebcc3df274587de356198583db1b646583390b55a41db7"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/inheritance/inheritance-config.schema.json",
+      "sha256": "fb55c2ffa66020bfe10e952363591f673ac7ec18ba9967b20f47966f22604eee"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/inheritance/lock-result.schema.json",
+      "sha256": "5933a40b8dcd91f76a8877c705d749dc7a0d22f5e9981d3ff51f3974bd0c389c"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/inheritance/lock.schema.json",
+      "sha256": "c59ea92f069cb7607049c6c27a13901d4d1470a660892d8644754c5b367c3dd4"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/inheritance/provenance.schema.json",
+      "sha256": "e153016b5d7d6e1293f633c53992c98e9c4cf6d920b93c3a896eb530bfa6f1c5"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/mcp-context-serving/context-result.schema.json",
+      "sha256": "c2dcb6caa97e32c42a54104ef4048f4660906b135fccd48aaedc9fc06b304491"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/mcp-context-serving/explain-result.schema.json",
+      "sha256": "aedce44d3f038a132d37ef2cff738c7fd93836816264bd3424ad0543ca04fe91"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/mcp-context-serving/health-report.schema.json",
+      "sha256": "789ce2af1bab6fc3ec0c412a4e7401de2e934847c29f6c3f0fa0802fff8f5998"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/mcp-context-serving/list-result.schema.json",
+      "sha256": "07e59adf7c3a0f3eb81b80b868c64046894634ece399c124be9832405cabbbc9"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/mcp-context-serving/operator-config.schema.json",
+      "sha256": "5f21733e9502d896a5586278f23b70386a6a37a10a4f37d84c9dd74651026446"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/mcp-context-serving/project-config.schema.json",
+      "sha256": "6fb349421c008d1e0653f32f41e3143ffef8bd5c630b51d9ca68b4a05f7e860c"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/mcp-context-serving/rpc-error.schema.json",
+      "sha256": "b14598c38bd29ce1f06ebd16e7043c590004ce6b909ebc2896e88cdd63a5a400"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/mcp-context-serving/tool-inputs.schema.json",
+      "sha256": "bcf1b4fc372a8453f458b4d18ad9b0636af1e2c35d913fa5f1c9e0ad5f9b1418"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/mcp-context-serving/tool-result.schema.json",
+      "sha256": "a9b8a09ae3ee54ef6cfb2ebde4d133877d9d0e54118769513abafc5163d65464"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/mcp-context-serving/validate-result.schema.json",
+      "sha256": "304229b2cf42eb5a5533f13873a95f5d748feb517ad5110c1be37a2b3664c5da"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/mcp-server.schema.json",
+      "sha256": "17978bf0e5c93e4b04681857a1c2184bb6bcbb286dce3210f892d4dd618cc7dd"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/ontology-extension.schema.json",
+      "sha256": "ab16b73518700b1e10237747e629ff8c8f38e492465c649ea194a721dd184b39"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/ontology-registry.schema.json",
+      "sha256": "a4af16af8fc627d8cf7115d52fd70a3ba2632ff9e47290add0826ab9b2e9a1d8"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/process-specification.schema.json",
+      "sha256": "d9bb267fbcc012eefdf8c737758b5c8daaa973c664df1607105e2ac8c91a796f"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/resource-metadata.schema.json",
+      "sha256": "f5ea567e5fa725de3252a632e8aa770cba1ccdbc60bd9cf030e445caff19558f"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/revision.schema.json",
+      "sha256": "b44b55c23069531371583c437a8e4a2529423d2d4cbace7dee6cd59dbd9b4ad9"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/role.schema.json",
+      "sha256": "f171124c3909bcf7ccaf2da359b786c848a5394a9a24fbee1bc024895a14120c"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/security/http-rejection.schema.json",
+      "sha256": "aeff483c8d717f4460ce4708ab8a0d9c535d75a82270ef943d3c33cdb3a87e75"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/skill.schema.json",
+      "sha256": "12d4468286c6983df4ec1f8250d2fe7fc67d9f22f6af127832f65c5b8cb01f2e"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/standard.schema.json",
+      "sha256": "f039510c7b2690ebbb52c213a6be37e7576ebd6ea3f6cce9a228df528fcae34a"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/status.schema.json",
+      "sha256": "7b028838911942e91d843ccc12c94a33492c5e8cb15eb086f949bb6d2d7f2bfe"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/v0-migration/migrate-result.schema.json",
+      "sha256": "bff13523b19c5a5a82f74e06ae80a83b3771495c108e1bacbf38a476bfd469b4"
+    },
+    {
+      "origin": "spec (frozen schema)",
+      "path": "schemas/v0-migration/v0-supplement.schema.json",
+      "sha256": "638f585842b8e3faf2fd05c401ee788de88249658b266c6cb7fa9c76cf4e05d1"
+    },
+    {
+      "origin": "spec (example)",
+      "path": "templates/decision-record.template.md",
+      "sha256": "2d01f471a2f31da002c1b8434d611c6946088e3bbc6ca984222ecfac70596aff"
+    },
+    {
+      "origin": "spec (example)",
+      "path": "templates/mcp-server.template.json",
+      "sha256": "14ef2e9b72071e7cb9cd3d427a07135b981166aeeaf101b184da59c3d88300bf"
+    },
+    {
+      "origin": "spec (example)",
+      "path": "templates/process-specification.example.json",
+      "sha256": "bca0c91ca9c90118845df0af9c26197b9cb3868c5e0f4d0c345b1958d9931385"
+    },
+    {
+      "origin": "spec (example)",
+      "path": "templates/process-specification.template.json",
+      "sha256": "d06a96b7a29708870bdf66a1b2b7d3b172a55332c241650322e03df9adf42964"
+    },
+    {
+      "origin": "spec (example)",
+      "path": "templates/skill.template.json",
+      "sha256": "da57c8b9e7c849ba7c12c2b2bdb334facbd2122090a646aa8748568540564323"
+    },
+    {
+      "origin": "spec (example)",
+      "path": "templates/skill.template.md",
+      "sha256": "e2bf288a6bfe5b4bd8b072c351f0e592d2b925fb8fe551dd95e5b55fe32f4b17"
+    },
+    {
+      "origin": "spec (example)",
+      "path": "templates/standard.template.json",
+      "sha256": "ec281cb30d4a2963d9998844f7a5bc7b629c33d35095904b47afc77c1e9ddbcb"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Immutability.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "default": "mutable",
+  "description": "How an accepted item may change. Absent equals the default, mutable.",
+  "enum": [
+    "mutable",
+    "append-only",
+    "immutable"
+  ],
+  "title": "Immutability"
+}

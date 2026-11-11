@@ -1,0 +1,28 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Iteration.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A short, fixed period in which a team completes a set of WorkItems.",
+  "properties": {
+    "end": {
+      "format": "date",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+    },
+    "start": {
+      "format": "date",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "start",
+    "end"
+  ],
+  "title": "Iteration",
+  "type": "object"
+}

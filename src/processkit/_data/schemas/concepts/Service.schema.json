@@ -1,0 +1,64 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/concepts/Service.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A Capability that an owner offers to others through a stated Interface.",
+  "properties": {
+    "apiVersion": {
+      "const": "processkit.projectious.work/v1"
+    },
+    "kind": {
+      "const": "Service"
+    },
+    "metadata": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/resource-metadata.schema.json"
+    },
+    "spec": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "description": "What the item is for. Informational; absent means none.",
+          "maxLength": 600,
+          "minLength": 1,
+          "type": "string"
+        },
+        "interface": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Interface.schema.json"
+        },
+        "lifecycle": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Lifecycle.schema.json"
+        },
+        "owner": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Ownership.schema.json"
+        },
+        "title": {
+          "description": "Human-readable title.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "uses": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Composition.schema.json",
+          "description": "Resources and Capabilities that the service is built from."
+        },
+        "version": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Versioning.schema.json"
+        }
+      },
+      "required": [
+        "title",
+        "owner",
+        "interface"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "Service",
+  "type": "object"
+}

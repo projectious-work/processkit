@@ -1,0 +1,7 @@
+{
+  "costOfDelay": 8,
+  "discriminator": "Assumption",
+  "jobSize": 3,
+  "reviewBy": "2026-05-15",
+  "statement": "The legacy interface stays available until June."
+}

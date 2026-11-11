@@ -1,0 +1,34 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Discussion.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "An exchange of Notes between Actors on one topic.",
+  "properties": {
+    "channel": {
+      "description": "The Channel on which it takes place.",
+      "maxLength": 230,
+      "minLength": 1,
+      "type": "string"
+    },
+    "participants": {
+      "default": [],
+      "items": {
+        "maxLength": 256,
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "topic": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "topic"
+  ],
+  "title": "Discussion",
+  "type": "object"
+}

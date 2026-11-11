@@ -1,0 +1,25 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/TeamMember.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "An Actor who holds a Role in a Team.",
+  "properties": {
+    "actor": {
+      "maxLength": 256,
+      "minLength": 1,
+      "type": "string"
+    },
+    "role": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Identity.schema.json"
+    },
+    "team": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Identity.schema.json"
+    }
+  },
+  "required": [
+    "actor",
+    "team"
+  ],
+  "title": "TeamMember",
+  "type": "object"
+}

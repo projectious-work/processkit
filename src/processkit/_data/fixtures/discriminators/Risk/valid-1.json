@@ -1,0 +1,6 @@
+{
+  "discriminator": "Risk",
+  "impact": "high",
+  "likelihood": "medium",
+  "statement": "The supplier may miss the delivery date."
+}

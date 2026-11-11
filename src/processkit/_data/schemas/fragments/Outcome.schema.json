@@ -1,0 +1,25 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Outcome.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The result that a piece of work achieved.",
+  "properties": {
+    "result": {
+      "enum": [
+        "achieved",
+        "partially-achieved",
+        "not-achieved"
+      ]
+    },
+    "summary": {
+      "maxLength": 600,
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "summary"
+  ],
+  "title": "Outcome",
+  "type": "object"
+}

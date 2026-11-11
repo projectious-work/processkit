@@ -1,0 +1,34 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/StateMachine.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "States, the initial state, and the allowed transitions. Absent transitions equal the default, the empty list: no state can be left. An empty list of states is not allowed.",
+  "properties": {
+    "initial": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/fragments/State.schema.json"
+    },
+    "states": {
+      "items": {
+        "$ref": "https://schemas.projectious.work/processkit/v1/fragments/State.schema.json"
+      },
+      "maxItems": 64,
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "transitions": {
+      "default": [],
+      "items": {
+        "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Transition.schema.json"
+      },
+      "maxItems": 256,
+      "type": "array"
+    }
+  },
+  "required": [
+    "initial",
+    "states"
+  ],
+  "title": "StateMachine",
+  "type": "object"
+}

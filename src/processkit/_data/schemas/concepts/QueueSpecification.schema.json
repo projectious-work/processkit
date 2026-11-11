@@ -1,0 +1,73 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/concepts/QueueSpecification.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A Specification of what a Queue admits and in which order work leaves it.",
+  "properties": {
+    "apiVersion": {
+      "const": "processkit.projectious.work/v1"
+    },
+    "kind": {
+      "const": "QueueSpecification"
+    },
+    "metadata": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/resource-metadata.schema.json"
+    },
+    "spec": {
+      "additionalProperties": false,
+      "properties": {
+        "admits": {
+          "description": "States in which work may enter. Absent means every state; an empty list is not allowed.",
+          "items": {
+            "$ref": "https://schemas.projectious.work/processkit/v1/fragments/State.schema.json"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "description": {
+          "description": "What the item is for. Informational; absent means none.",
+          "maxLength": 600,
+          "minLength": 1,
+          "type": "string"
+        },
+        "queue": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Identity.schema.json",
+          "description": "The Queue that is specified."
+        },
+        "title": {
+          "description": "Human-readable title.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "workItemTypes": {
+          "description": "Types of WorkItem that the Queue admits. Absent means every type; an empty list is not allowed.",
+          "items": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "title",
+        "queue"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "QueueSpecification",
+  "type": "object"
+}

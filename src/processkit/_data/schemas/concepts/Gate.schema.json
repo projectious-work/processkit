@@ -1,0 +1,65 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/concepts/Gate.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A checkpoint that work passes only when its conditions hold.",
+  "properties": {
+    "apiVersion": {
+      "const": "processkit.projectious.work/v1"
+    },
+    "kind": {
+      "const": "Gate"
+    },
+    "metadata": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/resource-metadata.schema.json"
+    },
+    "spec": {
+      "additionalProperties": false,
+      "properties": {
+        "constraints": {
+          "default": [],
+          "items": {
+            "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Constraint.schema.json"
+          },
+          "maxItems": 64,
+          "type": "array"
+        },
+        "description": {
+          "description": "What the item is for. Informational; absent means none.",
+          "maxLength": 600,
+          "minLength": 1,
+          "type": "string"
+        },
+        "guard": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Guard.schema.json"
+        },
+        "title": {
+          "description": "Human-readable title.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "transition": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Transition.schema.json",
+          "description": "The move that the gate protects. Absent means the gate is not tied to one transition."
+        },
+        "validationMode": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/ValidationMode.schema.json"
+        }
+      },
+      "required": [
+        "title",
+        "guard"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "Gate",
+  "type": "object"
+}

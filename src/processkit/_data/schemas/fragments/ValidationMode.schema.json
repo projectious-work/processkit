@@ -1,0 +1,12 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/ValidationMode.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "default": "enforce",
+  "description": "How a rule is applied. Absent equals the default, enforce. off differs from absent: it switches the rule off explicitly.",
+  "enum": [
+    "enforce",
+    "report",
+    "off"
+  ],
+  "title": "ValidationMode"
+}

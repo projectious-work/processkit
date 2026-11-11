@@ -1,0 +1,17 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Visibility.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The audience, as a label selector that access rules use. It hides nothing by itself. Absent means no audience is stated; the empty selector differs: it selects every item.",
+  "properties": {
+    "selector": {
+      "maxLength": 4096,
+      "type": "string"
+    }
+  },
+  "required": [
+    "selector"
+  ],
+  "title": "Visibility",
+  "type": "object"
+}
