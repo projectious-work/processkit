@@ -412,3 +412,51 @@ length failure like the empty one.
 
 Tests after loop 1: `uv run pytest -q` 522 passed; ruff and the
 generator check clean.
+
+## Shutdown defect of the stdio server (returned after loop 1)
+
+- Observed: the server process sometimes ended with SIGABRT (-6) at end
+  of input. Reproduced with standard error captured (200 sessions of
+  six pipelined requests, 16 at a time, before the fix): 87 aborts
+  with "Fatal Python error: _enter_buffered_busy: could not acquire lock
+  for <_io.BufferedWriter name='<stdout>'> at interpreter shutdown",
+  and 75 sessions lost one or more responses.
+- Cause: `Scheduler._work` marked the scheduler idle before it wrote
+  the response. `StdioServer.run` waited for idle at end of input and
+  returned, so the interpreter finalized while a daemon request thread
+  was still writing to standard output (abort), or before it wrote
+  (lost response).
+- Fix (`mcp/scheduler.py`, `mcp/stdio.py`, `mcp/framing.py`,
+  `mcp/serve.py`, `cli/main.py`):
+  1. a response is written before its request stops counting as
+     running, so "idle" means answered and written;
+  2. ordered shutdown in `StdioServer.close()`: stop admitting and
+     cancel what runs (`Scheduler.stop`), close the writer under its
+     lock (a write in progress ends first, later writes are dropped),
+     end and join the watchdog, join the request threads for at most
+     two seconds; the log sink is closed the same way, so no thread of
+     the server can hold a standard stream when the process exits;
+  3. at end of input the admitted requests are answered first (each
+     bounded by the request timeout), then the exit code is 0;
+  4. a signal abandons the running requests, writes nothing further,
+     and gives the cli@v1 exit codes: 143 for SIGTERM, 130 for SIGINT
+     (this replaces the N-25 default of exit code 0 on a signal); the
+     handler stops raising once the shutdown has started; a signal that
+     arrived while the command was starting is honoured before serving;
+  5. a request thread that a signal kept from starting is skipped when
+     the threads are joined (it raised `RuntimeError` in the first
+     version of the fix, found by the new stress test).
+- Tests (`tests/unit/mcp/test_shutdown.py`): write-before-idle;
+  `stop` cancels and silences; a signal inside `submit`; 48 real
+  sessions closed with five requests in flight (exit 0, six lines, empty
+  standard error); 24 real sessions ended by SIGTERM or SIGINT with
+  requests in flight (143 or 130, complete lines only, no "Fatal", no
+  traceback).
+- Evidence after the fix: 400 pipelined sessions, 16 at a time: 400
+  times exit 0 with six responses; 400 signalled sessions: 200 times
+  143 and 200 times 130; 36 runs of the whole unit suite, six at a
+  time (`pytest -q -p no:cacheprovider tests/unit`): 36 times "527
+  passed".
+- Not covered: a signal before Python has installed the handlers
+  (during interpreter start and imports) ends the process by the
+  signal itself, as for every command.
