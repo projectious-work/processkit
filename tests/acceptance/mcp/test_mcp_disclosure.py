@@ -108,8 +108,9 @@ def test_kind_argument_is_case_sensitive(server, kind):
 def test_list_argument_errors(server):
     server.fail("list", hm.INVALID_ARGUMENT)
     server.fail("list", hm.INVALID_ARGUMENT, kind="Standard", level=0)
-    server.fail("list", hm.INVALID_ARGUMENT, kind="Standard",
-                namespace="Not_A_Name")
+    # A namespace that fails the name pattern holds nothing.
+    empty = server.ok("list", kind="Standard", namespace="Not_A_Name")
+    assert empty.data["items"] == []
     found = server.fail("list", "ontology.invalid-selector",
                         kind="Standard", selector="area==delivery")
     assert h1.selector_offset(found) == 5

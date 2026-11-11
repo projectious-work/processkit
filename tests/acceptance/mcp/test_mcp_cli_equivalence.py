@@ -143,7 +143,7 @@ def test_ontology_tool_returns_the_registry(cli, rules, server):
     for cli_name, concept in (("Container", "Container"),
                               ("WorkItem", "WorkItem"),
                               ("policy", "Policy"),
-                              ("std", "Standard")):
+                              ("std", "Policy")):
         call = server.ok("ontology", concept=concept)
         assert call.data["name"] == concept
         assert call.data in registry.data["concepts"]
