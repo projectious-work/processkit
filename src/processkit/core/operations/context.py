@@ -241,6 +241,22 @@ def select_repository(
         data, ctx.services.keys, ctx.services.schemas, catalog
     )
     if not found:
+        content = ctx.project.content_directory
+        resolved = ctx.fs.real_path(paths.join(root, content))
+        inside = paths.relative_to(resolved, root)
+        first = paths.collision_key((inside or "").split("/")[0])
+        if not inside or first in (".git", ".processkit"):
+            found.append(
+                catalog.make(
+                    "storage.invalid-content-directory",
+                    file=FILE_NAME,
+                    evidence={"key": "content.directory"},
+                    directory=content,
+                    reason="it resolves outside the working copy or into "
+                    ".git or .processkit",
+                )
+            )
+    if not found:
         segments = ctx.project.content_directory.split("/")
         for depth in range(1, len(segments) + 1):
             directory = paths.join(root, "/".join(segments[:depth]))

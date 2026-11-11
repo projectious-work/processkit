@@ -107,6 +107,7 @@ def test_invalid_content_directory(value: str) -> None:
     assert found[0].category == "usage"
 
 
+@pytest.mark.req("PK-CONFIG-001", "PK-DOC-003")
 def test_frozen_project_shapes_are_accepted() -> None:
     config, found = project(
         HEAD
@@ -129,6 +130,7 @@ def test_frozen_project_shapes_are_accepted() -> None:
     assert config.upstreams[0]["name"] == "company"
 
 
+@pytest.mark.req("PK-CONFIG-001")
 def test_invalid_project_values() -> None:
     _, found = project(
         HEAD + 'profiles = ["Bad"]\n[briefing]\nbudget-bytes = 1\n'
@@ -168,6 +170,7 @@ def test_operator_limits_are_range_checked_never_clamped() -> None:
     assert made.limits.file_bytes == 4194304 and made.limits.nesting_depth == 64
 
 
+@pytest.mark.req("PK-CONFIG-001", "PK-CONFIG-005", "PK-OUT-009")
 def test_operator_keys() -> None:
     values, found = operator(
         HEAD
@@ -267,6 +270,7 @@ def test_report_lists_every_key_once_with_sources() -> None:
     ]
 
 
+@pytest.mark.req("PK-CONFIG-007")
 def test_report_lists_rejected_settings() -> None:
     config, found = project(HEAD + "[limits]\nfile-bytes = 100\n")
     data = effective.report(

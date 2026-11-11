@@ -11,7 +11,7 @@ import os
 import subprocess
 from collections.abc import Sequence
 
-from processkit.core.ports import GitStatus
+from processkit.core.ports import GitError, GitStatus
 
 _TIMEOUT_SECONDS = 60
 
@@ -75,7 +75,9 @@ class GitCli:
                 return GitStatus(*(frozenset() for _ in range(4)))
             args.append("--ignored=matching")
             args += ["--", *[f":(literal){path}" for path in paths]]
-        out = self._run(root, *args) or b""
+        out = self._run(root, *args)
+        if out is None:
+            raise GitError("git status failed")
         untracked, staged, unstaged, ignored = set(), set(), set(), set()
         for entry in out.split(b"\0"):
             if len(entry) < 4:

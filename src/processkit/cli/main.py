@@ -165,7 +165,7 @@ def _emit(
 ) -> int:
     """Write diagnostics, logs, and the result; return the exit code."""
     for item in result.diagnostics:
-        streams.stderr.write(text.diagnostic(item))
+        streams.stderr.write(text.plain(text.diagnostic(item)))
         if item.severity == "warning":
             log("warning", item.code, item.message)
     code = exit_code(result.diagnostics, result.signal)
@@ -178,9 +178,11 @@ def _emit(
             streams.stdout.write(render(document))
     elif output == "name":
         if code == 0 or result.changes:
-            streams.stdout.write("".join(f"{line}\n" for line in result.names))
+            lines = "".join(f"{line}\n" for line in result.names)
+            streams.stdout.write(text.plain(lines))
     elif name is not None:
-        streams.stdout.write(text.render(result, name, output == "wide"))
+        shown = text.render(result, name, output == "wide")
+        streams.stdout.write(text.plain(shown))
     streams.stdout.flush()
     streams.stderr.flush()
     return code
@@ -375,9 +377,14 @@ def _run(
         made = services.catalog.make(
             "cli.internal-error", kind=type(error).__name__
         )
-        result = OperationResult(
-            command=parsed.envelope or command.path, diagnostics=(made,)
-        )
+        name = parsed.envelope or command.path
+        result = OperationResult(command=name, diagnostics=(made,))
+        context = state["ctx"]
+        if context is not None:
+            try:
+                result = make_result(context, name, diagnostics=[made])
+            except Exception:  # noqa: BLE001 - keep the bare result
+                pass
         log("error", "cli.internal-error", type(error).__name__)
     code = _emit(result, parsed, streams, log)
     log("debug", "cli.command-finished", f"{command.path} finished with {code}")

@@ -72,7 +72,7 @@ def content_directory_error(value: object) -> str | None:
     normal = paths.normalize(value)
     if not normal:
         return "it names the repository root"
-    if normal.split("/")[0] in (".git", ".processkit"):
+    if paths.collision_key(normal.split("/")[0]) in (".git", ".processkit"):
         return "it is inside .git or .processkit"
     return None
 

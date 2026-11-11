@@ -11,6 +11,7 @@ from processkit.core.kernel.result import OperationResult
 from processkit.core.ontology.kinds import KindInfo
 from processkit.core.operations.context import Context
 from processkit.core.repository.itemset import Item, Snapshot
+from processkit.core.repository.revision import read_state
 from processkit.core.writes.pipeline import Written
 from processkit.core.writes.plan import Plan
 
@@ -63,12 +64,16 @@ def basic_revision(ctx: Context) -> dict[str, Any] | None:
     """
     if ctx.root is None:
         return None
-    commit = ctx.git.head_commit(ctx.root)
-    dirty = ctx.git.status(ctx.root).all_paths()
+    commit, status, known = read_state(ctx.git, ctx.root)
+    dirty = status.all_paths()
     content = ctx.project.content_directory + "/"
-    uncommitted = commit is None or any(
-        path in (FILE_NAME, LOCK_NAME) or path.startswith(content)
-        for path in dirty
+    uncommitted = (
+        commit is None
+        or not known
+        or any(
+            path in (FILE_NAME, LOCK_NAME) or path.startswith(content)
+            for path in dirty
+        )
     )
     return {"commit": commit, "uncommitted": uncommitted}
 

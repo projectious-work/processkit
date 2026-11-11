@@ -147,6 +147,7 @@ def test_no_option_and_no_variable_takes_a_credential() -> None:
     }
 
 
+@pytest.mark.req("PK-OUT-006", "PK-CLI-004")
 def test_table_matches_the_envelope_command_enum() -> None:
     import json
     from pathlib import Path

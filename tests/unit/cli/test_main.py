@@ -941,6 +941,7 @@ def test_il1_08_text_rules_for_the_project_file(data: bytes, code: str) -> None:
     ]
 
 
+@pytest.mark.req("PK-STORE-048")
 def test_il1_08_through_the_cli(governed: Path) -> None:
     toml = governed / "processkit.toml"
     toml.write_bytes(toml.read_bytes().replace(b"\n", b"\r\n"))
@@ -996,3 +997,313 @@ def test_il1_11_revision_whenever_a_root_is_selected(governed: Path) -> None:
         assert (document["root"] is None) == (document["revision"] is None), (
             argv
         )
+
+
+# -- regression tests for the findings of verification round 1 ---------
+
+
+def all_files(root: Path) -> set[str]:
+    return {str(p) for p in root.rglob("*") if p.is_file() or p.is_symlink()}
+
+
+@pytest.mark.req("PK-STORE-013", "PK-STORE-055", "PK-STORE-001", "PK-SEC-001")
+def test_v1_01_directory_links_are_reported_and_never_entered(
+    governed: Path, tmp_path: Path
+) -> None:
+    outside = tmp_path / "outside"
+    (outside / "skill").mkdir(parents=True)
+    (outside / "leak.json").write_text(repos.dumps(repos.process("leak")))
+    (outside / "skill" / "skill.json").write_text(
+        repos.dumps(repos.skill("skill"))
+    )
+    (governed / "context/processes").symlink_to(outside)
+    (governed / "context/skills").mkdir()
+    (governed / "context/skills/skill").symlink_to(outside / "skill")
+    real = governed / "context/skills/real"
+    real.mkdir()
+    (real / "skill.json").write_text(repos.dumps(repos.skill("real")))
+    (real / "SKILL.md").write_text("Body\n")
+    (real / "refs").symlink_to(outside)
+    commit(governed)
+    before = all_files(outside)
+    created = run("create", "proc", "x", "--yes", "-o", "json", cwd=governed)
+    assert created.code in (1, 2) and "storage.symlink-escape" in created.codes
+    assert created.json["changes"] == [] and all_files(outside) == before
+    done = run("validate", "-o", "json", cwd=governed)
+    made = {d["file"]: d["code"] for d in done.json["diagnostics"]}
+    assert made["context/processes"] == "storage.symlink-escape"
+    assert made["context/skills/skill"] == "storage.symlink-escape"
+    assert made["context/skills/real/refs"] == "storage.symlink-escape"
+    assert done.code == 1 and "leak" not in done.out
+    listed = run("get", "proc", "-o", "name", cwd=governed)
+    assert listed.out == ""
+    applied = run(
+        "apply",
+        "-f",
+        "-",
+        "--yes",
+        "-o",
+        "json",
+        cwd=governed,
+        stdin=json.dumps(repos.process("y")),
+    )
+    assert applied.code != 0 and all_files(outside) == before
+
+
+@pytest.mark.req("PK-STORE-042", "PK-STORE-044", "PK-STORE-055")
+def test_v1_01_content_directory_must_stay_in_the_working_copy(
+    repo: Path, tmp_path: Path
+) -> None:
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    toml = repo / "processkit.toml"
+    git_files = all_files(repo / ".git")
+    for target, directory in (
+        (repo / ".git", "linked"),
+        (outside, "linked"),
+        (None, ".GIT"),
+        (None, ".Processkit/cache"),
+    ):
+        link = repo / "linked"
+        if link.is_symlink():
+            link.unlink()
+        if target is not None:
+            link.symlink_to(target)
+        toml.write_text(
+            f'schema-version = 1\n[content]\ndirectory = "{directory}"\n'
+        )
+        for argv in (("validate",), ("create", "standard", "x", "--yes")):
+            done = run(*argv, "-o", "json", cwd=repo)
+            assert done.codes == ["storage.invalid-content-directory"], (
+                directory
+            )
+            assert done.code == 2
+        assert all_files(outside) == set()
+        assert all_files(repo / ".git") == git_files
+    if (repo / "linked").is_symlink():
+        (repo / "linked").unlink()
+    nested = repo / "sub"
+    (nested / "context").mkdir(parents=True)
+    (nested / ".git").write_text("gitdir: elsewhere\n")
+    toml.write_text(
+        'schema-version = 1\n[content]\ndirectory = "sub/context"\n'
+    )
+    inside = run("validate", "-o", "json", cwd=repo)
+    assert inside.code == 2
+    assert inside.codes == ["storage.invalid-content-directory"]
+
+
+@pytest.mark.req("PK-STORE-001", "PK-STORE-044")
+def test_v1_06_no_write_into_a_nested_repository(governed: Path) -> None:
+    vendor = governed / "context/skills/vendor"
+    vendor.mkdir(parents=True)
+    (vendor / ".git").write_text("gitdir: x\n")
+    before = all_files(governed)
+    done = run("create", "skill", "vendor", "--yes", "-o", "json", cwd=governed)
+    assert done.code != 0 and set(done.codes) == {"storage.undeclared-path"}
+    assert done.json["changes"] == [] and all_files(governed) == before
+
+
+@pytest.mark.req("PK-STORE-056", "PK-CLI-036", "PK-STORE-062")
+def test_v1_02_unknown_git_state_fails_closed(governed: Path) -> None:
+    path = misformat(governed)
+    path.write_text(path.read_text() + " ")
+    before = path.read_bytes()
+    (governed / ".git" / "index").write_bytes(b"not an index")
+    for argv in (
+        ("format", "--yes"),
+        ("create", "standard", "example-rule", "--yes"),
+    ):
+        done = run(*argv, "-o", "json", cwd=governed)
+        assert done.code != 0 and done.json["changes"] == [], argv
+        assert "storage.target-not-committed" in done.codes
+        assert path.read_bytes() == before
+    listed = run("get", "standards", "-o", "json", cwd=governed).json
+    assert listed["revision"]["uncommitted"] is True
+    assert listed["data"]["items"][0]["status"]["uncommitted"] is True
+    assert (
+        run("config", "view", "-o", "json", cwd=governed).json["revision"][
+            "uncommitted"
+        ]
+        is True
+    )
+
+
+HOSTILE = {
+    "huge": '{"n": ' + "9" * 5000 + "}",
+    "surrogate": '{"s": "\\ud800"}',
+    "range": '{"n": 1e999}',
+    "nan": '{"n": NaN}',
+    "infinity": '{"n": -Infinity}',
+}
+
+
+@pytest.mark.req("PK-SEC-004", "PK-SEC-021", "PK-SEC-022", "PK-STORE-050")
+def test_v1_03_valid_but_hostile_json_values(governed: Path) -> None:
+    for name, body in HOSTILE.items():
+        (governed / f"context/standards/{name}.json").write_text(body)
+    commit(governed)
+    before = tree(governed)
+    done = run("validate", "-o", "json", cwd=governed)
+    assert done.code == 1 and "Traceback" not in done.err
+    made = [d for d in done.json["diagnostics"]]
+    assert sorted(d["file"].rsplit("/", 1)[1] for d in made) == sorted(
+        f"{name}.json" for name in HOSTILE
+    )
+    for item in made:
+        assert item["code"] == "security.malformed-input"
+        assert item["category"] == "validation"
+        assert (
+            item["evidence"]["format"] == "json" and "JSON" in item["message"]
+        )
+        assert "9999" not in json.dumps(item) and len(json.dumps(item)) <= 4096
+    positions = {d["file"].rsplit("/", 1)[1]: d["evidence"] for d in made}
+    for name in ("nan", "infinity", "huge", "range"):
+        assert positions[f"{name}.json"]["line"] == 1
+        assert positions[f"{name}.json"]["column"] == 7
+    assert run("get", "standards", "-o", "name", cwd=governed).out == (
+        "Standard/root/example-rule\n"
+    )
+    formatted = run("format", "--yes", "-o", "json", cwd=governed)
+    assert formatted.code == 1 and formatted.json["changes"] == []
+    assert len(formatted.json["diagnostics"]) == len(HOSTILE)
+    assert tree(governed) == before
+    for body in HOSTILE.values():
+        draft = run(
+            "validate", "std", "-f", "-", "-o", "json", cwd=governed, stdin=body
+        )
+        assert draft.code == 1 and draft.codes == ["security.malformed-input"]
+
+
+@pytest.mark.req("PK-SEC-004", "PK-SEC-021")
+def test_v1_03_hostile_yaml_and_toml_values(governed: Path) -> None:
+    for scalar in ("9" * 5000, "1e999", ".inf", ".nan"):
+        record = repos.template("decision-record.template.md").replace(
+            "  alternatives: []", f"  alternatives: {scalar}"
+        )
+        done = run(
+            "validate",
+            "dr",
+            "-f",
+            "-",
+            "-o",
+            "json",
+            cwd=governed,
+            stdin=record,
+        )
+        assert done.code == 1 and done.codes == ["security.malformed-input"], (
+            scalar
+        )
+    toml = governed / "processkit.toml"
+    toml.write_text(toml.read_text() + "big = " + "9" * 5000 + "\n")
+    broken = run("validate", "-o", "json", cwd=governed)
+    assert broken.code == 1 and "Traceback" not in broken.err
+
+
+@pytest.mark.req("PK-OUT-001", "PK-CLI-027")
+def test_v1_03_internal_error_keeps_root_revision_and_changes(
+    governed: Path, monkeypatch
+) -> None:
+    def defect(ctx, request):
+        raise RuntimeError("boom")
+
+    head = git(governed, "rev-parse", "HEAD").strip()
+    monkeypatch.setattr(cli_main.format_operation, "run", defect)
+    done = run("format", "--yes", "-o", "json", cwd=governed)
+    assert done.code == 5 and done.codes == ["cli.internal-error"]
+    assert done.json["root"] == str(governed) and done.json["changes"] == []
+    assert done.json["revision"] == {"commit": head, "uncommitted": False}
+
+
+@pytest.mark.req("PK-CLI-026", "PK-SEC-001")
+def test_v1_04_no_control_characters_in_text_output(governed: Path) -> None:
+    hostile = "\x1b[31mred\x07\x9b2J\r"
+    rule = repos.standard("colour", title="T \x1b[31m title \x9b")
+    (governed / "context/standards/colour.json").write_text(json.dumps(rule))
+
+    def clean(text: str) -> bool:
+        return not any(
+            (ord(c) < 0x20 and c not in "\n\t") or 0x7F <= ord(c) < 0xA0
+            for c in text
+        )
+
+    for argv in (
+        ("get", "standards"),
+        ("get", "standards", "-o", "wide"),
+        ("get", "standard", "colour"),
+        ("describe", "standard", "colour"),
+        ("get", "standard", hostile),
+        ("get", hostile),
+        (hostile,),
+        ("get", "standards", f"--{hostile}"),
+        ("create", "standard", hostile),
+        ("validate", "-f", hostile),
+        ("get", "standards", "-l", hostile),
+        ("get", "standards", "-o", "name", "-n", hostile),
+        ("format", "--dry-run"),
+    ):
+        done = run(*argv, cwd=governed, env={"NO_COLOR": "1"})
+        assert clean(done.out) and clean(done.err), argv
+    shown = run("get", "standard", hostile, cwd=governed)
+    assert "\\x1b[31mred\\x07\\x9b2J\\x0d" in shown.err
+    as_json = run("get", "standards", "-o", "json", cwd=governed).json
+    titles = [i["item"]["spec"]["title"] for i in as_json["data"]["items"]]
+    assert "T \x1b[31m title \x9b" in titles
+
+
+@pytest.mark.req("PK-CLI-012", "PK-CLI-013")
+def test_v1_05_plans_bind_configuration_sources_and_validation_inputs(
+    governed: Path, tmp_path: Path, monkeypatch
+) -> None:
+    created = run(
+        "create", "standard", "bound", "--dry-run", "-o", "json", cwd=governed
+    ).json
+    paths_bound = [i["path"] for i in created["plan"]["inputs"]]
+    assert "processkit.toml" in paths_bound
+    assert "context/standards/example-rule.json" in paths_bound
+    assert paths_bound == sorted(paths_bound)
+    source = tmp_path / "draft.json"
+    source.write_text(json.dumps(repos.standard("example-rule", owner="New")))
+    applied = run(
+        "apply", "-f", str(source), "--dry-run", "-o", "json", cwd=governed
+    ).json
+    bound = {i["path"]: i["digest"] for i in applied["plan"]["inputs"]}
+    assert str(source) in bound and "processkit.toml" in bound
+    S.schemas.validator(B + "cli/plan.schema.json").validate(applied["plan"])
+    real = cli_main.TerminalConfirmer.confirm
+    for victim in (source, governed / "processkit.toml"):
+        original = victim.read_bytes()
+
+        def edit_then_confirm(self, plan, victim=victim, original=original):
+            victim.write_bytes(original + b"\n")
+            return real(self, plan)
+
+        monkeypatch.setattr(
+            cli_main.TerminalConfirmer, "confirm", edit_then_confirm
+        )
+        tty, _ = terminal("yes\n")
+        target = governed / "context/standards/example-rule.json"
+        before = target.read_bytes()
+        stale = run(
+            "apply", "-f", str(source), "-o", "json", cwd=governed, tty=tty
+        )
+        assert stale.code == 4 and stale.codes == ["cli.plan-stale"], victim
+        assert stale.json["changes"] == [] and target.read_bytes() == before
+        victim.write_bytes(original)
+
+
+@pytest.mark.req("PK-CLI-033")
+def test_v1_08_hang_up_at_the_prompt_declines(governed: Path) -> None:
+    path = misformat(governed)
+    before = path.read_bytes()
+
+    class HungUp(io.StringIO):
+        def isatty(self) -> bool:
+            return True
+
+        def readline(self, *args) -> str:
+            raise OSError(5, "Input/output error")
+
+    done = run("format", "-o", "json", cwd=governed, tty=HungUp())
+    assert done.code == 4 and done.codes == ["cli.confirmation-declined"]
+    assert done.json["outcome"] == "refused" and path.read_bytes() == before

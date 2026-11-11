@@ -132,6 +132,7 @@ def test_yaml_forbidden_constructs(text: str, code: str) -> None:
     assert code_of(parse_yaml, text, LIMITS).code == code
 
 
+@pytest.mark.req("PK-SEC-021", "PK-STORE-052")
 def test_yaml_limits() -> None:
     deep = "a: " + "[" * 65 + "]" * 65 + "\n"
     assert (

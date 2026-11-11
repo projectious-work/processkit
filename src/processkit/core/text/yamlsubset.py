@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
 
@@ -88,8 +89,10 @@ def parse_yaml(text: str, limits: Limits) -> Any:
             )
     try:
         _check_tokens(text)
-        return _build(text, limits)
-    except yaml.YAMLError as error:
+        value = _build(text, limits)
+        json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        return value
+    except (yaml.YAMLError, ValueError, UnicodeEncodeError) as error:
         evidence: dict[str, Any] = {"format": "yaml"}
         mark = getattr(error, "problem_mark", None)
         if mark is not None:
