@@ -123,8 +123,6 @@ def test_later_phase_stubs_are_exactly_the_expected_list() -> None:
         == set(S.release["laterPhaseCommands"])
         == {
             "mcp serve --http",
-            "lock",
-            "fetch",
             "auth whoami",
             "auth can-i",
             "migrate",
@@ -244,6 +242,9 @@ def test_every_command_is_offline_and_executes_no_content(
     assert sorted(line[3:] for line in created.splitlines()) == [
         "context/standards/applied.json",
         "context/standards/other.json",
+        # ``lock`` without a declaration plans an empty lock (PK1-P4
+        # plan review F-12); ``fetch`` has nothing to store.
+        "processkit.lock",
     ]
     section = json.loads(
         cli(

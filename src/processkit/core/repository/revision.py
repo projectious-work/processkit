@@ -35,7 +35,12 @@ def mark_uncommitted(
     """Set ``uncommitted`` on every item from one status call."""
     dirty = status.all_paths()
     for item in items:
-        files = set(item.file_digests) | {item.path}
+        files = item.local_paths()
+        if not files:
+            # Inherited: locked content has no working-copy state
+            # (``revision.per_item.upstream_items``, baseline N-16).
+            item.uncommitted = False
+            continue
         item.uncommitted = commit is None or not known or bool(files & dirty)
 
 
@@ -66,11 +71,9 @@ def generation(
     """Identifier of the served state; equal content gives equal values."""
     rows = []
     for item in items:
-        if not item.identified:
+        if not item.identified or item.shadow:
             continue
-        pairs = sorted(
-            [path, digest] for path, digest in item.file_digests.items()
-        )
+        pairs = item.file_pairs()
         rows.append(
             [
                 item.kind,

@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import dataclasses
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import processkit.core.kinds  # noqa: F401  (registers the kind rules)
 from processkit.core import paths
 from processkit.core.config.project import FILE_NAME, LOCK_NAME
+from processkit.core.inheritance import access_import, service
 from processkit.core.kernel.diagnostics import Diagnostic
 from processkit.core.kernel.digest import sha256_digest
 from processkit.core.operations.context import Context
-from processkit.core.ports import FileSystem
+from processkit.core.ports import PASSED, CheckOutcome, FileSystem
 from processkit.core.repository import revision
 from processkit.core.repository.itemset import Item, Snapshot
 from processkit.core.repository.loader import Loader
@@ -19,10 +22,13 @@ from processkit.core.validation.engine import Engine
 
 @dataclass
 class Opened:
-    """A snapshot, or the diagnostics that prevented one."""
+    """A snapshot, or the diagnostics that prevented one, with the
+    outcomes of the health checks ``lock`` and ``upstreams-fetched``."""
 
     snapshot: Snapshot | None
     diagnostics: list[Diagnostic]
+    lock: CheckOutcome = CheckOutcome(PASSED)
+    fetched: CheckOutcome = CheckOutcome(PASSED)
 
 
 def make_loader(ctx: Context, fs: FileSystem | None = None) -> Loader:
@@ -39,7 +45,9 @@ def make_loader(ctx: Context, fs: FileSystem | None = None) -> Loader:
     )
 
 
-def make_engine(ctx: Context) -> Engine:
+def make_engine(ctx: Context, profiles: Sequence[str] | None = None) -> Engine:
+    """The engine; ``profiles`` are the known profiles of the effective
+    item set (PK-MCP-090), else those of the repository."""
     services = ctx.services
     return Engine(
         ctx.catalog,
@@ -47,19 +55,44 @@ def make_engine(ctx: Context) -> Engine:
         services.registry,
         services.schemas,
         services.release["contentApiVersions"],
-        ctx.project.profiles,
+        ctx.project.profiles if profiles is None else profiles,
         ctx.settings.redaction_patterns,
         services.kinds_data["extensionLocation"],
     )
 
 
-def missing_upstreams(ctx: Context) -> list[Diagnostic]:
-    """``cli.upstream-not-fetched`` for every unavailable upstream."""
-    names = [entry["name"] for entry in ctx.project.upstreams]
-    return [
-        ctx.catalog.make("cli.upstream-not-fetched", upstream=name)
-        for name in ctx.upstreams.missing(names)
-    ]
+def inheritance_env(ctx: Context) -> service.Env:
+    """Release tables, limits, and the operator's import list."""
+    services = ctx.services
+    return service.Env(
+        catalog=ctx.catalog,
+        limits=ctx.settings.limits,
+        schemas=services.schemas,
+        keys=services.keys,
+        kinds=services.kinds,
+        extension_location=services.kinds_data["extensionLocation"],
+        imports=tuple(ctx.settings.operator.get(access_import.KEY, ())),
+    )
+
+
+def _attribute(items: list[Item]) -> None:
+    """After validation: a finding inside an upstream copy names the
+    upstream (invariant I-35), and the item an ``amend`` override
+    serves carries the findings of the overriding local item."""
+    for item in items:
+        if item.upstream is not None:
+            item.diagnostics = [
+                dataclasses.replace(
+                    made,
+                    evidence={
+                        **(made.evidence or {}),
+                        "upstream": item.upstream,
+                    },
+                )
+                for made in item.diagnostics
+            ]
+        if item.amended_by is not None:
+            item.diagnostics += item.amended_by.diagnostics
 
 
 def open_snapshot(
@@ -76,10 +109,11 @@ def open_snapshot(
     assert ctx.root is not None
     if ctx.request is not None and draft is None and fs is None:
         state = ctx.request.state
-        return Opened(state.snapshot, list(state.loaded.blocking))
-    missing = missing_upstreams(ctx) if needs_upstreams else []
-    if missing:
-        return Opened(None, missing)
+        loaded = state.loaded
+        return Opened(
+            state.snapshot, list(loaded.blocking), loaded.lock, loaded.upstreams
+        )
+    reader = fs or ctx.fs
     loader = make_loader(ctx, fs)
     items = loader.load(ctx.project.document_sources)
     if draft is not None:
@@ -91,14 +125,42 @@ def open_snapshot(
             )
         ]
         items.append(draft)
-    validated = make_engine(ctx).validate(items)
     commit, status, known = revision.read_state(ctx.git, ctx.root)
+    profiles = tuple(ctx.project.profiles)
+    notices: list[Diagnostic] = []
+    lock_check = fetched_check = CheckOutcome(PASSED)
+    if needs_upstreams:
+        # Inherited items come offline from the lock and the local
+        # cache (PK-CLI-005); no code on this path can fetch.
+        found = service.resolve_reads(
+            inheritance_env(ctx),
+            reader,
+            ctx.upstreams.cache(reader, ctx.root),
+            ctx.root,
+            ctx.project,
+            items,
+            commit,
+        )
+        lock_check, fetched_check = found.lock_check, found.fetched_check
+        if found.blocking:
+            return Opened(
+                None,
+                [*found.diagnostics, *found.blocking],
+                lock_check,
+                fetched_check,
+            )
+        items, notices, profiles = (
+            found.items,
+            found.diagnostics,
+            found.profiles,
+        )
+    validated = make_engine(ctx, profiles).validate(items)
+    _attribute(items)
     stored = [item for item in items if not item.draft]
     revision.mark_uncommitted(stored, commit, status, known)
     rev = revision.revision_object(
         commit, status, stored, (FILE_NAME, LOCK_NAME), known
     )
-    reader = fs or ctx.fs
     limit = ctx.services.keys.max_bytes
     lock_path = paths.join(ctx.root, LOCK_NAME)
     lock = (
@@ -115,5 +177,7 @@ def open_snapshot(
         revision=rev,
         generation=revision.generation(rev, config, lock, stored),
         containers=validated.containers,
+        diagnostics=notices,
+        profiles=profiles,
     )
-    return Opened(snapshot, [])
+    return Opened(snapshot, [], lock_check, fetched_check)

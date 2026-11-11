@@ -3,8 +3,7 @@ PK-STORE-042; PK-SEC-019, -028)."""
 
 from __future__ import annotations
 
-import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -12,12 +11,12 @@ from processkit.core import paths
 from processkit.core.config.keys import KeyCatalog
 from processkit.core.kernel.diagnostics import Diagnostic, DiagnosticCatalog
 from processkit.core.kernel.schemas import ID_BASE, SchemaStore, to_pointer
+from processkit.core.kernel.sources import source_problem
 from processkit.core.text.encoding import TextError, decode_text
 from processkit.core.text.tomlio import parse_toml
 
 FILE_NAME = "processkit.toml"
 LOCK_NAME = "processkit.lock"
-_USER_INFO = re.compile(r"^https?://[^/@\s]+@", re.IGNORECASE)
 _SHAPE = {
     "content": {"directory"},
     "briefing": {"budget-bytes"},
@@ -112,6 +111,54 @@ def _has_forbidden_name(value: Any, names: set[str]) -> bool:
     if isinstance(value, list):
         return any(_has_forbidden_name(item, names) for item in value)
     return False
+
+
+def _check_upstreams(
+    raw: Any,
+    values: dict[str, Any],
+    diagnostics: list[Diagnostic],
+    report: Callable[..., None],
+) -> None:
+    """Source forms, credentials, and unique names of ``[[upstream]]``
+    (PK-INH-032, PK-INH-033; baseline N-03, N-04, N-30).
+
+    A source with a credential gives ``cli.config-forbidden-key`` and
+    nothing else for that key; no diagnostic echoes a source."""
+    entries = raw if isinstance(raw, list) else []
+    usable = "upstream" in values
+    seen: set[str] = set()
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict):
+            continue
+        key = f"upstream.{index}.source"
+        problem = source_problem(entry.get("source"))
+        if problem is not None and problem.credential:
+            diagnostics[:] = [
+                made
+                for made in diagnostics
+                if (made.evidence or {}).get("key") != key
+            ]
+            report(
+                "cli.config-forbidden-key",
+                key,
+                reason="the upstream source carries user information",
+            )
+            usable = False
+        elif problem is not None and "upstream" in values:
+            report("cli.config-invalid-value", key, reason=problem.reason)
+            usable = False
+        name = entry.get("name")
+        if isinstance(name, str) and "upstream" in values:
+            if name in seen:
+                report(
+                    "cli.config-invalid-value",
+                    f"upstream.{index}.name",
+                    reason="the upstream name is declared twice",
+                )
+                usable = False
+            seen.add(name)
+    if not usable:
+        values.pop("upstream", None)
 
 
 def load_project(
@@ -236,16 +283,11 @@ def load_project(
             {"restricted": values["downstream.restricted"]},
             "downstream",
         )
+    raw_upstreams = values.get("upstream")
     for name in ("winner", "upstream", "document-sources"):
         if name in values and not check(name, values[name], name):
             values.pop(name)
-    for index, entry in enumerate(values.get("upstream", ())):
-        if _USER_INFO.match(entry["source"]):
-            report(
-                "cli.config-forbidden-key",
-                f"upstream.{index}.source",
-                reason="the upstream URL carries user information",
-            )
+    _check_upstreams(raw_upstreams, values, diagnostics, report)
     config["upstreams"] = tuple(values.get("upstream", ()))
     config["document_sources"] = tuple(
         DocumentSource(

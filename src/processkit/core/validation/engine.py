@@ -140,7 +140,11 @@ class Engine(ExtensionRules, ContainerRules, RelationRules):
         for item in items:
             if item.doc is not None and item.kind != EXTENSION:
                 self._check_file(item, mapper, kinds, registry)
-        live = [i for i in items if i.doc is not None and not i.stop]
+        live = [
+            i
+            for i in items
+            if i.doc is not None and not i.stop and not i.shadow
+        ]
         self._duplicates(items)
         containers = self._containers(live)
         self._namespaces(live, kinds, containers)
@@ -169,7 +173,7 @@ class Engine(ExtensionRules, ContainerRules, RelationRules):
             for rule in rules:
                 rule(context, item)
         for item in items:
-            if item.doc is None or self._is_unserved(item):
+            if item.doc is None or item.shadow or self._is_unserved(item):
                 item.unserved = True
         return Validated(kinds, registry, schemas, frozenset(containers))
 

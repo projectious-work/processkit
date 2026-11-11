@@ -5,8 +5,6 @@
   "laterPhaseCommands": {
     "auth can-i": "PK1-P5",
     "auth whoami": "PK1-P5",
-    "fetch": "PK1-P4",
-    "lock": "PK1-P4",
     "mcp serve --http": "PK1-P5",
     "migrate": "PK1-P7"
   },

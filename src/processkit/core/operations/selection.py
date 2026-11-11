@@ -14,7 +14,8 @@ from processkit.core.repository.itemset import Item, Snapshot
 
 
 def _files_of(item: Item) -> set[str]:
-    return {item.path, *item.file_digests}
+    """Files of the serving repository; none for an inherited item."""
+    return item.local_paths()
 
 
 def _declared(ctx: Context, snapshot: Snapshot, relative: str) -> bool:
@@ -55,6 +56,7 @@ def select_items(
             item
             for item in snapshot.items
             if item.identified
+            and not item.shadow
             and item.kind == info.kind
             and item.namespace == scope
         ]

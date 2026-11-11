@@ -15,6 +15,8 @@ PROFILES = TOML.replace(
     'schema-version = 1\nprofiles = ["cli", "service"]\n',
 )
 
+TARGET = "inheritance.override-target-not-found"
+
 
 def base() -> list[dict]:
     return [
@@ -479,21 +481,28 @@ def test_standard_ids_and_override_shapes() -> None:
     }
     amend = repos.standard()
     amend["spec"] = {"overrides": override}
-    assert codes(repos.repo(amend)) == []
+    # Without an upstream that provides the item, a well-formed
+    # override has no target (inheritance@v1 PK-INH-050).
+    assert codes(repos.repo(amend)) == [TARGET]
     amend["spec"]["title"] = "No"
     assert found(repos.repo(amend)) == [
-        ("content-kinds.schema-violation", "git-branching.json", "/spec/title")
+        ("content-kinds.schema-violation", "git-branching.json", "/spec/title"),
+        (TARGET, "git-branching.json", "/spec/overrides/upstream"),
     ]
     bare = repos.standard()
     bare["spec"] = {
         "overrides": {k: v for k, v in override.items() if k != "addRules"}
     }
-    assert codes(repos.repo(bare)) == ["content-kinds.schema-violation"]
+    assert codes(repos.repo(bare)) == [
+        "content-kinds.schema-violation",
+        TARGET,
+    ]
     replace = repos.process(
         overrides=dict(override, effect="replace", addRules=None)
     )
     del replace["spec"]["overrides"]["addRules"]
-    assert codes(repos.repo(replace)) == []
+    # The override names another item than the process itself.
+    assert codes(repos.repo(replace)) == ["inheritance.override-name-mismatch"]
     replace["spec"]["overrides"]["effect"] = "amend"
     assert codes(repos.repo(replace)) == ["content-kinds.schema-violation"]
 

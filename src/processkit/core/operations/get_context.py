@@ -72,7 +72,7 @@ def run(ctx: Context, request: ContextRequest) -> OperationResult:
         )
     except ArgumentError as error:
         return fail(invalid_argument(ctx, error.argument, error.reason))
-    unknown = profiles.unknown(arguments.profiles, ctx.project.profiles)
+    unknown = profiles.unknown(arguments.profiles, snapshot.profiles)
     if unknown:
         return fail(
             *(

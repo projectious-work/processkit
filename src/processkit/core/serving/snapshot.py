@@ -204,8 +204,12 @@ class Served:
 
     @property
     def known_profiles(self) -> tuple[str, ...]:
-        """Profiles of the serving repository (PK-MCP-090); PK1-P4
-        adds those of the locked upstreams."""
+        """Profiles of the serving repository and of its locked
+        upstreams (PK-MCP-090). In a blocked state only those of the
+        serving repository are known (baseline N-26)."""
+        snapshot = self.loaded.snapshot
+        if snapshot is not None:
+            return tuple(snapshot.profiles)
         return tuple(self.loaded.project.profiles)
 
     @property

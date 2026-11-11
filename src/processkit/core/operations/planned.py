@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from processkit.core import paths
-from processkit.core.config.project import FILE_NAME
+from processkit.core.config.project import FILE_NAME, LOCK_NAME
 from processkit.core.kernel.diagnostics import Diagnostic
 from processkit.core.kernel.digest import sha256_digest
 from processkit.core.operations.context import Context
@@ -13,7 +13,7 @@ from processkit.core.operations.repository import open_snapshot
 from processkit.core.repository.itemset import Snapshot
 from processkit.core.writes.overlay import OverlayFS
 from processkit.core.writes.pipeline import Written, execute
-from processkit.core.writes.plan import Plan
+from processkit.core.writes.plan import Plan, current_digest
 
 
 def validate_planned(
@@ -30,7 +30,7 @@ def validate_planned(
         return opened.diagnostics
     found: list[Diagnostic] = []
     for item in opened.snapshot.items:
-        if {item.path, *item.file_digests} & set(contents):
+        if item.local_paths() & set(contents):
             found += item.diagnostics
     return found
 
@@ -45,7 +45,11 @@ def bound_inputs(ctx: Context, snapshot: Snapshot) -> dict[str, str | None]:
         FILE_NAME: sha256_digest(ctx.project_bytes or b"")
     }
     for item in snapshot.items:
-        bound.update(item.file_digests)
+        if item.upstream is None:
+            bound.update(item.file_digests)
+        bound.update(dict(item.override_files))
+    # Inherited items come from the lock: bind it too.
+    bound[LOCK_NAME] = current_digest(ctx.fs, snapshot.root, LOCK_NAME)
     return bound
 
 

@@ -33,10 +33,24 @@ class ExtensionRules(RuleBase):
         }
         seen: dict[str, list[tuple[Item, str]]] = {}
         tokens: dict[str, list[tuple[Item, str, str]]] = {}
+        inherited = {
+            item.spec.get("namespace")
+            for item in extensions
+            if not item.stop and _inherited(item)
+        }
         for item in extensions:
             if item.stop:
                 continue
             spec = item.spec
+            if not _inherited(item) and spec.get("namespace") in inherited:
+                # PK-MODEL-074: a namespace of an inherited extension.
+                self._add(
+                    item,
+                    "ontology.extension-namespace-taken",
+                    "/spec/namespace",
+                    "PK-MODEL-074",
+                    namespace=spec.get("namespace"),
+                )
             groups = (
                 ("concepts", "name"),
                 ("relationTypes", "name"),
@@ -176,6 +190,13 @@ class ExtensionRules(RuleBase):
         out["relations"] = []
         out["schema"] = {"form": form, "uri": uri}
         return out
+
+
+def _inherited(item: Item) -> bool:
+    """Whether the item comes from an upstream (also when a local
+    override replaces it)."""
+    origin = (item.provenance or {}).get("origin") or {}
+    return item.upstream is not None or origin.get("upstream") is not None
 
 
 def _has_remote_ref(node: Any) -> bool:

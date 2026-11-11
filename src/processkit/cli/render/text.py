@@ -63,7 +63,7 @@ def _table(rows: list[list[str]]) -> str:
 def _listing(data: Mapping[str, Any], wide: bool) -> str:
     head = ["NAME", "NAMESPACE", "KIND", "VALID", "TITLE"]
     if wide:
-        head += ["PATH", "DIGEST", "UNCOMMITTED"]
+        head += ["PATH", "DIGEST", "UNCOMMITTED", "ORIGIN"]
     rows = [head]
     for entry in data["items"]:
         status = entry["status"]
@@ -79,6 +79,7 @@ def _listing(data: Mapping[str, Any], wide: bool) -> str:
                 status["source"]["path"],
                 status["digest"],
                 str(status["uncommitted"]).lower(),
+                status["provenance"]["origin"]["upstream"] or "-",
             ]
         rows.append(row)
     out = _table(rows)
@@ -112,6 +113,21 @@ def _context(data: Mapping[str, Any]) -> str:
     return out
 
 
+def _fetched(data: Mapping[str, Any]) -> str:
+    """What ``fetch`` resolved and stored."""
+    out = "".join(
+        f"resolved {row['upstream']} {row['ref']} "
+        f"{row['commit'] or '(not resolved)'}\n"
+        for row in data["refs"]
+    )
+    out += "".join(
+        f"{row['result']} {row['commit']} {row['source']} "
+        f"(for {', '.join(row['for'])})\n"
+        for row in data["commits"]
+    )
+    return out
+
+
 def render(result: OperationResult, command: str, wide: bool) -> str:
     """Text of a result for standard output."""
     data = result.data
@@ -129,6 +145,11 @@ def render(result: OperationResult, command: str, wide: bool) -> str:
         out = _listing(data, wide)
     elif command == "get context" and data:
         out = _context(data)
+    elif command == "lock":
+        # The change summary is shown with the plan, before the prompt.
+        out = ""
+    elif command == "fetch" and data:
+        out = _fetched(data)
     elif command == "validate" and data and "items" in data:
         out = "".join(
             f"{row['status']['validation']['outcome']} "

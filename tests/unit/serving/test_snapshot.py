@@ -198,11 +198,14 @@ def test_blocked_states_do_not_raise() -> None:
     bad = made.current()
     assert bad.snapshot is None
     assert bad.loaded.configuration.code == "cli.config-unknown-key"
-    toml = repos.GOVERNED_TOML + (
-        '\n[[upstream]]\nname = "company"\n'
-        'source = "https://git.example/gov.git"\nref = "main"\n'
-    )
-    fs.put("/repo/processkit.toml", toml)
+    from fakes.inheritance import company, toml
+    from processkit.core.inheritance.lockfile import Lock, serialize
+
+    base = company()
+    declared = [("company", base.source, "v1.0.0")]
+    fs.put("/repo/processkit.toml", toml(upstreams=declared))
+    lock = Lock.of([base.entry("company", "v1.0.0")])
+    fs.put("/repo/processkit.lock", serialize(lock))
     missing = made.current()
     assert [d.code for d in missing.loaded.blocking] == [
         "cli.upstream-not-fetched"
@@ -233,7 +236,7 @@ def real(root: Path):
     from fakes import FakeClock, FakeConfirmer, FakeIdentity, FakeInterrupt
     from fakes.context import services
     from processkit.adapters.access_local import LocalAccess
-    from processkit.adapters.upstreams_none import NoUpstreams
+    from processkit.adapters.upstream_cache_fs import LocalUpstreams
     from processkit.core.operations.context import (
         Context,
         default_settings,
@@ -247,7 +250,7 @@ def real(root: Path):
         git=cli,
         clock=FakeClock(),
         identity=FakeIdentity(),
-        upstreams=NoUpstreams(),
+        upstreams=LocalUpstreams(),
         access=LocalAccess(),
         confirmer=FakeConfirmer(),
         interrupt=FakeInterrupt(),
