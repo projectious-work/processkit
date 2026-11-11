@@ -67,10 +67,11 @@ def open_snapshot(
     *,
     draft: Item | None = None,
     fs: FileSystem | None = None,
+    needs_upstreams: bool = True,
 ) -> Opened:
     """Load, validate, and attribute the repository (offline)."""
     assert ctx.root is not None
-    missing = missing_upstreams(ctx)
+    missing = missing_upstreams(ctx) if needs_upstreams else []
     if missing:
         return Opened(None, missing)
     loader = make_loader(ctx, fs)

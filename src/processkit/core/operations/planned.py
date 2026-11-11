@@ -1,0 +1,49 @@
+"""Shared steps of the commands that write items."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+
+from processkit.core import paths
+from processkit.core.kernel.diagnostics import Diagnostic
+from processkit.core.operations.context import Context
+from processkit.core.operations.repository import open_snapshot
+from processkit.core.writes.overlay import OverlayFS
+from processkit.core.writes.pipeline import Written, execute
+from processkit.core.writes.plan import Plan
+
+
+def validate_planned(
+    ctx: Context, contents: Mapping[str, bytes]
+) -> list[Diagnostic]:
+    """Validate planned files in the context of the repository."""
+    assert ctx.root is not None
+    overlay = OverlayFS(
+        ctx.fs,
+        {paths.join(ctx.root, path): data for path, data in contents.items()},
+    )
+    opened = open_snapshot(ctx, fs=overlay)
+    if opened.snapshot is None:
+        return opened.diagnostics
+    found: list[Diagnostic] = []
+    for item in opened.snapshot.items:
+        if {item.path, *item.file_digests} & set(contents):
+            found += item.diagnostics
+    return found
+
+
+def write(
+    ctx: Context, plan: Plan, dry_run: str, yes: bool, checks=None
+) -> Written:
+    """Run the write pipeline with the ports of the context."""
+    return execute(
+        plan,
+        fs=ctx.fs,
+        git=ctx.git,
+        catalog=ctx.catalog,
+        confirmer=ctx.confirmer,
+        interrupt=ctx.interrupt,
+        dry_run=dry_run,
+        yes=yes,
+        checks=checks,
+    )

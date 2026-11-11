@@ -189,5 +189,9 @@ def ordered(
     invocation: Iterable[Diagnostic], repository: Iterable[Diagnostic]
 ) -> tuple[Diagnostic, ...]:
     """Invocation diagnostics as raised, then the others sorted (I-03)."""
-    rest = sorted(set(repository), key=Diagnostic.sort_key)
+    unique: dict[str, Diagnostic] = {}
+    for item in repository:
+        key = json.dumps(item.to_json(), sort_keys=True, default=str)
+        unique.setdefault(key, item)
+    rest = sorted(unique.values(), key=Diagnostic.sort_key)
     return (*invocation, *rest)

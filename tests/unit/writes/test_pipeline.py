@@ -1,0 +1,227 @@
+"""The write pipeline through fakes (WP-12)."""
+
+from __future__ import annotations
+
+import pytest
+
+from fakes import (
+    AtomicReplaceError,
+    FakeConfirmer,
+    FakeGit,
+    FakeInterrupt,
+    MemoryFS,
+)
+from fakes.context import services
+from processkit.core.kernel.digest import sha256_digest
+from processkit.core.kernel.result import exit_code, outcome
+from processkit.core.ports import CONFIRMED, DECLINED, REQUIRED
+from processkit.core.writes import gitignore
+from processkit.core.writes.pipeline import CLIENT, SERVER, execute
+from processkit.core.writes.plan import build_plan
+
+S = services()
+B = "https://schemas.projectious.work/processkit/v1/"
+
+
+def setup(existing=("a.json",)):
+    fs = MemoryFS("/repo")
+    for name in existing:
+        fs.put(f"/repo/{name}", "old")
+    return fs, FakeGit()
+
+
+def plan_of(fs, contents=None, **kwargs):
+    contents = contents or {"a.json": b"new", "b/c.json": b"made"}
+    return build_plan(
+        fs,
+        operation="format",
+        root="/repo",
+        release="1.0.0",
+        contents=contents,
+        **kwargs,
+    )
+
+
+def run(fs, git, plan, answer=REQUIRED, interrupt=None, **kwargs):
+    confirmer = kwargs.pop("confirmer", None) or FakeConfirmer(answer)
+    done = execute(
+        plan,
+        fs=fs,
+        git=git,
+        catalog=S.catalog,
+        confirmer=confirmer,
+        interrupt=interrupt or FakeInterrupt(),
+        **kwargs,
+    )
+    return done, confirmer
+
+
+def codes(done):
+    return [(d.code, d.severity) for d in done.diagnostics]
+
+
+@pytest.mark.req("PK-CLI-012", "PK-STORE-057")
+def test_plan_shape_and_order() -> None:
+    fs, _ = setup(("a.json", "same.json"))
+    fs.put("/repo/same.json", "same")
+    plan = plan_of(
+        fs, {"b/c.json": b"made", "a.json": b"new", "same.json": b"same"}
+    )
+    data = plan.to_json()
+    S.schemas.validator(B + "cli/plan.schema.json").validate(data)
+    change = S.schemas.validator(B + "file-change.schema.json")
+    for entry in data["changes"]:
+        change.validate(entry)
+    assert [c["path"] for c in data["changes"]] == ["a.json", "b/c.json"]
+    assert [c["action"] for c in data["changes"]] == ["replace", "create"]
+    assert data["changes"][0]["digest_before"] == sha256_digest(b"old")
+    assert data["changes"][1]["digest_before"] is None
+    assert [i["path"] for i in data["inputs"]] == [
+        "a.json",
+        "b/c.json",
+        "same.json",
+    ]
+    assert data["confirmationRequired"] is True
+    only_new = plan_of(fs, {"n.json": b"x"})
+    assert only_new.confirmation_required is False
+    assert plan_of(
+        fs, {"n.json": b"x"}, always_confirm=True
+    ).confirmation_required
+    assert (
+        plan_of(fs, {"same.json": b"same"}, always_confirm=True).changes == []
+    )
+
+
+@pytest.mark.req("PK-CLI-014", "PK-CLI-033", "PK-CLI-034")
+def test_confirmation_required_declined_given() -> None:
+    for answer, code in (
+        (REQUIRED, "cli.confirmation-required"),
+        (DECLINED, "cli.confirmation-declined"),
+    ):
+        fs, git = setup()
+        done, confirmer = run(fs, git, plan_of(fs), answer)
+        assert codes(done) == [(code, "error")] and done.changes == []
+        assert fs.written == [] and confirmer.asked == 1
+        assert exit_code(done.diagnostics) == 4
+    fs, git = setup()
+    done, confirmer = run(fs, git, plan_of(fs), CONFIRMED)
+    assert [c.path for c in done.changes] == ["a.json", "b/c.json"]
+    assert fs.files["/repo/a.json"] == b"new" and done.diagnostics == []
+    assert confirmer.presented[0][1] is False
+    fs, git = setup()
+    done, confirmer = run(fs, git, plan_of(fs), yes=True)
+    assert len(done.changes) == 2 and confirmer.asked == 0
+    fs, git = setup(())
+    done, confirmer = run(fs, git, plan_of(fs, {"n.json": b"x"}))
+    assert len(done.changes) == 1 and confirmer.asked == 0
+
+
+@pytest.mark.req("PK-STORE-056", "PK-CLI-036", "PK-CLI-052")
+@pytest.mark.parametrize(
+    "state", ["unstaged", "staged", "untracked", "ignored"]
+)
+def test_committed_target_check(state: str) -> None:
+    fs, git = setup()
+    getattr(git, state).add("a.json")
+    git.unstaged.add("notes.txt")
+    done, confirmer = run(fs, git, plan_of(fs), yes=True)
+    assert codes(done) == [("storage.target-not-committed", "error")]
+    assert done.diagnostics[0].next_action == "commit-or-stash"
+    assert exit_code(done.diagnostics) == 4 and fs.written == []
+    done, _ = run(fs, git, plan_of(fs), yes=True, dry_run=CLIENT)
+    assert codes(done) == [("storage.target-not-committed", "warning")]
+    assert exit_code(done.diagnostics) == 0 and fs.written == []
+    done, confirmer = run(fs, git, plan_of(fs), yes=True, dry_run=SERVER)
+    assert codes(done) == [("storage.target-not-committed", "error")]
+    assert fs.written == [] and confirmer.presented[0][1] is True
+
+
+def test_other_dirty_files_do_not_count_and_server_stops() -> None:
+    fs, git = setup()
+    git.unstaged.add("notes.txt")
+    git.untracked.add("b/c.json")
+    ran = []
+    done, confirmer = run(
+        fs, git, plan_of(fs), dry_run=SERVER, checks=lambda: ran.append(1) or []
+    )
+    assert done.diagnostics == [] and fs.written == [] and ran == [1]
+    assert confirmer.asked == 0
+    done, _ = run(
+        fs, git, plan_of(fs), dry_run=CLIENT, checks=lambda: ran.append(2)
+    )
+    assert ran == [1] and fs.written == []
+    failing = [
+        S.catalog.make("ontology.unknown-field", file="a.json", field="x")
+    ]
+    done, _ = run(fs, git, plan_of(fs), yes=True, checks=lambda: failing)
+    assert fs.written == [] and exit_code(done.diagnostics) == 1
+
+
+@pytest.mark.req("PK-CLI-013", "PK-CLI-035")
+def test_stale_plan_after_confirmation() -> None:
+    fs, git = setup()
+    confirmer = FakeConfirmer(CONFIRMED)
+    confirmer.on_confirm = lambda: fs.put("/repo/a.json", "edited")
+    done, _ = run(fs, git, plan_of(fs), confirmer=confirmer)
+    assert codes(done) == [("cli.plan-stale", "error")]
+    assert fs.written == [] and fs.files["/repo/a.json"] == b"edited"
+    assert done.diagnostics[0].next_action == "rerun"
+    fs, git = setup()
+    plan = plan_of(fs, inputs={"input.json": None})
+    fs.put("/repo/input.json", "appeared")
+    done, _ = run(fs, git, plan, yes=True)
+    assert [d.file for d in done.diagnostics] == ["input.json"]
+
+
+@pytest.mark.req("PK-STORE-057", "PK-STORE-059", "PK-OUT-006")
+def test_partial_failure_reports_changed_files() -> None:
+    for error, code in (
+        (OSError("disk"), "storage.write-failed"),
+        (AtomicReplaceError("x"), "storage.atomic-replace-failed"),
+    ):
+        fs, git = setup()
+        fs.fail_write["/repo/b/c.json"] = error
+        done, _ = run(fs, git, plan_of(fs), yes=True)
+        assert codes(done) == [(code, "error")]
+        assert [c.path for c in done.changes] == ["a.json"]
+        code_number = exit_code(done.diagnostics)
+        assert code_number == 3 and outcome(code_number, True) == "partial"
+
+
+@pytest.mark.req("PK-CLI-029")
+@pytest.mark.parametrize(("signal", "code"), [(2, 130), (15, 143)])
+def test_interrupt_between_writes(signal: int, code: int) -> None:
+    fs, git = setup()
+    done, _ = run(
+        fs, git, plan_of(fs), yes=True, interrupt=FakeInterrupt(signal, after=1)
+    )
+    assert codes(done) == [("cli.interrupted", "error")]
+    assert [c.path for c in done.changes] == ["a.json"]
+    assert exit_code(done.diagnostics, done.signal) == code
+    assert "/repo/b/c.json" not in fs.files
+
+
+@pytest.mark.req("PK-STORE-013")
+def test_link_target_is_refused() -> None:
+    fs, git = setup(())
+    fs.put("/repo/real.json", "old")
+    fs.link("/repo/a.json", "/repo/real.json")
+    done, _ = run(fs, git, plan_of(fs, {"a.json": b"new"}), yes=True)
+    assert codes(done) == [("storage.symlink-escape", "error")]
+    assert fs.files["/repo/real.json"] == b"old" and fs.written == []
+
+
+@pytest.mark.req("PK-CLI-015", "PK-CLI-037")
+def test_gitignore_block() -> None:
+    block = gitignore.BLOCK
+    assert gitignore.with_block(None) == block
+    assert block == (
+        b"# BEGIN processkit (managed block; do not edit)\n/.processkit/\n"
+        b"# END processkit\n"
+    )
+    assert gitignore.with_block(b"*.pyc\nbuild/") == b"*.pyc\nbuild/\n" + block
+    once = gitignore.with_block(b"*.pyc\n")
+    assert once == b"*.pyc\n" + block and gitignore.with_block(once) == once
+    edited = b"a\n" + block.replace(b"/.processkit/", b"/old/") + b"z\n"
+    assert gitignore.with_block(edited) == b"a\n" + block + b"z\n"
+    assert gitignore.with_block(b"") == block

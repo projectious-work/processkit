@@ -1,0 +1,148 @@
+"""The one write path (invariant I-11; cli@v1 ``writing_commands``)."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from processkit.core import paths
+from processkit.core.kernel.diagnostics import Diagnostic, DiagnosticCatalog
+from processkit.core.ports import (
+    CONFIRMED,
+    DECLINED,
+    LINK,
+    AtomicReplaceError,
+    Confirmer,
+    FileSystem,
+    GitReader,
+    Interrupt,
+)
+from processkit.core.writes.plan import FileChange, Plan, current_digest
+
+NONE = "none"
+CLIENT = "client"
+SERVER = "server"
+
+
+@dataclass
+class Written:
+    """What a run of the pipeline did."""
+
+    changes: list[FileChange] = field(default_factory=list)
+    diagnostics: list[Diagnostic] = field(default_factory=list)
+    signal: int | None = None
+
+
+def _uncommitted(
+    git: GitReader, catalog: DiagnosticCatalog, plan: Plan, severity: str | None
+) -> list[Diagnostic]:
+    """The committed-target check of PK-STORE-056."""
+    targets = [c.path for c in plan.changes if c.action != "create"]
+    status = git.status(plan.root, targets)
+    return [
+        catalog.make(
+            "storage.target-not-committed",
+            file=path,
+            path=path,
+            severity=severity,
+        )
+        for path in targets
+        if status.dirty(path)
+    ]
+
+
+def execute(
+    plan: Plan,
+    *,
+    fs: FileSystem,
+    git: GitReader,
+    catalog: DiagnosticCatalog,
+    confirmer: Confirmer,
+    interrupt: Interrupt,
+    dry_run: str = NONE,
+    yes: bool = False,
+    checks: Callable[[], list[Diagnostic]] | None = None,
+) -> Written:
+    """Run the ordered steps of a writing command."""
+    done = Written()
+    confirmer.present(plan.to_json(), dry_run != NONE)
+    for change in plan.changes:
+        found = fs.lstat(paths.join(plan.root, change.path))
+        if found is not None and found.kind == LINK:
+            done.diagnostics.append(
+                catalog.make(
+                    "storage.symlink-escape",
+                    file=change.path,
+                    path=change.path,
+                    reason="processkit never writes through a link",
+                )
+            )
+    if done.diagnostics:
+        return done
+    severity = "warning" if dry_run == CLIENT else None
+    done.diagnostics += _uncommitted(git, catalog, plan, severity)
+    if dry_run == CLIENT:
+        return done
+    refused = bool(done.diagnostics)
+    if refused and dry_run == NONE:
+        return done
+    if checks is not None:
+        done.diagnostics += checks()
+    if dry_run == SERVER or any(d.is_error for d in done.diagnostics):
+        return done
+    if not plan.changes:
+        return done
+    if plan.confirmation_required and not yes:
+        answer = confirmer.confirm(plan.to_json())
+        if answer != CONFIRMED:
+            code = (
+                "cli.confirmation-declined"
+                if answer == DECLINED
+                else "cli.confirmation-required"
+            )
+            done.diagnostics.append(catalog.make(code))
+            return done
+    for path, digest in plan.inputs:
+        if current_digest(fs, plan.root, path) != digest:
+            done.diagnostics.append(
+                catalog.make("cli.plan-stale", file=path, path=path)
+            )
+    done.diagnostics += _uncommitted(git, catalog, plan, None)
+    if done.diagnostics:
+        return done
+    for directory in plan.directories:
+        fs.make_dirs(paths.join(plan.root, directory))
+    for change in plan.changes:
+        signal = interrupt.requested()
+        if signal is not None:
+            done.signal = signal
+            done.diagnostics.append(
+                catalog.make("cli.interrupted", signal=signal)
+            )
+            return done
+        target = paths.join(plan.root, change.path)
+        try:
+            fs.make_dirs(paths.parent(target))
+            fs.write_atomic(target, plan.contents[change.path])
+        except AtomicReplaceError as error:
+            done.diagnostics.append(
+                catalog.make(
+                    "storage.atomic-replace-failed",
+                    file=change.path,
+                    path=change.path,
+                    reason=type(error).__name__,
+                )
+            )
+            return done
+        except OSError as error:
+            done.diagnostics.append(
+                catalog.make(
+                    "storage.write-failed",
+                    file=change.path,
+                    path=change.path,
+                    reason=type(error).__name__,
+                )
+            )
+            return done
+        done.changes.append(change)
+    return done
