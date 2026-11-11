@@ -10,6 +10,7 @@ from processkit.core import paths
 from processkit.core.config.project import LOCK_NAME, ProjectConfig
 from processkit.core.kernel.result import OperationResult
 from processkit.core.operations import (
+    briefing,
     get_context,
     get_item,
     health,
@@ -242,6 +243,9 @@ class ServingBackend:
                 snapshot=rc.state.snapshot,
             )
         return run_tool(ctx, tool, given)
+
+    def briefing(self, rc: RequestContext) -> str:
+        return briefing.run(self.context(rc))
 
     def health(self, rc: RequestContext) -> dict[str, Any]:
         return health.run(self.context(rc))

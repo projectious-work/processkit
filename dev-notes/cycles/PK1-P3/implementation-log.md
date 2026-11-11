@@ -213,3 +213,40 @@ Also written in this wave, tested in wave 3: `core/serving/cache.py`,
 
 Tests after wave 2: `uv run pytest -q` 455 passed; ruff and the
 generator check clean.
+
+## Wave 3 — session and briefing (WP3-06, WP3-07)
+
+### WP3-06 Serving session and result cache
+
+- Requirements: PK-MCP-032, -033, -079, -080, -086.
+- Files: `core/serving/session.py` (`ServingSession`,
+  `RequestContext`), `core/serving/cache.py`,
+  `core/operations/serve.py` (`ServingBackend`, `run_tool`); tests
+  `tests/unit/serving/test_session.py`.
+- Deviation from plan section 4.4: the session delegates the use cases
+  to a backend object (`ServingBackend`), because `core/serving` ranks
+  below `core/operations` in the P2 layer order. The method signatures
+  of `ServingSession` are those of the plan. The cache lookup runs
+  inside the two cached operations (`common.cached`), after the shared
+  normalization, so the CLI path logs `cache-miss` the same way (N-18).
+- Journey 2 values are reproduced on the fakes (checkpoint C3): one
+  `cache-miss`, two `cache-hit`, byte-identical results; the preimage
+  of PK-MCP-079 is recomputed from file digests in the test.
+- A defect inside a tool call is a tool result with
+  `cli.internal-error`.
+
+### WP3-07 Briefing
+
+- Requirements: PK-PROD-008, -014; PK-MCP-010, -011, -012, -055, -069,
+  -070; PK-STD-005.
+- Files: `core/serving/briefing.py`, `core/operations/briefing.py`;
+  tests `tests/unit/serving/test_briefing.py` (golden texts of journeys
+  1, 5, and 8).
+- Readings: an always-on Standard without a visible rule gets no
+  block; label lines of the summarized form count an item once per
+  label; control characters and the separators U+2028 and U+2029 become
+  one space (N-08); in a blocked state the briefing has `Revision:
+  none` and `(none)` sections (N-10).
+
+Tests after wave 3: `uv run pytest -q` 468 passed; ruff and the
+generator check clean.
