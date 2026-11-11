@@ -7,6 +7,7 @@ import io
 import json
 import os
 import pty
+import signal
 from pathlib import Path
 
 import jsonschema
@@ -14,10 +15,14 @@ import pytest
 import yaml
 
 from fakes import repos
-from fakes.context import services
+from fakes.context import TOML, make_context, services
 from fakes.gitrepo import git
+from fakes.validating import codes, found, snapshot
 from processkit.cli import main as cli_main
 from processkit.cli.main import main
+from processkit.core.config.project import load_project
+from processkit.core.text.encoding import TextError
+from processkit.core.text.yamlsubset import parse_yaml
 
 S = services()
 B = "https://schemas.projectious.work/processkit/v1/"
@@ -815,3 +820,179 @@ def test_repository_without_commit(git_env: Path) -> None:
     assert listed["revision"] == {"commit": None, "uncommitted": True}
     assert listed["data"]["items"][0]["status"]["uncommitted"] is True
     jsonschema.Draft202012Validator.check_schema({})
+
+
+# -- regression tests for the findings of integration loop 1 ----------
+
+
+@pytest.mark.req("PK-CLI-031", "PK-OUT-006")
+def test_il1_01_changes_on_every_writing_envelope(
+    governed: Path, tmp_path
+) -> None:
+    good = tmp_path / "good.json"
+    bad = tmp_path / "bad.json"
+    good.write_text(json.dumps(repos.standard("good")))
+    bad.write_text(json.dumps(repos.standard("bad", foo=1)))
+    for argv in (
+        ("apply", "-f", str(good), "-f", str(bad), "--yes"),
+        ("apply", "-f", str(bad), "--dry-run"),
+        ("apply", "-f", str(bad), "--dry-run=server"),
+        ("create", "widget", "x"),
+        ("create", "standard"),
+        ("format", "--no-such-option"),
+        ("format", "widgets"),
+        ("init", "--governing", "--project"),
+        ("lock",),
+        ("fetch", "--dry-run"),
+        ("migrate",),
+    ):
+        done = run(*argv, "-o", "json", cwd=governed)
+        assert done.code != 0 and done.json["changes"] == [], argv
+        assert "plan" not in done.json, argv
+    for argv in (("validate",), ("get", "standards"), ("version",)):
+        assert "changes" not in run(*argv, "-o", "json", cwd=governed).json
+    outside = run("format", "-o", "json", cwd=tmp_path)
+    assert (
+        outside.codes == ["cli.root-not-found"]
+        and outside.json["changes"] == []
+    )
+
+
+@pytest.mark.req("PK-CLI-029")
+@pytest.mark.parametrize(
+    ("number", "code"), [(signal.SIGINT, 130), (signal.SIGTERM, 143)]
+)
+def test_il1_01_interrupt_at_the_prompt_keeps_the_plan(
+    governed: Path, monkeypatch, number: int, code: int
+) -> None:
+    path = misformat(governed)
+    before = path.read_bytes()
+
+    def readline_interrupted(self, plan):
+        self._signals.pending = int(number)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(
+        cli_main.TerminalConfirmer, "confirm", readline_interrupted
+    )
+    tty, _ = terminal("")
+    done = run("format", "-o", "json", cwd=governed, tty=tty)
+    assert done.code == code and done.json["outcome"] == "cancelled"
+    assert done.codes == ["cli.interrupted"] and done.json["changes"] == []
+    assert done.json["plan"]["changes"][0]["path"].endswith("example-rule.json")
+    assert done.json["diagnostics"][0]["category"] == "cancelled"
+    assert path.read_bytes() == before
+
+
+@pytest.mark.req("PK-MODEL-061", "PK-MODEL-064")
+def test_il1_06_missing_container_members_are_missing_fields() -> None:
+    for member in ("title", "owner", "lifecycle"):
+        doc = repos.container("unit")
+        del doc["spec"][member]
+        assert found(repos.repo(doc)) == [
+            ("ontology.missing-field", "unit.json", f"/spec/{member}")
+        ]
+    odd = repos.container("unit", discriminator="Risk")
+    assert codes(repos.repo(odd)) == ["ontology.schema-violation"]
+
+
+@pytest.mark.req("PK-STORE-052")
+def test_il1_07_document_end_marker_in_front_matter() -> None:
+    record = repos.template("decision-record.template.md").replace(
+        "name: example-decision", "name: marked"
+    )
+    marked = record.replace("spec:\n", "...\nspec:\n", 1)
+    fs = repos.repo(
+        repos.standard(), files={"context/decisions/marked.md": marked}
+    )
+    assert found(fs) == [("storage.unsafe-yaml", "marked.md", "")]
+    assert [i.name for i in snapshot(fs).served()] == ["git-branching"]
+    for text in (
+        "a: 1\n...\nb: 2\n",
+        "a: 1\n--- \nb: 2\n",
+        "...\n",
+        "a: 1\n... # x\n",
+    ):
+        with pytest.raises(TextError) as caught:
+            parse_yaml(text, make_context().settings.limits)
+        assert caught.value.code == "storage.unsafe-yaml", text
+    with pytest.raises(TextError) as caught:
+        parse_yaml("a: [1\n", make_context().settings.limits)
+    assert caught.value.code == "security.malformed-input"
+    assert parse_yaml(
+        "a: |\n  ...\n  ---\nb: x...\n", make_context().settings.limits
+    )
+
+
+@pytest.mark.req("PK-STORE-048")
+@pytest.mark.parametrize(
+    ("data", "code"),
+    [
+        (b"\xef\xbb\xbf" + TOML.encode(), "storage.invalid-encoding"),
+        (TOML.encode() + b"# caf\xe9\n", "storage.invalid-encoding"),
+        (TOML.replace("\n", "\r\n").encode(), "storage.invalid-line-ending"),
+        (TOML.encode() + b"[content\n", "security.malformed-input"),
+    ],
+)
+def test_il1_08_text_rules_for_the_project_file(data: bytes, code: str) -> None:
+    _, made = load_project(data, S.keys, S.schemas, S.catalog)
+    assert [(d.code, d.category, d.file) for d in made] == [
+        (code, "validation", "processkit.toml")
+    ]
+
+
+def test_il1_08_through_the_cli(governed: Path) -> None:
+    toml = governed / "processkit.toml"
+    toml.write_bytes(toml.read_bytes().replace(b"\n", b"\r\n"))
+    done = run("validate", "-o", "json", cwd=governed)
+    assert done.code == 1 and done.codes == ["storage.invalid-line-ending"]
+    assert done.json["revision"]["uncommitted"] is True
+
+
+@pytest.mark.req("PK-STORE-013", "PK-STORE-055")
+def test_il1_10_link_that_leaves_the_content_directory(governed: Path) -> None:
+    fixtures = governed / "fixtures"
+    fixtures.mkdir()
+    marker = "MARKER-OWNER-123"
+    (fixtures / "link.json").write_text(
+        repos.dumps(repos.standard("link", owner=marker))
+    )
+    (governed / "context/standards/link.json").symlink_to(
+        fixtures / "link.json"
+    )
+    (governed / "context/standards/inner.json").symlink_to(
+        governed / "context/standards/example-rule.json"
+    )
+    done = run("validate", "-o", "json", cwd=governed)
+    made = {d["file"]: d for d in done.json["diagnostics"]}
+    escape = made["context/standards/link.json"]
+    assert done.code == 1 and escape["code"] == "storage.symlink-escape"
+    assert (
+        escape["category"] == "validation" and marker not in done.out + done.err
+    )
+    assert (
+        made["context/standards/inner.json"]["code"]
+        == "storage.location-mismatch"
+    )
+    names = run("get", "standards", "-o", "name", cwd=governed).out
+    assert names == "Standard/root/example-rule\n"
+
+
+@pytest.mark.req("PK-STORE-041", "PK-STORE-062", "PK-OUT-001")
+def test_il1_11_revision_whenever_a_root_is_selected(governed: Path) -> None:
+    head = git(governed, "rev-parse", "HEAD").strip()
+    clean = {"commit": head, "uncommitted": False}
+    view = run("config", "view", "-o", "json", cwd=governed).json
+    assert view["root"] == str(governed) and view["revision"] == clean
+    refused = run("init", "--yes", "-o", "json", cwd=governed).json
+    assert refused["revision"] == clean and refused["changes"] == []
+    assert run("lock", "-o", "json", cwd=governed).json["root"] is None
+    toml = governed / "processkit.toml"
+    toml.write_text(toml.read_text() + "colour = 1\n")
+    broken = run("validate", "-o", "json", cwd=governed).json
+    assert broken["revision"] == {"commit": head, "uncommitted": True}
+    for argv in (("config", "view"), ("get", "widgets"), ("explain", "Nope")):
+        document = run(*argv, "-o", "json", cwd=governed).json
+        assert (document["root"] is None) == (document["revision"] is None), (
+            argv
+        )

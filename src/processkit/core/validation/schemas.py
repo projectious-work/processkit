@@ -193,7 +193,7 @@ class SchemaMapper:
                 elif owner == "content-kinds":
                     code = "content-kinds.missing-field"
                 else:
-                    code = "ontology.schema-violation"
+                    code = "ontology.missing-field"
                 out.append(make(code, where, field=where))
             return out
         if keyword == "additionalProperties" and isinstance(

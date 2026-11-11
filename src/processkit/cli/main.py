@@ -7,6 +7,7 @@ import os
 import sys
 import uuid
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import Any, TextIO
 
 from processkit.adapters.access_local import LocalAccess
@@ -356,10 +357,10 @@ def _run(
             and result.plan is None
         ):
             made = ctx.catalog.make("cli.interrupted", signal=signals.pending)
-            result = OperationResult(
-                command=result.command,
+            result = replace(
+                result,
+                data=None,
                 diagnostics=(*result.diagnostics, made),
-                root=result.root,
                 signal=signals.pending,
             )
     except KeyboardInterrupt:

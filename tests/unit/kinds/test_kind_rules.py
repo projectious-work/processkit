@@ -277,7 +277,16 @@ def test_gates_and_linear_processes() -> None:
     assert run(lost_artifact) == ["content-kinds.process-unknown-artifact"]
     assert run(lost_role) == ["ontology.unresolved-reference"]
     assert run(no_validator) == ["content-kinds.missing-field"]
-    assert run(foreign_evidence) == ["content-kinds.process-unknown-artifact"]
+    assert run(foreign_evidence) == []
+
+    def lost_evidence(machine):
+        machine["transitions"][1]["gates"][0]["evidence"][0]["artifact"] = "x"
+
+    assert run(lost_evidence) == ["content-kinds.process-unknown-artifact"]
+    branching = checklist()
+    del branching["spec"]["shape"]
+    skip(branching["spec"]["stateMachine"])
+    assert codes(repos.repo(*docs, branching)) == []
 
 
 @pytest.mark.req("PK-CAT-002", "PK-CAT-003", "PK-CAT-005", "PK-CAT-006")

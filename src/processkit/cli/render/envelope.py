@@ -6,6 +6,7 @@ import json
 from typing import Any
 
 from processkit.core.kernel.result import OperationResult, exit_code, outcome
+from processkit.core.operations.common import WRITING_COMMANDS
 
 API_VERSION = "cli.processkit.projectious.work/v1"
 
@@ -25,6 +26,7 @@ def build(result: OperationResult, command: str) -> dict[str, Any]:
     }
     if result.plan is not None:
         envelope["plan"] = dict(result.plan)
+    if result.changes is not None or command in WRITING_COMMANDS:
         envelope["changes"] = [dict(change) for change in result.changes or ()]
     return envelope
 
