@@ -52,6 +52,7 @@ from processkit.core.operations.context import (
     load_services,
     select_repository,
 )
+from processkit.core.paths import is_utf8, printable
 from processkit.core.ports import LogSink
 from processkit.core.serving.snapshot import ReadOnlyFileSystem
 from processkit.mcp import serve as mcp_serve
@@ -362,9 +363,21 @@ def _run(
         return _emit(
             _failure(None, services, parsed, made), parsed, streams, log
         )
+    for variable in ("PROCESSKIT_ROOT", "PROCESSKIT_CONFIG"):
+        if not is_utf8(environment.get(variable, "")):
+            made = [
+                services.catalog.make(
+                    "cli.invalid-option-value",
+                    option=variable,
+                    value=printable(environment[variable]),
+                )
+            ]
+            return _emit(
+                _failure(None, services, parsed, made), parsed, streams, log
+            )
     unknown = tuple(
         sorted(
-            name
+            printable(name)
             for name in environment
             if name.startswith("PROCESSKIT_") and name not in table.ENVIRONMENT
         )

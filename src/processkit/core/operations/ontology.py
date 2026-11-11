@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from processkit.core.kernel.result import OperationResult
-from processkit.core.operations.common import result
+from processkit.core.operations.common import invalid_argument, result
 from processkit.core.operations.context import Context
 from processkit.core.operations.repository import open_snapshot
 
@@ -34,6 +34,9 @@ def explain(ctx: Context, token: str, exact: bool = False) -> OperationResult:
     if opened.snapshot is None:
         return result(ctx, "explain", diagnostics=opened.diagnostics)
     snapshot = opened.snapshot
+    if not token:
+        made = invalid_argument(ctx, "concept", "it is empty")
+        return result(ctx, "explain", diagnostics=[made], snapshot=snapshot)
     entry = snapshot.registry.concept(token)
     if exact and entry is not None and entry["name"] != token:
         entry = None

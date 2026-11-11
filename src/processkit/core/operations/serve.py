@@ -19,7 +19,12 @@ from processkit.core.operations import (
     resources,
     validate,
 )
-from processkit.core.operations.common import invalid_argument, result
+from processkit.core.operations.common import (
+    Cancelled,
+    check_cancelled,
+    invalid_argument,
+    result,
+)
 from processkit.core.operations.context import Context, read_project
 from processkit.core.operations.repository import open_snapshot
 from processkit.core.ports import (
@@ -217,7 +222,16 @@ class ServingBackend:
         ctx = self.context(rc, cache)
         command = COMMANDS[tool]
         try:
+            check_cancelled(ctx)
             return self._call(ctx, rc, tool, command, arguments)
+        except Cancelled:
+            # The scheduler already answered or dropped this request.
+            made = ctx.catalog.make(
+                "cli.interrupted", signal=rc.interrupt.requested()
+            )
+            return OperationResult(
+                command=command, diagnostics=(made,), root=ctx.root
+            )
         except Exception as error:  # noqa: BLE001 - a defect inside a tool
             made = ctx.catalog.make(
                 "cli.internal-error", kind=type(error).__name__
