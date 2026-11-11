@@ -1,0 +1,32 @@
+[project]
+name = "processkit"
+version = "1.0.0b1.dev0"
+description = "Provider-neutral context framework: governance content served over MCP"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = [
+  "jsonschema>=4.21",
+  "pyyaml>=6.0",
+]
+
+[project.scripts]
+processkit = "processkit.__main__:main"
+
+[dependency-groups]
+dev = [
+  "pytest>=8.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/processkit"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unit", "tests/acceptance"]
+markers = [
+  "req(*ids): requirement or journey IDs the test verifies",
+]
