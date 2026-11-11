@@ -80,9 +80,13 @@ class GitCli:
             raise GitError("git status failed")
         untracked, staged, unstaged, ignored = set(), set(), set(), set()
         for entry in out.split(b"\0"):
-            if len(entry) < 4:
+            if not entry:
                 continue
+            if len(entry) < 4 or entry[2:3] != b" ":
+                raise GitError("git status output does not parse")
             code = entry[:2].decode("ascii", "replace")
+            if any(char not in " MADRCUT?!" for char in code):
+                raise GitError("git status output does not parse")
             path = entry[3:].decode("utf-8", "surrogateescape")
             if code == "??":
                 untracked.add(path)

@@ -155,3 +155,20 @@ def test_release_data_reads_packaged_files() -> None:
     assert data.read("release.json").startswith(b"{")
     names = data.names("templates")
     assert "templates/standard.template.json" in names
+
+
+@pytest.mark.req("PK-STORE-056", "PK-STORE-062")
+def test_git_status_fails_closed(repo: Path, monkeypatch) -> None:
+    from processkit.core.ports import GitError
+
+    reader = GitCli()
+    for output in (b"XY", b"?? a\0garbage\0", b"zz a\0", b"M  a\0 Mb\0"):
+        monkeypatch.setattr(GitCli, "_run", lambda self, *a, out=output: out)
+        with pytest.raises(GitError):
+            reader.status(str(repo))
+    monkeypatch.setattr(GitCli, "_run", lambda self, *a: None)
+    with pytest.raises(GitError):
+        reader.status(str(repo))
+    monkeypatch.setattr(GitCli, "_run", lambda self, *a: b" M a\0?? b c\0")
+    status = reader.status(str(repo))
+    assert status.unstaged == {"a"} and status.untracked == {"b c"}

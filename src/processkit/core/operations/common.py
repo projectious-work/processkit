@@ -91,6 +91,17 @@ def basic_revision(ctx: Context) -> dict[str, Any] | None:
     return {"commit": commit, "uncommitted": uncommitted}
 
 
+class Cancelled(Exception):
+    """The request was cancelled or timed out; its work stops."""
+
+
+def check_cancelled(ctx: Context) -> None:
+    """Stop the work of a serving request whose cancel flag is set
+    (PK-MCP-040). The CLI handles its own signals and is not checked."""
+    if ctx.request is not None and ctx.interrupt.requested() is not None:
+        raise Cancelled
+
+
 CACHE_HIT = "mcp-context-serving.cache-hit"
 CACHE_MISS = "mcp-context-serving.cache-miss"
 
@@ -117,7 +128,9 @@ def cached(
     )
     if found is not None:
         return found
+    check_cancelled(ctx)
     made = build()
+    check_cancelled(ctx)
     if cache is not None:
         cache.put(key, source, made)
     return made

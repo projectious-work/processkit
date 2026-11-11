@@ -391,3 +391,24 @@ freeze check of every specification); `uv lock --check` clean;
 - The plan's `tests/component` and `tests/conformance` directories are
   folded into `tests/unit` (task brief); the acceptance suite was never
   read or run by this track.
+
+## Integration loop 1 — returned findings
+
+`git merge feat/pk1-p2-cli-impl` (commit `6e1c2873`) first; 517 tests
+passed after the merge.
+
+| Finding | Fix | Test |
+|---|---|---|
+| IL3-02 | an empty `concept`, and a `section` that is empty or longer than 1024 characters, are `mcp-context-serving.invalid-argument` with `evidence.argument`, in the shared operations, so `explain ""` and `get TYPE NAME --section ""` report the same. This decides D-04 for these two arguments; a well-formed unknown value keeps `ontology.unknown-concept` and `content-kinds.unknown-section` | `test_il3_02_*` |
+| IL3-07 | `get` at level 2 of an item that is served without content (an invalid item, for example a Skill with a link that leaves the repository) fails with `content-kinds.unknown-section` for every key, on MCP and CLI; levels 0 and 1 still show the invalid form | `test_il3_07_*`, `test_content_cannot_change_tools_or_run` (real link) |
+| IL3-08 | `validate` with a `kind` (MCP) or TYPE operand (CLI) that names an instance concept validates the draft and reports `ontology.instance-kind` with `data` `{kind, outcome: invalid}`, as without the operand; a draft without `kind` takes the concept of the call; a name that is neither kind nor concept stays `content-kinds.unknown-kind` | `test_il3_08_*` |
+| IL3-06 | `processkit:health` is the first entry of `resources/list` and counts against its page; a page holds at most the page size (N-12 withdrawn) | `test_il3_06_*` |
+| PK-MCP-040 | cooperative cancel: a serving request checks its cancel flag at the start of a tool call, before and after assembly of `get_context` and `list`, before matching, and before the draft is validated against the repository; a cancelled request ends with `cli.interrupted` (never sent: the scheduler already answered) and stores nothing in the cache. The load of a new snapshot is not interruptible; it is shared by all requests and bounded by the repository size | `test_a_cancelled_request_stops_at_the_next_boundary` |
+
+Readings: the CLI compares the TYPE operand of an instance concept by
+its exact name (`validate WorkItem`); `validate workitem` stays
+`content-kinds.unknown-kind`. A `section` over 1024 characters is a
+length failure like the empty one.
+
+Tests after loop 1: `uv run pytest -q` 522 passed; ruff and the
+generator check clean.

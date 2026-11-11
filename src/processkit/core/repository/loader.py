@@ -186,6 +186,12 @@ class Loader:
             inner = relative[len(directory) + 1 :]
             if inner == SKILL_JSON:
                 continue
+            if not paths.is_utf8(relative):
+                shown = paths.printable(relative)
+                item.diagnostics.append(
+                    self.catalog.make("storage.invalid-encoding", file=shown)
+                )
+                continue
             data, problem = self.read(relative)
             if data is None:
                 item.diagnostics.append(problem)
@@ -338,7 +344,9 @@ class Loader:
             found = self.fs.lstat(self.absolute(relative))
             if found is None:
                 continue
-            if found.kind == LINK:
+            if not paths.is_utf8(name):
+                specials.append(self._name_item(relative, None))
+            elif found.kind == LINK:
                 target = self.fs.stat(self.absolute(relative))
                 if target is not None and target.kind == DIRECTORY:
                     specials.append(self._link_item(relative, name))
@@ -359,6 +367,12 @@ class Loader:
             if found.kind == LINK:
                 return current
         return None
+
+    def _name_item(self, relative: str, kind: str | None) -> Item:
+        """One diagnostic for a file whose name is not valid UTF-8."""
+        shown = paths.printable(relative)
+        made = self.catalog.make("storage.invalid-encoding", file=shown)
+        return Item(shown, sha256_digest(b""), kind, diagnostics=[made])
 
     def _link_item(self, relative: str, kind: str | None) -> Item:
         made = self.catalog.make(
@@ -388,6 +402,9 @@ class Loader:
             relative = f"{directory}/{name}"
             entry = self.fs.lstat(self.absolute(relative))
             if entry is None or name.startswith("."):
+                continue
+            if not paths.is_utf8(name):
+                specials.append(self._name_item(relative, kind))
                 continue
             if entry.kind == LINK:
                 target = self.fs.stat(self.absolute(relative))
@@ -447,6 +464,9 @@ class Loader:
             seen_dirs.clear()
         out: list[Item] = []
         for relative, found in sorted(matched.items()):
+            if not paths.is_utf8(relative):
+                out.append(self._name_item(relative, "Document"))
+                continue
             if len(found) > 1:
                 made = self.catalog.make(
                     "content-kinds.document-source-overlap",

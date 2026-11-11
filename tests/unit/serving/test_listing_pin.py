@@ -283,7 +283,8 @@ def test_resource_and_prompt_pages() -> None:
     while True:
         rows, cursor = session.resources_list(served.request(), cursor)
         if pages == 0:
-            assert rows[0]["uri"] == "processkit:health" and len(rows) == 51
+            # The health resource counts against its page (IL3-06).
+            assert rows[0]["uri"] == "processkit:health" and len(rows) == 50
         seen += [row["uri"] for row in rows]
         pages += 1
         if cursor is None:
