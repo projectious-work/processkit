@@ -9,6 +9,7 @@ from processkit.core.kernel.result import OperationResult
 from processkit.core.operations.common import (
     access_of,
     cached,
+    check_cancelled,
     invalid_argument,
     pinned_of,
     result,
@@ -101,6 +102,7 @@ def run(ctx: Context, request: ContextRequest) -> OperationResult:
             if item.kind in wanted
             and access.may("get", item.kind, item.namespace, item.name or "")
         ]
+        check_cancelled(ctx)
         selection = matching.select(
             readable,
             pinned,

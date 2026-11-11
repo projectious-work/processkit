@@ -63,8 +63,8 @@ def list_resources(
     ctx: Context, cursor: Any = None
 ) -> tuple[list[dict[str, Any]], str | None]:
     """One page of resource descriptors and the next cursor. The health
-    resource leads the first page and does not count against it. In a
-    blocked state only the health resource is listed."""
+    resource is the first entry and counts against its page like an
+    item. In a blocked state only the health resource is listed."""
     opened = open_snapshot(ctx)
     if opened.snapshot is None:
         return [catalog.health_resource()], None
@@ -72,12 +72,13 @@ def list_resources(
     items = catalog.listed(
         snapshot.served(), access_of(ctx, snapshot), pinned_of(ctx)
     )
-    shown, following, position = _page(
-        ctx, snapshot, "resources/list", items, cursor
+    shown, following, _ = _page(
+        ctx, snapshot, "resources/list", [None, *items], cursor
     )
-    rows = [catalog.resource(item) for item in shown]
-    if position == 0:
-        rows.insert(0, catalog.health_resource())
+    rows = [
+        catalog.health_resource() if item is None else catalog.resource(item)
+        for item in shown
+    ]
     return rows, following
 
 

@@ -10,7 +10,7 @@ from processkit.core.kernel.diagnostics import Diagnostic
 from processkit.core.kernel.digest import sha256_digest
 from processkit.core.kernel.result import OperationResult
 from processkit.core.ontology.kinds import MARKDOWN
-from processkit.core.operations.common import result
+from processkit.core.operations.common import check_cancelled, result
 from processkit.core.operations.context import Context
 from processkit.core.operations.repository import make_loader, open_snapshot
 from processkit.core.operations.selection import select_items
@@ -79,12 +79,17 @@ def _draft(ctx: Context, request: ValidateRequest) -> OperationResult:
         return result(ctx, COMMAND, diagnostics=opened.diagnostics)
     kinds = opened.snapshot.kinds
     info = None
+    instance = None
     if request.kind is not None:
         if request.exact:
             info = kinds.get(request.kind)
         else:
             info = kinds.resolve(request.kind)
-        if info is None:
+        if info is None and opened.snapshot.registry.is_instance(request.kind):
+            # An instance concept is no kind; the draft is validated and
+            # fails with ontology.instance-kind (PK-MODEL-003).
+            instance = request.kind
+        elif info is None:
             made = catalog.make("content-kinds.unknown-kind", kind=request.kind)
             return result(
                 ctx, COMMAND, diagnostics=[made], snapshot=opened.snapshot
@@ -128,6 +133,8 @@ def _draft(ctx: Context, request: ValidateRequest) -> OperationResult:
     assert doc is not None
     if info is not None and "kind" not in doc:
         doc = {**doc, "kind": info.kind}
+    elif instance is not None and "kind" not in doc:
+        doc = {**doc, "kind": instance}
     kind = doc.get("kind")
     if not isinstance(kind, str):
         return failed(
@@ -142,21 +149,23 @@ def _draft(ctx: Context, request: ValidateRequest) -> OperationResult:
     item = Item(
         DRAFT_FILE, sha256_digest(data), kind, doc=doc, body=body, draft=True
     )
+    check_cancelled(ctx)
     checked = open_snapshot(ctx, draft=item)
     assert checked.snapshot is not None
     found = list(item.diagnostics)
-    if info is not None and kind != info.kind:
+    expected = info.kind if info is not None else instance
+    if expected is not None and kind != expected:
         found.append(
             catalog.make(
                 "ontology.schema-violation",
                 file=DRAFT_FILE,
                 pointer="/kind",
                 constraint="PK-CLI-042",
-                reason=f"the draft is not a {info.kind}",
+                reason=f"the draft is not a {expected}",
             )
         )
     payload: dict[str, Any] = {
-        "kind": info.kind if info else kind,
+        "kind": expected or kind,
         "outcome": "invalid" if any(d.is_error for d in found) else "valid",
     }
     return result(

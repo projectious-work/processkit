@@ -22,6 +22,7 @@ from processkit.core.serving.status import full_status
 from processkit.core.serving.views import UnknownSection, view
 
 GET = "get item"
+MAX_SECTION = 1024
 DESCRIBE = "describe"
 
 
@@ -68,7 +69,12 @@ def get(ctx: Context, request: GetRequest) -> OperationResult:
     if level is None:
         level = 2 if request.section is not None else 1
     problem = None
-    if level not in (0, 1, 2):
+    section = request.section
+    if section is not None and not 1 <= len(section) <= MAX_SECTION:
+        problem = invalid_argument(
+            ctx, "section", f"it is empty or longer than {MAX_SECTION}"
+        )
+    elif level not in (0, 1, 2):
         problem = invalid_argument(ctx, "level", "it is not 0, 1, or 2")
     elif level == 2 and request.section is None:
         problem = invalid_argument(ctx, "level", "level 2 needs a section")
@@ -79,6 +85,15 @@ def get(ctx: Context, request: GetRequest) -> OperationResult:
     try:
         data = view(item, level, request.section)
     except UnknownSection:
+        made = ctx.catalog.make(
+            "content-kinds.unknown-section",
+            file=item.path,
+            section=request.section,
+        )
+        return result(ctx, GET, diagnostics=[made], snapshot=snapshot)
+    if level == 2 and "section" not in data["disclosure"]:
+        # An invalid item is served without content, so it has no
+        # section with any key (PK-CONT-015).
         made = ctx.catalog.make(
             "content-kinds.unknown-section",
             file=item.path,

@@ -526,12 +526,13 @@ def test_content_cannot_change_tools_or_run(hostile: Path, repo: Path) -> None:
     ]
     assert "{{ 7 * 7 }}" in body and "49" not in body
     # A link that leaves the content directory makes the skill invalid;
-    # an invalid item is served without content.
-    leaky = answers[5]["result"]["structuredContent"]["data"]
-    assert leaky["status"]["validation"]["outcome"] == "invalid"
-    assert "section" not in leaky["disclosure"] and "spec" not in leaky
-    codes = [d["code"] for d in leaky["status"]["validation"]["diagnostics"]]
-    assert "storage.symlink-escape" in codes
+    # an invalid item has no section, so the request fails (IL3-07).
+    leaky = answers[5]["result"]
+    assert leaky["isError"] is True
+    assert leaky["structuredContent"]["data"] is None
+    assert [d["code"] for d in leaky["structuredContent"]["diagnostics"]] == [
+        "content-kinds.unknown-section"
+    ]
     for index in (6, 7):
         document = answers[index]["result"]["structuredContent"]
         assert answers[index]["result"]["isError"] is True
