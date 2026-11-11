@@ -19,6 +19,7 @@ _HEX = re.compile(r"0x[0-9a-fA-F]+\Z")
 _FLOAT = re.compile(r"[-+]?(\.[0-9]+|[0-9]+(\.[0-9]*)?)([eE][-+]?[0-9]+)?\Z")
 _INF = re.compile(r"[-+]?\.(inf|Inf|INF)\Z")
 _NAN = {".nan", ".NaN", ".NAN"}
+_MARKER = re.compile(r"(\.\.\.|---)([ \t].*)?\Z")
 
 
 def _unsafe(construct: str, mark: Any = None) -> TextError:
@@ -75,6 +76,16 @@ def _check_tokens(text: str) -> None:
 
 def parse_yaml(text: str, limits: Limits) -> Any:
     """Parse one YAML document of the safe subset."""
+    for number, line in enumerate(text.split("\n"), 1):
+        if _MARKER.match(line):
+            raise TextError(
+                "storage.unsafe-yaml",
+                evidence={
+                    "construct": "more than one document",
+                    "line": number,
+                },
+                construct="more than one document",
+            )
     try:
         _check_tokens(text)
         return _build(text, limits)

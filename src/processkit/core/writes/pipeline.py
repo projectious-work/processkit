@@ -93,7 +93,14 @@ def execute(
     if not plan.changes:
         return done
     if plan.confirmation_required and not yes:
-        answer = confirmer.confirm(plan.to_json())
+        try:
+            answer = confirmer.confirm(plan.to_json())
+        except KeyboardInterrupt:
+            done.signal = interrupt.requested() or 2
+            done.diagnostics.append(
+                catalog.make("cli.interrupted", signal=done.signal)
+            )
+            return done
         if answer != CONFIRMED:
             code = (
                 "cli.confirmation-declined"

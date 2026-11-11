@@ -51,6 +51,11 @@ def state_machine(context: RuleContext, item: Item) -> None:
             "PK-PROC-007",
             state=initial,
         )
+    declared = {
+        artifact["name"]
+        for state in states
+        for artifact in state.get("artifacts") or ()
+    }
     gate_ids: dict[str, set[str]] = {}
     for index, transition in enumerate(transitions):
         for end in ("from", "to"):
@@ -71,10 +76,6 @@ def state_machine(context: RuleContext, item: Item) -> None:
                 state=transition["from"],
             )
         seen = gate_ids.setdefault(transition["from"], set())
-        produced = {
-            artifact["name"]
-            for artifact in (origin or {}).get("artifacts") or ()
-        }
         for position, gate in enumerate(transition.get("gates") or ()):
             base = f"/transitions/{index}/gates/{position}"
             if gate["id"] in seen:
@@ -88,18 +89,13 @@ def state_machine(context: RuleContext, item: Item) -> None:
             seen.add(gate["id"])
             for number, evidence in enumerate(gate.get("evidence") or ()):
                 name = evidence.get("artifact")
-                if name is not None and name not in produced:
+                if name is not None and name not in declared:
                     report(
                         "content-kinds.process-unknown-artifact",
                         f"{base}/evidence/{number}/artifact",
                         "PK-PROC-012",
                         artifact=name,
                     )
-    declared = {
-        artifact["name"]
-        for state in states
-        for artifact in state.get("artifacts") or ()
-    }
     for index, state in enumerate(states):
         for position, entry in enumerate(state.get("inputs") or ()):
             name = entry.get("artifact")

@@ -350,6 +350,7 @@ def test_format_selection_and_refusals() -> None:
     fs.put("/repo/fixtures/rule.json", json.dumps(repos.standard("linked")))
     fs.link("/repo/context/standards/linked.json", "/repo/fixtures/rule.json")
     linked = format_op.run(
-        ctx, FormatRequest("standard", ("linked",), yes=True)
+        ctx, FormatRequest(files=("context/standards/linked.json",), yes=True)
     )
     assert codes(linked) == ["storage.symlink-escape"] and fs.written == []
+    assert linked.changes == ()
