@@ -61,3 +61,67 @@ def make_context(
         project_bytes=data,
         config_diagnostics=found,
     )
+
+
+class Serving:
+    """A serving session over an in-memory repository, with fakes."""
+
+    def __init__(
+        self,
+        fs: MemoryFS,
+        *,
+        pinned: tuple[str, ...] = (),
+        hidden: tuple[tuple[str, ...], ...] = (),
+        git: FakeGit | None = None,
+        operator: dict | None = None,
+        cache=None,
+        log_level: str = "info",
+    ) -> None:
+        from dataclasses import replace
+
+        from fakes import FakeAccess, FakePins, FakeProbe, ListLog
+        from processkit.core.config.effective import Invocation, settings
+        from processkit.core.operations.serve import ServingBackend
+        from processkit.core.ports import Principal
+        from processkit.core.serving.session import ServingSession
+        from processkit.core.serving.snapshot import SnapshotManager
+
+        self.fs = fs
+        self.git = git or FakeGit()
+        self.log = ListLog()
+        self.access = FakeAccess(hidden)
+        self.probe = FakeProbe(fs, self.git)
+        self.principal = Principal("tester")
+        base = make_context(fs, self.git)
+        loaded = services()
+        chosen = settings(loaded.keys, operator or {}, Invocation())
+        base.settings = replace(chosen, log_level=log_level)
+        base.sink = self.log
+        base.access = self.access
+        self.base = base
+        inputs = loaded.schemas.schema(
+            "https://schemas.projectious.work/processkit/v1/"
+            "mcp-context-serving/tool-inputs.schema.json"
+        )["$defs"]
+        self.backend = ServingBackend(base, inputs)
+        self.manager = SnapshotManager(
+            fs, self.git, self.probe, "/repo", self.backend.load
+        )
+        self.session = ServingSession(
+            self.manager, self.access, FakePins(*pinned), self.backend, cache
+        )
+
+    def request(self, correlation: str = "c-1"):
+        return self.session.request(
+            self.principal, correlation, FakeInterrupt()
+        )
+
+    def call(self, tool: str, **arguments):
+        return self.session.call(self.request(), tool, arguments)
+
+    def context(self):
+        """A request context for calling operations directly."""
+        return self.backend.context(self.request(), self.session.cache)
+
+    def events(self) -> list[tuple[str, dict]]:
+        return [(r["event"], r.get("fields", {})) for r in self.log.records]

@@ -140,3 +140,102 @@ def test_core_packages_are_layered() -> None:
             if other == own or other not in rank:
                 continue
             assert rank[other] < rank[own], f"{path} imports {name}"
+
+
+# -- PK1-P3: the MCP adapter (plan section 4.1, amendment F-03) --------
+
+SDK = {"mcp", "anyio", "asyncio", "ssl", "socket", "http", "urllib.request"}
+THREADING_IN_CORE = {
+    "core/serving/session.py",
+    "core/serving/snapshot.py",
+    "core/serving/cache.py",
+}
+
+
+def relative(path: Path) -> str:
+    return path.relative_to(SRC).as_posix()
+
+
+def test_detects_an_sdk_and_a_layer_violation() -> None:
+    assert hits(imports_of("from mcp.types import Tool"), SDK) == {
+        "mcp.types",
+        "mcp.types.Tool",
+    }
+    assert hits(imports_of("import anyio"), SDK) == {"anyio"}
+    found = imports_of("from processkit.cli import main")
+    assert hits(found, {"processkit.cli"})
+    found = imports_of("from processkit.mcp import serve")
+    assert hits(found, {"processkit.mcp"})
+    assert hits(imports_of("import threading"), {"threading"})
+
+
+@pytest.mark.req("PK-ARCH-010", "PW-AGENT-011", "PK-SEC-005")
+def test_no_module_imports_the_mcp_sdk_or_a_transport() -> None:
+    for path in modules():
+        bad = hits(imports_of(path.read_text("utf-8")), SDK)
+        assert not bad, f"{path}: {sorted(bad)}"
+
+
+@pytest.mark.req("PK-ARCH-010")
+def test_the_mcp_adapter_and_the_cli_are_separate_adapters() -> None:
+    for path in (SRC / "mcp").rglob("*.py"):
+        found = imports_of(path.read_text("utf-8"))
+        assert not hits(found, {"processkit.cli"}), path
+        assert not hits(found, {"processkit.core.writes"}), path
+    for path in (SRC / "core").rglob("*.py"):
+        found = imports_of(path.read_text("utf-8"))
+        assert not hits(found, {"processkit.mcp"}), path
+    for path in (SRC / "adapters").rglob("*.py"):
+        found = imports_of(path.read_text("utf-8"))
+        assert not hits(found, {"processkit.mcp"}), path
+    for path in (SRC / "cli").rglob("*.py"):
+        used = {
+            name
+            for name in imports_of(path.read_text("utf-8"))
+            if name.startswith("processkit.mcp")
+        }
+        if relative(path) == "cli/main.py":
+            assert used <= {"processkit.mcp", "processkit.mcp.serve"}, used
+        else:
+            assert not used, path
+
+
+@pytest.mark.req("PK-ARCH-011")
+def test_threading_only_in_the_adapter_and_three_serving_modules() -> None:
+    for path in modules():
+        name = relative(path)
+        if name.startswith("mcp/") or name in THREADING_IN_CORE:
+            continue
+        found = imports_of(path.read_text("utf-8"))
+        assert not hits(found, {"threading", "concurrent"}), path
+    for name in THREADING_IN_CORE:
+        path = SRC / name
+        if not path.is_file():
+            continue
+        tree = ast.parse(path.read_text("utf-8"))
+        used = {
+            node.attr
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "threading"
+        }
+        assert used <= {"Lock", "RLock", "Event"}, f"{name}: {used}"
+
+
+def test_only_the_write_pipeline_writes_files() -> None:
+    for path in modules():
+        name = relative(path)
+        if name in ("core/writes/pipeline.py", "core/ports.py"):
+            continue
+        if name.startswith("adapters/"):
+            continue
+        tree = ast.parse(path.read_text("utf-8"))
+        calls = [
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "write_atomic"
+        ]
+        assert not calls, name

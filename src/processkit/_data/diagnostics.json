@@ -22,6 +22,7 @@
       "category": "refused",
       "fix": "Edit processkit.toml instead of running init again.",
       "message": "The directory {root} already contains processkit.toml.",
+      "nextAction": "fix-invocation",
       "owner": "cli@v1",
       "scope": "repository",
       "severity": "error"
@@ -30,6 +31,7 @@
       "category": "environment",
       "fix": "Use a release that includes phase {phase}.",
       "message": "The command {command} is not available in this pre-release build; roadmap phase {phase} delivers it.",
+      "nextAction": "fix-invocation",
       "owner": "interim (baseline N-12); not part of any contract",
       "scope": "invocation",
       "severity": "error"
@@ -82,6 +84,7 @@
     "cli.confirmation-declined": {
       "category": "refused",
       "message": "The plan was not confirmed.",
+      "nextAction": "confirm",
       "owner": "cli@v1",
       "scope": "invocation",
       "severity": "error"
@@ -116,6 +119,7 @@
     "cli.interrupted": {
       "category": "cancelled",
       "message": "The command was interrupted by signal {signal}.",
+      "nextAction": "rerun",
       "owner": "cli@v1",
       "scope": "invocation",
       "severity": "error"
@@ -133,6 +137,7 @@
       "category": "environment",
       "fix": "Check that the path exists and is readable.",
       "message": "The path {path} cannot be read: {reason}.",
+      "nextAction": "fix-invocation",
       "owner": "cli@v1",
       "scope": "file",
       "severity": "error"
@@ -176,6 +181,7 @@
     "cli.root-normalized": {
       "category": "validation",
       "message": "The content directory {directory} was given as the root, so {root} is used.",
+      "nextAction": "fix-invocation",
       "owner": "cli@v1",
       "scope": "repository",
       "severity": "info"
@@ -211,6 +217,7 @@
       "category": "validation",
       "fix": "Unset the variable.",
       "message": "The environment variable {variable} is not defined by processkit and is ignored.",
+      "nextAction": "fix-invocation",
       "owner": "cli@v1",
       "scope": "invocation",
       "severity": "warning"
@@ -494,6 +501,15 @@
       "scope": "item",
       "severity": "error"
     },
+    "mcp-context-serving.concurrency-limit": {
+      "category": "environment",
+      "fix": "Repeat the request later.",
+      "message": "The server already executes {maximum} requests ({limit}).",
+      "nextAction": "rerun",
+      "owner": "mcp-context-serving@v1",
+      "scope": "server",
+      "severity": "error"
+    },
     "mcp-context-serving.cursor-invalid": {
       "category": "usage",
       "fix": "Start again without a cursor.",
@@ -528,6 +544,51 @@
       "nextAction": "fix-invocation",
       "owner": "mcp-context-serving@v1 (consumed)",
       "scope": "item",
+      "severity": "error"
+    },
+    "mcp-context-serving.profiles-outside-pin": {
+      "category": "usage",
+      "fix": "Pass only profiles of the pinned set.",
+      "message": "Profiles outside the pinned set do not widen the result: {profiles}.",
+      "nextAction": "fix-invocation",
+      "owner": "mcp-context-serving@v1",
+      "scope": "invocation",
+      "severity": "warning"
+    },
+    "mcp-context-serving.request-timeout": {
+      "category": "environment",
+      "fix": "Repeat the request.",
+      "message": "The request exceeded the limit {limit} of {maximum} seconds and was cancelled.",
+      "nextAction": "rerun",
+      "owner": "mcp-context-serving@v1",
+      "scope": "server",
+      "severity": "error"
+    },
+    "mcp-context-serving.request-too-large": {
+      "category": "usage",
+      "fix": "Send a smaller request.",
+      "message": "The request exceeds the limit {limit} of {maximum} bytes.",
+      "nextAction": "fix-invocation",
+      "owner": "mcp-context-serving@v1",
+      "scope": "server",
+      "severity": "error"
+    },
+    "mcp-context-serving.unknown-profile": {
+      "category": "usage",
+      "fix": "Use a profile that processkit.toml declares under profiles.",
+      "message": "The profile {profile} is not a known profile.",
+      "nextAction": "fix-invocation",
+      "owner": "mcp-context-serving@v1",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "mcp-context-serving.unknown-tool": {
+      "category": "usage",
+      "fix": "Call tools/list to see the six tools.",
+      "message": "No tool is named {tool}.",
+      "nextAction": "fix-invocation",
+      "owner": "mcp-context-serving@v1",
+      "scope": "invocation",
       "severity": "error"
     },
     "ontology.annotation-count": {
@@ -830,6 +891,7 @@
     "security.connection-limit": {
       "category": "usage",
       "message": "The server has no free connection.",
+      "nextAction": "rerun",
       "owner": "security@v1",
       "scope": "server",
       "severity": "error"
@@ -846,6 +908,7 @@
     "security.credential-in-url": {
       "category": "usage",
       "message": "The request URL carries a credential.",
+      "nextAction": "fix-invocation",
       "owner": "security@v1",
       "scope": "server",
       "severity": "error"
@@ -853,6 +916,7 @@
     "security.header-timeout": {
       "category": "usage",
       "message": "The request headers were not complete in time.",
+      "nextAction": "rerun",
       "owner": "security@v1",
       "scope": "server",
       "severity": "error"
@@ -860,6 +924,7 @@
     "security.header-too-large": {
       "category": "usage",
       "message": "The request headers exceed the limit.",
+      "nextAction": "fix-invocation",
       "owner": "security@v1",
       "scope": "server",
       "severity": "error"
@@ -885,6 +950,7 @@
     "security.method-not-allowed": {
       "category": "usage",
       "message": "The HTTP method is not allowed here.",
+      "nextAction": "fix-invocation",
       "owner": "security@v1",
       "scope": "server",
       "severity": "error"
@@ -892,6 +958,7 @@
     "security.origin-rejected": {
       "category": "usage",
       "message": "The Origin header is not accepted.",
+      "nextAction": "fix-invocation",
       "owner": "security@v1",
       "scope": "server",
       "severity": "error"
@@ -899,6 +966,7 @@
     "security.session-rejected": {
       "category": "usage",
       "message": "The request carries an Mcp-Session-Id header.",
+      "nextAction": "fix-invocation",
       "owner": "security@v1",
       "scope": "server",
       "severity": "error"
@@ -907,6 +975,7 @@
       "category": "environment",
       "fix": "Fix the cause and run the command again; the destination is unchanged.",
       "message": "The atomic replace of {path} failed: {reason}.",
+      "nextAction": "rerun",
       "owner": "repository-storage@v1",
       "scope": "file",
       "severity": "error"
@@ -915,6 +984,7 @@
       "category": "by-origin",
       "fix": "Rename one of the files.",
       "message": "The path {path} collides with {other} after case normalization.",
+      "nextAction": "fix-content",
       "owner": "repository-storage@v1",
       "scope": "file",
       "severity": "error"
@@ -977,6 +1047,7 @@
       "category": "environment",
       "fix": "Run the command at the top level of a Git working copy, or run git init there.",
       "message": "The repository root {root} is not the top level of a Git working copy.",
+      "nextAction": "fix-invocation",
       "owner": "repository-storage@v1",
       "scope": "repository",
       "severity": "error"
@@ -985,6 +1056,7 @@
       "category": "by-origin",
       "fix": "Use a name or path inside the repository.",
       "message": "The path {path} leaves its root.",
+      "nextAction": "fix-content",
       "owner": "repository-storage@v1",
       "scope": "file",
       "severity": "error"
@@ -993,6 +1065,7 @@
       "category": "by-origin",
       "fix": "Remove the special file from the declared location.",
       "message": "The path {path} is not a regular file or directory.",
+      "nextAction": "fix-content",
       "owner": "repository-storage@v1",
       "scope": "file",
       "severity": "error"
@@ -1001,6 +1074,7 @@
       "category": "by-origin",
       "fix": "Replace the link with a regular file inside the repository.",
       "message": "The path {path} is a symbolic link that processkit does not follow: {reason}.",
+      "nextAction": "fix-content",
       "owner": "repository-storage@v1",
       "scope": "file",
       "severity": "error"
@@ -1045,6 +1119,7 @@
       "category": "environment",
       "fix": "Fix the cause and run the command again; the files already changed are listed.",
       "message": "Writing {path} failed: {reason}.",
+      "nextAction": "rerun",
       "owner": "repository-storage@v1",
       "scope": "file",
       "severity": "error"

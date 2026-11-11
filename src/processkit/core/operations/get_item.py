@@ -11,11 +11,13 @@ from processkit.core.operations.common import (
     find_item,
     invalid_argument,
     not_found,
+    pinned_of,
     resolve_kind,
     result,
 )
 from processkit.core.operations.context import Context
 from processkit.core.operations.repository import open_snapshot
+from processkit.core.serving.profiles import within
 from processkit.core.serving.status import full_status
 from processkit.core.serving.views import UnknownSection, view
 
@@ -30,6 +32,7 @@ class GetRequest:
     namespace: str | None = None
     level: int | None = None
     section: str | None = None
+    exact: bool = False
 
 
 def _locate(ctx: Context, command: str, request: GetRequest):
@@ -37,7 +40,7 @@ def _locate(ctx: Context, command: str, request: GetRequest):
     if opened.snapshot is None:
         return None, None, result(ctx, command, diagnostics=opened.diagnostics)
     snapshot = opened.snapshot
-    info, problems = resolve_kind(ctx, snapshot, request.kind)
+    info, problems = resolve_kind(ctx, snapshot, request.kind, request.exact)
     if info is None:
         return (
             None,
@@ -93,6 +96,7 @@ def describe(ctx: Context, request: GetRequest) -> OperationResult:
     snapshot, item, failed = _locate(ctx, DESCRIBE, request)
     if failed is not None:
         return failed
+    pinned = pinned_of(ctx)
     shown = view(item, 0)
     shown["status"] = full_status(item, snapshot.revision["commit"])
     declared = item.spec.get("applicability") if item.valid else None
@@ -105,7 +109,7 @@ def describe(ctx: Context, request: GetRequest) -> OperationResult:
             "profiles": list(profiles) if profiles is not None else None,
             "labels": dict(item.labels) if item.valid else {},
             "triggers": list(triggers) if isinstance(triggers, list) else [],
-            "withinPin": None,
+            "withinPin": within(item, pinned) if pinned else None,
         },
     }
     return result(ctx, DESCRIBE, data=data, snapshot=snapshot)

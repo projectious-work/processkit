@@ -20,7 +20,7 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from tools.gen import docs, ontology  # noqa: E402
+from tools.gen import docs, mcp_tools, ontology  # noqa: E402
 
 ID_BASE = "https://schemas.projectious.work/processkit/v1/"
 DATA = "src/processkit/_data"
@@ -121,8 +121,14 @@ def build(repo: Path = REPO) -> dict[str, bytes]:
         files[f"{DATA}/{name}"] = data
         origin[name] = source_name
 
-    for name, data in packaged_schemas(repo).items():
+    frozen = packaged_schemas(repo)
+    for name, data in frozen.items():
         put(f"schemas/{name}", data, "spec (frozen schema)")
+    tools_source = json.loads((source / "mcp-tools.json").read_text("utf-8"))
+    tools, problems = mcp_tools.manifest(tools_source, frozen)
+    if problems:
+        raise GenerationError(sorted(problems))
+    put("mcp-tools.json", canonical(tools), "ontology/source/mcp-tools.json")
     for name, schema in sorted(result.schemas.items()):
         put(f"schemas/{name}", canonical(schema), "ontology/source")
     put("ontology-registry.json", canonical(result.registry), "ontology/source")
@@ -153,6 +159,7 @@ def build(repo: Path = REPO) -> dict[str, bytes]:
 
     pages = docs.render(catalogs, examples)
     pages["ontology.md"] = result.reference_md
+    pages.update(mcp_tools.render(tools, release, catalogs["config-keys"]))
     for name, text in pages.items():
         files[f"docs/reference/{name}"] = text.encode("utf-8")
     return files

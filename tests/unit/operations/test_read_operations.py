@@ -294,8 +294,7 @@ def test_config_view_and_stubs() -> None:
         {"layer": "operator", "path": None, "loaded": False},
     ]
     assert unavailable.later_phase_commands(ctx) == {
-        "get context": "PK1-P3",
-        "mcp serve": "PK1-P3",
+        "mcp serve --http": "PK1-P5",
         "lock": "PK1-P4",
         "fetch": "PK1-P4",
         "auth whoami": "PK1-P5",

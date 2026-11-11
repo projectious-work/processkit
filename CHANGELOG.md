@@ -18,6 +18,16 @@ Versions follow [Semantic Versioning](https://semver.org/).
   and `version` with `-o json|yaml|name|wide`. Commands of later phases
   parse their arguments and report that they are not available yet.
   Generated reference pages are in `docs/reference/`.
+- The v1 MCP server over stdio for roadmap phase PK1-P3 (pre-release):
+  `processkit mcp serve --stdio [--profile NAME]...` with the level-0
+  briefing as server instructions, the six read-only tools
+  `get_context`, `list`, `get`, `explain`, `validate`, and `ontology`,
+  item resources, the health resource `processkit:health`, prompts for
+  Skills and ProcessSpecifications, deterministic assembly with a
+  result cache, change detection per request, pinned profiles, and
+  request limits. `processkit get context` returns the same result as
+  the `get_context` tool. The protocol is implemented in the package;
+  no runtime dependency was added.
 
 ### Changed
 

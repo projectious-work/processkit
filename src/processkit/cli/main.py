@@ -3,6 +3,7 @@ operation, render, and return the exit code (PK-ARCH-010)."""
 
 from __future__ import annotations
 
+import io
 import os
 import sys
 import uuid
@@ -31,6 +32,7 @@ from processkit.core.operations import (
     apply,
     config_view,
     create,
+    get_context,
     get_item,
     init,
     list_items,
@@ -51,6 +53,8 @@ from processkit.core.operations.context import (
     select_repository,
 )
 from processkit.core.ports import LogSink
+from processkit.core.serving.snapshot import ReadOnlyFileSystem
+from processkit.mcp import serve as mcp_serve
 
 MACHINE = ("json", "yaml")
 
@@ -88,6 +92,25 @@ def _dispatch(
     namespace = options.get("namespace")
     if command.later_phase:
         return unavailable.run(ctx, path)
+    if path == "get context":
+        # Read-only like the server: the same operation, the same data
+        # (PK-CLI-007); an option that is not given is omitted.
+        ctx.fs = ReadOnlyFileSystem(ctx.fs)
+
+        def many(key: str) -> tuple[str, ...] | None:
+            return tuple(options[key]) if key in options else None
+
+        return get_context.run(
+            ctx,
+            get_context.ContextRequest(
+                options.get("task"),
+                many("profile"),
+                many("path"),
+                many("kind"),
+                options.get("level"),
+                True if options.get("excluded") else None,
+            ),
+        )
     if path == "version":
         return version.run(ctx)
     if path == "config view":
@@ -186,6 +209,58 @@ def _emit(
     streams.stdout.flush()
     streams.stderr.flush()
     return code
+
+
+class _TextOut:
+    """Bytes of protocol messages onto a text stream without a
+    binary buffer (in-process callers)."""
+
+    def __init__(self, stream: TextIO) -> None:
+        self._stream = stream
+
+    def write(self, data: bytes) -> int:
+        self._stream.write(data.decode("utf-8"))
+        return len(data)
+
+    def flush(self) -> None:
+        self._stream.flush()
+
+
+def _binary_in(stream: TextIO) -> Any:
+    buffer = getattr(stream, "buffer", None)
+    if buffer is not None:
+        return buffer
+    return io.BytesIO(stream.read().encode("utf-8"))
+
+
+def _binary_out(stream: TextIO) -> Any:
+    buffer = getattr(stream, "buffer", None)
+    return buffer if buffer is not None else _TextOut(stream)
+
+
+def _serve(
+    ctx: Context,
+    pinned: list[str],
+    streams: _Streams,
+    signals: SignalInterrupt,
+) -> OperationResult | int:
+    """Run the stdio server, or refuse to start (PK-MCP-075). Standard
+    output carries protocol messages only."""
+    unknown = mcp_serve.unknown_profiles(ctx, pinned)
+    if unknown:
+        return make_result(ctx, "mcp serve", diagnostics=unknown)
+    for item in ctx.diagnostics:
+        streams.stderr.write(text.diagnostic(item))
+    streams.stderr.flush()
+    signals.raising = True
+    try:
+        return mcp_serve.run(
+            ctx, pinned, _binary_in(streams.stdin), _binary_out(streams.stdout)
+        )
+    except KeyboardInterrupt:
+        return 0
+    finally:
+        signals.raising = False
 
 
 def _failure(
@@ -340,7 +415,10 @@ def _run(
                     )
                 )
                 stop = True
-        if not stop and command.needs_root:
+        ctx.sink = sink[0]
+        ctx.correlation_id = correlation
+        http = command.path == "mcp serve" and bool(options.get("http"))
+        if not stop and command.needs_root and not http:
             usable = select_repository(
                 ctx, chosen, for_init=command.path == "init"
             )
@@ -350,6 +428,13 @@ def _run(
         log("debug", "cli.command-started", f"{command.path} started")
         if stop:
             result = make_result(ctx, parsed.envelope or command.path)
+        elif http:
+            result = unavailable.run(ctx, "mcp serve --http")
+        elif command.path == "mcp serve":
+            served = _serve(ctx, options.get("profile", ()), streams, signals)
+            if isinstance(served, int):
+                return served
+            result = served
         else:
             result = _dispatch(ctx, parsed, streams)
         if (

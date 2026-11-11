@@ -1,0 +1,35 @@
+"""The connection briefing as a use case (PK-PROD-008, PK-MCP-069)."""
+
+from __future__ import annotations
+
+from processkit.core.operations.context import Context
+from processkit.core.serving import briefing
+
+BUDGET_KEY = "briefing.budget-bytes"
+OVER_BUDGET = "mcp-context-serving.briefing-over-budget"
+
+
+def budget(ctx: Context) -> int:
+    """``briefing.budget-bytes`` of ``processkit.toml`` or its default."""
+    default = ctx.services.keys.default(BUDGET_KEY)
+    value = ctx.project.values.get(BUDGET_KEY, default)
+    return value if type(value) is int else default
+
+
+def run(ctx: Context) -> str:
+    """The server instructions of the request's principal."""
+    rc = ctx.request
+    state = rc.state
+    limit = budget(ctx)
+    text, form = briefing.build(
+        state.snapshot, state.revision, rc.access, rc.pinned, limit
+    )
+    if form == briefing.FALLBACK:
+        ctx.log(
+            "warning",
+            OVER_BUDGET,
+            "the always-on rules and the index exceed the briefing budget",
+            fields={"limit": BUDGET_KEY, "maximum": limit},
+            operation="briefing",
+        )
+    return text

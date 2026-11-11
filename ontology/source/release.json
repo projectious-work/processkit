@@ -12,8 +12,7 @@
   "lockFormatVersion": "lock.processkit.projectious.work/v1",
   "unstampedSourceCommit": "0000000000000000000000000000000000000000",
   "laterPhaseCommands": {
-    "get context": "PK1-P3",
-    "mcp serve": "PK1-P3",
+    "mcp serve --http": "PK1-P5",
     "lock": "PK1-P4",
     "fetch": "PK1-P4",
     "auth whoami": "PK1-P5",

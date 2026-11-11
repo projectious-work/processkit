@@ -8,7 +8,7 @@
     {
       "origin": "ontology/source/diagnostics.json",
       "path": "diagnostics.json",
-      "sha256": "aba4b502155d088bc4b03ace7a40fa767c13131c7b9657040c879788677d90af"
+      "sha256": "d4d94b9620950ce378f9425471f1e30170104b028eaa0522eafd135df80773d7"
     },
     {
       "origin": "fixtures",
@@ -256,6 +256,11 @@
       "sha256": "e7cf53d21e20a20461252891c844abf0f715993a3ce91e3c5c8f7bff5f12121c"
     },
     {
+      "origin": "ontology/source/mcp-tools.json",
+      "path": "mcp-tools.json",
+      "sha256": "ee8737341ee2a1c472555c27486e7e04c69d9711713a8a1c14800e52e50f84ae"
+    },
+    {
       "origin": "ontology/source",
       "path": "ontology-registry.json",
       "sha256": "816fd7f251035e0da81fd1c37173c78e0b1a801b1652bbcb6922b1749cd62ad1"
@@ -263,7 +268,7 @@
     {
       "origin": "ontology/source/release.json",
       "path": "release.json",
-      "sha256": "f546556c9796d71fe68b9c6cfee2968da25eb9b1781f82bce8c8f98071de1e86"
+      "sha256": "f99f11dc742b8bbbc2959deda539eefeeb59cae5e3133b1faee9385782a73ca6"
     },
     {
       "origin": "spec (frozen schema)",

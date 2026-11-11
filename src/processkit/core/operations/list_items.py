@@ -8,15 +8,21 @@ from typing import Any
 from processkit.core.kernel.result import OperationResult
 from processkit.core.ontology.selectors import SelectorError, parse_selector
 from processkit.core.operations.common import (
+    access_of,
+    cached,
     invalid_argument,
+    pinned_of,
     resolve_kind,
     result,
 )
 from processkit.core.operations.context import Context
 from processkit.core.operations.repository import open_snapshot
-from processkit.core.serving import listing
+from processkit.core.serving import assembly, listing
+from processkit.core.serving.matching import REASON_PIN
+from processkit.core.serving.profiles import pin_partition
 
 COMMAND = "get"
+TOOL = "list"
 
 
 @dataclass(frozen=True)
@@ -29,6 +35,7 @@ class ListRequest:
     limit: int | None = None
     cursor: str | None = None
     excluded: bool | None = None
+    exact: bool = False
 
 
 def run(ctx: Context, request: ListRequest) -> OperationResult:
@@ -40,7 +47,7 @@ def run(ctx: Context, request: ListRequest) -> OperationResult:
     def fail(*made) -> OperationResult:
         return result(ctx, COMMAND, diagnostics=made, snapshot=snapshot)
 
-    info, problems = resolve_kind(ctx, snapshot, request.kind)
+    info, problems = resolve_kind(ctx, snapshot, request.kind, request.exact)
     if info is None:
         return fail(*problems)
     try:
@@ -68,9 +75,12 @@ def run(ctx: Context, request: ListRequest) -> OperationResult:
         arguments["namespace"] = request.namespace
     if request.cursor is not None:
         arguments["cursor"] = request.cursor
-    arguments["excluded"] = bool(request.excluded)
-    arguments["pinnedProfiles"] = []
-    access = listing.access_digest(snapshot, ctx.access)
+    listed = bool(request.excluded)
+    pinned = pinned_of(ctx)
+    arguments["excluded"] = listed
+    arguments["pinnedProfiles"] = list(pinned)
+    granted = access_of(ctx, snapshot)
+    access = granted.digest
     position = 0
     if request.cursor is not None:
         try:
@@ -80,30 +90,50 @@ def run(ctx: Context, request: ListRequest) -> OperationResult:
         except listing.CursorError as error:
             code = "cursor-stale" if error.stale else "cursor-invalid"
             return fail(ctx.catalog.make(f"mcp-context-serving.{code}"))
-    items = listing.select(
-        snapshot, info.kind, request.namespace, selector, ctx.access
+    key = listing.cache_key(
+        ctx.release, TOOL, arguments, snapshot.generation, access
     )
-    page = items[position : position + limit]
-    following = position + limit
-    commit = snapshot.revision["commit"]
-    data = {
-        "cacheKey": listing.cache_key(
-            ctx.release, "list", arguments, snapshot.generation, access
-        ),
-        "items": [listing.entry(item, commit, snapshot.kinds) for item in page],
-        "nextCursor": (
-            listing.encode_cursor(
-                snapshot.generation, arguments, access, following
-            )
-            if following < len(items)
-            else None
-        ),
-        "excluded": {"items": []},
-    }
-    return result(
-        ctx,
-        COMMAND,
-        data=data,
-        snapshot=snapshot,
-        names=[item.typed_name() for item in page],
-    )
+
+    def build() -> OperationResult:
+        items = listing.select(
+            snapshot, info.kind, request.namespace, selector, granted
+        )
+        parts = pin_partition(items, pinned)
+        outside = {id(item) for item in parts.pin_excluded}
+        # With ``excluded`` the pin-excluded items are paged with the
+        # entries in one order and count against the limit (PK-MCP-073).
+        sequence = items if listed else list(parts.kept)
+        page = sequence[position : position + limit]
+        following = position + limit
+        shown = [item for item in page if id(item) not in outside]
+        left_out = [item for item in page if id(item) in outside]
+        commit = snapshot.revision["commit"]
+        data = {
+            "cacheKey": key,
+            "items": [
+                listing.entry(item, commit, snapshot.kinds) for item in shown
+            ],
+            "nextCursor": (
+                listing.encode_cursor(
+                    snapshot.generation, arguments, access, following
+                )
+                if following < len(sequence)
+                else None
+            ),
+            "excluded": assembly.excluded_report(
+                (),
+                [(item, REASON_PIN) for item in left_out],
+                pinned,
+                len(parts.pin_excluded),
+                listed,
+            ),
+        }
+        return result(
+            ctx,
+            COMMAND,
+            data=data,
+            snapshot=snapshot,
+            names=[item.typed_name() for item in shown],
+        )
+
+    return cached(ctx, TOOL, key, build)

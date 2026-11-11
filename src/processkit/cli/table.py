@@ -242,12 +242,11 @@ COMMANDS = (
     ),
     Command(
         "get context",
-        "processkit get context [--task T] [--profile P]... [--path PATH]...",
+        "processkit get context [--task T] [--profile P]... [--path PATH]...\n"
+        "       [--kind K]... [--level L] [--excluded]",
         "Assemble the context an agent would receive.",
         ('processkit get context --task "review a change" --profile cli',),
         ("task", "profile", "path", "kind", "level", "excluded"),
-        needs_root=False,
-        later_phase=True,
         envelope="get context",
     ),
     Command(
@@ -329,8 +328,6 @@ COMMANDS = (
         "Serve the repository over MCP.",
         ("processkit mcp serve --stdio",),
         ("stdio", "http", "listen", "profile"),
-        needs_root=False,
-        later_phase=True,
         no_global=("output",),
     ),
     Command(

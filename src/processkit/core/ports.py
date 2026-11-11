@@ -6,7 +6,7 @@ Every Protocol here has a local adapter in ``processkit.adapters`` or
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -142,6 +142,19 @@ class Interrupt(Protocol):
         ...
 
 
+PASSED = "passed"
+FAILED = "failed"
+UNAVAILABLE = "unavailable"
+
+
+@dataclass(frozen=True)
+class CheckOutcome:
+    """Outcome of one health check; ``code`` only when it failed."""
+
+    outcome: str
+    code: str | None = None
+
+
 class Upstreams(Protocol):
     """Resolves inherited items; PK1-P4 supplies the real adapter."""
 
@@ -149,10 +162,97 @@ class Upstreams(Protocol):
         """Names of declared upstreams whose data is not available."""
         ...
 
+    def health(
+        self, upstream_names: Sequence[str], lock_present: bool
+    ) -> tuple[CheckOutcome, CheckOutcome]:
+        """Outcomes of the health checks ``lock`` and
+        ``upstreams-fetched`` (mcp-context-serving@v1 ``health``)."""
+        ...
+
+
+@dataclass(frozen=True)
+class Principal:
+    """Who a request acts for, in the shape of access-control@v1
+    ``principal.schema.json``; it never holds credential material."""
+
+    user: str
+    groups: tuple[str, ...] = ()
+    authenticator: str = "local"
+
+    def to_json(self) -> dict[str, Any]:
+        return {
+            "user": self.user,
+            "groups": sorted(set(self.groups)),
+            "authenticator": self.authenticator,
+        }
+
+
+class ItemIdentity(Protocol):
+    """What an access policy sees of an item."""
+
+    @property
+    def kind(self) -> str | None: ...
+
+    @property
+    def namespace(self) -> str: ...
+
+    @property
+    def name(self) -> str | None: ...
+
+    @property
+    def valid(self) -> bool: ...
+
+
+class AccessSet(Protocol):
+    """Every (verb, kind, namespace, name) one request may read
+    (access-control@v1 ``access_set``); computed once per request."""
+
+    @property
+    def digest(self) -> str: ...
+
+    def may(self, verb: str, kind: str, namespace: str, name: str) -> bool: ...
+
 
 class AccessPolicy(Protocol):
-    """Decides what the principal may read; PK1-P5 adds Roles."""
+    """Decides what a principal may read; PK1-P5 adds Roles."""
 
-    def readable(
-        self, verb: str, kind: str, namespace: str, name: str
-    ) -> bool: ...
+    def access_set(
+        self, principal: Principal, items: Iterable[ItemIdentity]
+    ) -> AccessSet: ...
+
+
+class PinPolicy(Protocol):
+    """The profiles pinned for a principal (PK-MCP-051, PK-MCP-057)."""
+
+    def pinned_profiles(self, principal: Principal) -> tuple[str, ...]:
+        """Sorted profile names; empty when nothing is pinned."""
+        ...
+
+
+@dataclass(frozen=True)
+class Stamp:
+    """Metadata of one watched input. ``racy`` is true while the
+    metadata cannot prove that the content is unchanged (the input
+    changed too recently), so the content must be read again."""
+
+    state: Hashable
+    racy: bool = False
+
+
+class WorkingCopyProbe(Protocol):
+    """Cheap change detection from metadata, without reading content
+    (PK-MCP-092). PK1-P4 adds the upstream cache."""
+
+    def stamp(self, path: str) -> Stamp:
+        """Metadata of one file or directory."""
+        ...
+
+    def repository(self, root: str) -> Stamp:
+        """Metadata of the Git state: HEAD, its reference, the index."""
+        ...
+
+
+class Timer(Protocol):
+    def monotonic(self) -> float:
+        """Seconds of a clock that never goes backwards."""
+        ...

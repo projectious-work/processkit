@@ -1,0 +1,641 @@
+{
+  "tools": [
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Return the governance items that apply to a task: standards, processes, skills, catalogued MCP servers, decisions, and documents, matched by declared triggers, profiles, labels, and paths, each with the basis of its match. Call it at the start of every task with the task description and, when known, profiles and repository paths. Level 0 returns titles and summaries; level 1 returns the working content. Read-only.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "excluded": {
+            "default": false,
+            "type": "boolean"
+          },
+          "kinds": {
+            "items": {
+              "enum": [
+                "Standard",
+                "ProcessSpecification",
+                "Skill",
+                "MCPServer",
+                "DecisionRecord",
+                "Document"
+              ]
+            },
+            "type": "array"
+          },
+          "level": {
+            "default": 0,
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "paths": {
+            "items": {
+              "maxLength": 1024,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "profiles": {
+            "items": {
+              "pattern": "^[a-z][a-z0-9-]*$",
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "task": {
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "get_context",
+      "outputSchema": {
+        "$id": "https://schemas.projectious.work/processkit/v1/mcp-context-serving/tool-result.schema.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "structuredContent of every processkit MCP tool result (mcp-context-serving@v1 PK-MCP-058). The text content item of the result holds the same document, serialized with RFC 8785. The processkit CLI puts `data` in its envelope's data and `diagnostics` in its envelope's diagnostics (cli@v1 PK-CLI-040).",
+        "properties": {
+          "apiVersion": {
+            "const": "mcp.processkit.projectious.work/v1",
+            "description": "MCP tool contract version; equals mcpToolContractVersion of processkit version -o json."
+          },
+          "data": {
+            "description": "Tool-specific data; schema per tool in interfaces.yaml `tools`. Null when the call failed.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "diagnostics": {
+            "items": {
+              "$ref": "https://schemas.projectious.work/processkit/v1/cli/diagnostic.schema.json"
+            },
+            "type": "array"
+          },
+          "generation": {
+            "description": "Identifier of the generation the result belongs to (PK-MCP-092); null only when the working copy cannot be read.",
+            "oneOf": [
+              {
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "description": "Working-copy revision (repository-storage@v1); null only when the working copy cannot be read.",
+            "oneOf": [
+              {
+                "$ref": "https://schemas.projectious.work/processkit/v1/revision.schema.json"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tool": {
+            "enum": [
+              "get_context",
+              "list",
+              "get",
+              "explain",
+              "validate",
+              "ontology"
+            ]
+          }
+        },
+        "required": [
+          "apiVersion",
+          "tool",
+          "revision",
+          "generation",
+          "data",
+          "diagnostics"
+        ],
+        "title": "processkit MCP tool result",
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "List the items of one kind at level 0 (title and summary), ordered by namespace and name, optionally filtered by a label selector and a namespace. Results are paged: pass nextCursor as cursor to read the next page. Read-only.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "pattern": "^[A-Za-z0-9_-]{1,512}$",
+            "type": "string"
+          },
+          "excluded": {
+            "default": false,
+            "type": "boolean"
+          },
+          "kind": {
+            "pattern": "^[A-Z][A-Za-z0-9]*$",
+            "type": "string"
+          },
+          "limit": {
+            "description": "Default 50 or mcp.list-max-items when lower; at most mcp.list-max-items.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "namespace": {
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "selector": {
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "name": "list",
+      "outputSchema": {
+        "$id": "https://schemas.projectious.work/processkit/v1/mcp-context-serving/tool-result.schema.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "structuredContent of every processkit MCP tool result (mcp-context-serving@v1 PK-MCP-058). The text content item of the result holds the same document, serialized with RFC 8785. The processkit CLI puts `data` in its envelope's data and `diagnostics` in its envelope's diagnostics (cli@v1 PK-CLI-040).",
+        "properties": {
+          "apiVersion": {
+            "const": "mcp.processkit.projectious.work/v1",
+            "description": "MCP tool contract version; equals mcpToolContractVersion of processkit version -o json."
+          },
+          "data": {
+            "description": "Tool-specific data; schema per tool in interfaces.yaml `tools`. Null when the call failed.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "diagnostics": {
+            "items": {
+              "$ref": "https://schemas.projectious.work/processkit/v1/cli/diagnostic.schema.json"
+            },
+            "type": "array"
+          },
+          "generation": {
+            "description": "Identifier of the generation the result belongs to (PK-MCP-092); null only when the working copy cannot be read.",
+            "oneOf": [
+              {
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "description": "Working-copy revision (repository-storage@v1); null only when the working copy cannot be read.",
+            "oneOf": [
+              {
+                "$ref": "https://schemas.projectious.work/processkit/v1/revision.schema.json"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tool": {
+            "enum": [
+              "get_context",
+              "list",
+              "get",
+              "explain",
+              "validate",
+              "ontology"
+            ]
+          }
+        },
+        "required": [
+          "apiVersion",
+          "tool",
+          "revision",
+          "generation",
+          "data",
+          "diagnostics"
+        ],
+        "title": "processkit MCP tool result",
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Return one item by kind, name, and namespace at a disclosure level: 0 for title and summary, 1 for the working content with an index of sections, 2 with section for one section in full. The result carries the item's validation status and provenance. Read-only.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "pattern": "^[A-Z][A-Za-z0-9]*$",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              0,
+              1,
+              2
+            ]
+          },
+          "name": {
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "namespace": {
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "section": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "get",
+      "outputSchema": {
+        "$id": "https://schemas.projectious.work/processkit/v1/mcp-context-serving/tool-result.schema.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "structuredContent of every processkit MCP tool result (mcp-context-serving@v1 PK-MCP-058). The text content item of the result holds the same document, serialized with RFC 8785. The processkit CLI puts `data` in its envelope's data and `diagnostics` in its envelope's diagnostics (cli@v1 PK-CLI-040).",
+        "properties": {
+          "apiVersion": {
+            "const": "mcp.processkit.projectious.work/v1",
+            "description": "MCP tool contract version; equals mcpToolContractVersion of processkit version -o json."
+          },
+          "data": {
+            "description": "Tool-specific data; schema per tool in interfaces.yaml `tools`. Null when the call failed.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "diagnostics": {
+            "items": {
+              "$ref": "https://schemas.projectious.work/processkit/v1/cli/diagnostic.schema.json"
+            },
+            "type": "array"
+          },
+          "generation": {
+            "description": "Identifier of the generation the result belongs to (PK-MCP-092); null only when the working copy cannot be read.",
+            "oneOf": [
+              {
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "description": "Working-copy revision (repository-storage@v1); null only when the working copy cannot be read.",
+            "oneOf": [
+              {
+                "$ref": "https://schemas.projectious.work/processkit/v1/revision.schema.json"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tool": {
+            "enum": [
+              "get_context",
+              "list",
+              "get",
+              "explain",
+              "validate",
+              "ontology"
+            ]
+          }
+        },
+        "required": [
+          "apiVersion",
+          "tool",
+          "revision",
+          "generation",
+          "data",
+          "diagnostics"
+        ],
+        "title": "processkit MCP tool result",
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Explain why an item applies: the item at level 0 with its provenance and validation status, its declared profiles, labels, and triggers, whether it is always on, and whether it is within the pinned profiles of this server. Read-only.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "pattern": "^[A-Z][A-Za-z0-9]*$",
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "namespace": {
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "explain",
+      "outputSchema": {
+        "$id": "https://schemas.projectious.work/processkit/v1/mcp-context-serving/tool-result.schema.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "structuredContent of every processkit MCP tool result (mcp-context-serving@v1 PK-MCP-058). The text content item of the result holds the same document, serialized with RFC 8785. The processkit CLI puts `data` in its envelope's data and `diagnostics` in its envelope's diagnostics (cli@v1 PK-CLI-040).",
+        "properties": {
+          "apiVersion": {
+            "const": "mcp.processkit.projectious.work/v1",
+            "description": "MCP tool contract version; equals mcpToolContractVersion of processkit version -o json."
+          },
+          "data": {
+            "description": "Tool-specific data; schema per tool in interfaces.yaml `tools`. Null when the call failed.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "diagnostics": {
+            "items": {
+              "$ref": "https://schemas.projectious.work/processkit/v1/cli/diagnostic.schema.json"
+            },
+            "type": "array"
+          },
+          "generation": {
+            "description": "Identifier of the generation the result belongs to (PK-MCP-092); null only when the working copy cannot be read.",
+            "oneOf": [
+              {
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "description": "Working-copy revision (repository-storage@v1); null only when the working copy cannot be read.",
+            "oneOf": [
+              {
+                "$ref": "https://schemas.projectious.work/processkit/v1/revision.schema.json"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tool": {
+            "enum": [
+              "get_context",
+              "list",
+              "get",
+              "explain",
+              "validate",
+              "ontology"
+            ]
+          }
+        },
+        "required": [
+          "apiVersion",
+          "tool",
+          "revision",
+          "generation",
+          "data",
+          "diagnostics"
+        ],
+        "title": "processkit MCP tool result",
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Validate draft content of one kind, passed as the complete draft text, against the published schemas and rules. Returns the outcome valid or invalid and the diagnostics of the draft. Nothing is written.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "description": "Complete draft text (content-kinds@v1 draft content).",
+            "type": "string"
+          },
+          "kind": {
+            "pattern": "^[A-Z][A-Za-z0-9]*$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "content"
+        ],
+        "type": "object"
+      },
+      "name": "validate",
+      "outputSchema": {
+        "$id": "https://schemas.projectious.work/processkit/v1/mcp-context-serving/tool-result.schema.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "structuredContent of every processkit MCP tool result (mcp-context-serving@v1 PK-MCP-058). The text content item of the result holds the same document, serialized with RFC 8785. The processkit CLI puts `data` in its envelope's data and `diagnostics` in its envelope's diagnostics (cli@v1 PK-CLI-040).",
+        "properties": {
+          "apiVersion": {
+            "const": "mcp.processkit.projectious.work/v1",
+            "description": "MCP tool contract version; equals mcpToolContractVersion of processkit version -o json."
+          },
+          "data": {
+            "description": "Tool-specific data; schema per tool in interfaces.yaml `tools`. Null when the call failed.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "diagnostics": {
+            "items": {
+              "$ref": "https://schemas.projectious.work/processkit/v1/cli/diagnostic.schema.json"
+            },
+            "type": "array"
+          },
+          "generation": {
+            "description": "Identifier of the generation the result belongs to (PK-MCP-092); null only when the working copy cannot be read.",
+            "oneOf": [
+              {
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "description": "Working-copy revision (repository-storage@v1); null only when the working copy cannot be read.",
+            "oneOf": [
+              {
+                "$ref": "https://schemas.projectious.work/processkit/v1/revision.schema.json"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tool": {
+            "enum": [
+              "get_context",
+              "list",
+              "get",
+              "explain",
+              "validate",
+              "ontology"
+            ]
+          }
+        },
+        "required": [
+          "apiVersion",
+          "tool",
+          "revision",
+          "generation",
+          "data",
+          "diagnostics"
+        ],
+        "title": "processkit MCP tool result",
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Return the published ontology registry, or one concept of it by name, including the concepts a repository adds with ontology extensions. Read-only.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "concept": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "ontology",
+      "outputSchema": {
+        "$id": "https://schemas.projectious.work/processkit/v1/mcp-context-serving/tool-result.schema.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "structuredContent of every processkit MCP tool result (mcp-context-serving@v1 PK-MCP-058). The text content item of the result holds the same document, serialized with RFC 8785. The processkit CLI puts `data` in its envelope's data and `diagnostics` in its envelope's diagnostics (cli@v1 PK-CLI-040).",
+        "properties": {
+          "apiVersion": {
+            "const": "mcp.processkit.projectious.work/v1",
+            "description": "MCP tool contract version; equals mcpToolContractVersion of processkit version -o json."
+          },
+          "data": {
+            "description": "Tool-specific data; schema per tool in interfaces.yaml `tools`. Null when the call failed.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "diagnostics": {
+            "items": {
+              "$ref": "https://schemas.projectious.work/processkit/v1/cli/diagnostic.schema.json"
+            },
+            "type": "array"
+          },
+          "generation": {
+            "description": "Identifier of the generation the result belongs to (PK-MCP-092); null only when the working copy cannot be read.",
+            "oneOf": [
+              {
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "description": "Working-copy revision (repository-storage@v1); null only when the working copy cannot be read.",
+            "oneOf": [
+              {
+                "$ref": "https://schemas.projectious.work/processkit/v1/revision.schema.json"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tool": {
+            "enum": [
+              "get_context",
+              "list",
+              "get",
+              "explain",
+              "validate",
+              "ontology"
+            ]
+          }
+        },
+        "required": [
+          "apiVersion",
+          "tool",
+          "revision",
+          "generation",
+          "data",
+          "diagnostics"
+        ],
+        "title": "processkit MCP tool result",
+        "type": "object"
+      }
+    }
+  ]
+}

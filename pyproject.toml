@@ -15,6 +15,7 @@ processkit = "processkit.__main__:main"
 
 [dependency-groups]
 dev = [
+  "mcp>=1.12",
   "pytest>=8.0",
   "ruff>=0.6",
 ]

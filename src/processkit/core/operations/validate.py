@@ -28,6 +28,7 @@ class ValidateRequest:
     namespace: str | None = None
     files: tuple[str, ...] = ()
     draft: bytes | None = None
+    exact: bool = False
 
 
 def run(ctx: Context, request: ValidateRequest) -> OperationResult:
@@ -79,7 +80,10 @@ def _draft(ctx: Context, request: ValidateRequest) -> OperationResult:
     kinds = opened.snapshot.kinds
     info = None
     if request.kind is not None:
-        info = kinds.resolve(request.kind)
+        if request.exact:
+            info = kinds.get(request.kind)
+        else:
+            info = kinds.resolve(request.kind)
         if info is None:
             made = catalog.make("content-kinds.unknown-kind", kind=request.kind)
             return result(
