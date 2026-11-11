@@ -501,6 +501,186 @@
       "scope": "item",
       "severity": "error"
     },
+    "inheritance.conflict": {
+      "category": "validation",
+      "fix": "Declare spec.overrides, or rename the local item.",
+      "message": "The local item {item} has the identity of an inherited item and declares no override.",
+      "nextAction": "fix-content",
+      "owner": "inheritance@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "inheritance.digest-mismatch": {
+      "category": "environment",
+      "fix": "Restore the lock from Git; if the lock is right, the source was changed.",
+      "message": "The content of upstream {upstream} does not match its locked content digest.",
+      "nextAction": "fix-content",
+      "owner": "inheritance@v1",
+      "scope": "upstream",
+      "severity": "error"
+    },
+    "inheritance.import-unknown-upstream": {
+      "category": "validation",
+      "fix": "Correct inheritance.import-access-rules in the operator configuration.",
+      "message": "The lock has no entry {upstream}; no access rules are imported for it.",
+      "nextAction": "fix-configuration",
+      "owner": "inheritance@v1",
+      "scope": "configuration",
+      "severity": "warning"
+    },
+    "inheritance.lock-invalid": {
+      "category": "validation",
+      "fix": "Restore the lock from Git, or remove it and run processkit lock.",
+      "message": "processkit.lock is not a valid lock: {reason}.",
+      "nextAction": "fix-content",
+      "owner": "inheritance@v1",
+      "scope": "file",
+      "severity": "error"
+    },
+    "inheritance.lock-outdated": {
+      "category": "validation",
+      "fix": "Run processkit fetch, then processkit lock.",
+      "message": "processkit.lock does not match the declared upstreams.",
+      "nextAction": "run-fetch",
+      "owner": "inheritance@v1",
+      "scope": "file",
+      "severity": "warning"
+    },
+    "inheritance.override-final-item": {
+      "category": "validation",
+      "fix": "Remove the override.",
+      "message": "The inherited item {item} is final and cannot be overridden.",
+      "nextAction": "fix-content",
+      "owner": "inheritance@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "inheritance.override-final-rule": {
+      "category": "validation",
+      "fix": "Keep the rule exactly as the upstream item states it.",
+      "message": "The override changes the final rule {rule}.",
+      "nextAction": "fix-content",
+      "owner": "inheritance@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "inheritance.override-name-mismatch": {
+      "category": "validation",
+      "fix": "Set spec.overrides.name to the item's own name.",
+      "message": "spec.overrides.name is {name}, not the item's own name.",
+      "nextAction": "fix-content",
+      "owner": "inheritance@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "inheritance.override-stale": {
+      "category": "validation",
+      "fix": "Review the upstream change and update spec.overrides.version.",
+      "message": "The override names version {overrideVersion}, but the upstream item has version {upstreamVersion}.",
+      "nextAction": "fix-content",
+      "owner": "inheritance@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "inheritance.override-target-not-found": {
+      "category": "validation",
+      "fix": "Name the declared upstream that provides the item.",
+      "message": "The upstream {upstream} does not provide the item {item}.",
+      "nextAction": "fix-content",
+      "owner": "inheritance@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "inheritance.previous-lock-unavailable": {
+      "category": "validation",
+      "fix": "Run processkit fetch before processkit lock to compare with the current lock.",
+      "message": "A commit of the current lock entry {upstream} is not in the local cache; its items count as absent.",
+      "nextAction": "run-fetch",
+      "owner": "inheritance@v1",
+      "scope": "upstream",
+      "severity": "warning"
+    },
+    "inheritance.restricted-unknown-item": {
+      "category": "validation",
+      "fix": "Correct the list restricted of [downstream].",
+      "message": "The restricted name {item} names no local item.",
+      "nextAction": "fix-configuration",
+      "owner": "inheritance@v1",
+      "scope": "configuration",
+      "severity": "warning"
+    },
+    "inheritance.unknown-upstream": {
+      "category": "usage",
+      "fix": "Name an upstream that processkit.toml declares.",
+      "message": "{upstream} is not a declared upstream.",
+      "nextAction": "fix-invocation",
+      "owner": "inheritance@v1",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "inheritance.upstream-invalid": {
+      "category": "validation",
+      "fix": "Correct the upstream repository, then run processkit fetch and processkit lock --update.",
+      "message": "The upstream {upstream} is not valid: {code}.",
+      "nextAction": "fix-content",
+      "owner": "inheritance@v1",
+      "scope": "upstream",
+      "severity": "error"
+    },
+    "inheritance.upstream-lock-invalid": {
+      "category": "validation",
+      "fix": "In that upstream, run processkit fetch and processkit lock, and commit the lock.",
+      "message": "The lock of upstream {upstream} cannot be used: {reason}.",
+      "nextAction": "fix-content",
+      "owner": "inheritance@v1",
+      "scope": "upstream",
+      "severity": "error"
+    },
+    "inheritance.upstream-missing": {
+      "category": "environment",
+      "fix": "Correct the ref of the upstream in processkit.toml.",
+      "message": "The {what} of upstream {upstream} does not exist at its source.",
+      "nextAction": "fix-configuration",
+      "owner": "inheritance@v1",
+      "scope": "upstream",
+      "severity": "error"
+    },
+    "inheritance.upstream-unreachable": {
+      "category": "environment",
+      "fix": "Check the source and the network, then run processkit fetch again.",
+      "message": "The source of upstream {upstream} cannot be reached or read ({reason}).",
+      "nextAction": "rerun",
+      "owner": "inheritance@v1",
+      "scope": "upstream",
+      "severity": "error"
+    },
+    "inheritance.winner-invalid": {
+      "category": "validation",
+      "fix": "Name one declared upstream that provides the item, once.",
+      "message": "The winner for {item} is not valid: {reason}.",
+      "nextAction": "fix-configuration",
+      "owner": "inheritance@v1",
+      "scope": "configuration",
+      "severity": "error"
+    },
+    "inheritance.winner-missing": {
+      "category": "validation",
+      "fix": "Declare a [[winner]] for the item in processkit.toml.",
+      "message": "The upstreams {upstreams} provide different items {item} and no winner is declared.",
+      "nextAction": "fix-configuration",
+      "owner": "inheritance@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "inheritance.winner-unused": {
+      "category": "validation",
+      "fix": "Remove the [[winner]] table.",
+      "message": "The winner for {item} is not needed: fewer than two upstreams provide the item.",
+      "nextAction": "fix-configuration",
+      "owner": "inheritance@v1",
+      "scope": "configuration",
+      "severity": "warning"
+    },
     "mcp-context-serving.concurrency-limit": {
       "category": "environment",
       "fix": "Repeat the request later.",

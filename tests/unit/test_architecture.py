@@ -49,10 +49,17 @@ CORE_ORDER = [
     "repository",
     "validation",
     "kinds",
+    "inheritance",
     "serving",
     "writes",
     "operations",
 ]
+
+
+# The only modules that start a process: the read-only Git adapter of
+# PK1-P2 and the fetch adapter of PK1-P4 (plan section 4.1).
+SUBPROCESS_MODULES = {"adapters/git_cli.py", "adapters/git_fetch.py"}
+FETCH_ADAPTER = "processkit.adapters.git_fetch"
 
 
 def imports_of(source: str) -> set[str]:
@@ -110,8 +117,9 @@ def test_no_module_imports_a_network_module() -> None:
 
 @pytest.mark.req("PK-ARCH-011", "PK-SEC-003")
 def test_subprocess_only_in_the_git_adapter() -> None:
+    assert hits(imports_of("import subprocess"), {"subprocess"})
     for path in modules():
-        if path.name == "git_cli.py":
+        if relative(path) in SUBPROCESS_MODULES:
             continue
         assert not hits(imports_of(path.read_text("utf-8")), {"subprocess"})
 
@@ -239,3 +247,64 @@ def test_only_the_write_pipeline_writes_files() -> None:
             and node.func.attr == "write_atomic"
         ]
         assert not calls, name
+
+
+# -- PK1-P4: inheritance (plan section 4.1, invariant I-25) ------------
+
+
+def test_detects_an_import_of_the_fetch_adapter() -> None:
+    found = imports_of("from processkit.adapters.git_fetch import GitFetcher")
+    assert hits(found, {FETCH_ADAPTER})
+    found = imports_of("from processkit.adapters import git_fetch")
+    assert hits(found, {FETCH_ADAPTER})
+
+
+@pytest.mark.req("PK-INH-003", "PK-SEC-005", "PK-SEC-018", "PK-CLI-044")
+def test_only_the_cli_composition_root_imports_the_fetch_adapter() -> None:
+    """No read operation, no ``lock``, and nothing reachable from the
+    MCP adapter can reach a Git source (I-25)."""
+    for path in modules():
+        name = relative(path)
+        if name in ("cli/main.py", "adapters/git_fetch.py"):
+            continue
+        found = imports_of(path.read_text("utf-8"))
+        assert not hits(found, {FETCH_ADAPTER}), name
+
+
+@pytest.mark.req("PK-INH-003", "PK-SEC-018")
+def test_only_the_fetch_operation_names_the_fetcher_port() -> None:
+    for path in (SRC / "core").rglob("*.py"):
+        name = relative(path)
+        if name in ("core/ports.py", "core/operations/fetch.py"):
+            continue
+        assert "UpstreamFetcher" not in path.read_text("utf-8"), name
+
+
+@pytest.mark.req("PK-STORE-003")
+def test_only_the_fetch_operation_writes_the_cache() -> None:
+    """Invariant I-32: the write side of ``UpstreamCache``."""
+    writes = {"stage", "put_resolution", "drop", "clean"}
+    for path in (SRC / "core").rglob("*.py"):
+        name = relative(path)
+        if name in ("core/ports.py", "core/operations/fetch.py"):
+            continue
+        tree = ast.parse(path.read_text("utf-8"))
+        used = {
+            node.func.attr
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "cache"
+        }
+        assert not used & writes, name
+
+
+@pytest.mark.req("PK-ARCH-010")
+def test_nothing_below_serving_imports_the_inheritance_package() -> None:
+    below = CORE_ORDER[: CORE_ORDER.index("inheritance")]
+    for path in (SRC / "core").rglob("*.py"):
+        if core_package(path) not in below:
+            continue
+        found = imports_of(path.read_text("utf-8"))
+        assert not hits(found, {"processkit.core.inheritance"}), path

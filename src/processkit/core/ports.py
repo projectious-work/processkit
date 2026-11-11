@@ -7,6 +7,7 @@ Every Protocol here has a local adapter in ``processkit.adapters`` or
 from __future__ import annotations
 
 from collections.abc import Hashable, Iterable, Mapping, Sequence
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -155,18 +156,138 @@ class CheckOutcome:
     code: str | None = None
 
 
+FILE_ENTRY = "file"
+EXECUTABLE_ENTRY = "executable"
+SYMLINK_ENTRY = "symlink"
+UNREACHABLE = "unreachable"
+MISSING = "missing"
+TOO_LARGE = "limit"
+
+
+@dataclass(frozen=True)
+class TreeEntry:
+    """One file or symbolic link of an upstream commit. ``path`` is the
+    path from the tree root as bytes; ``sha256`` is the lowercase hex
+    digest of the blob (of the target for a link); ``stored`` is false
+    when the blob is not kept in the cache."""
+
+    path: bytes
+    type: str
+    sha256: str
+    size: int
+    stored: bool = True
+
+
+@dataclass(frozen=True)
+class CommitRecord:
+    """What the cache knows about one stored commit: the content
+    digest computed when it was stored, and its tree."""
+
+    commit: str
+    object_format: str
+    digest: str
+    entries: tuple[TreeEntry, ...]
+
+
+class FetchFailure(Exception):
+    """A typed failure of the fetcher: ``kind`` is ``UNREACHABLE``,
+    ``MISSING``, or ``TOO_LARGE``; ``reason`` is a fixed word, never
+    output of Git."""
+
+    def __init__(self, kind: str, reason: str = "") -> None:
+        super().__init__(kind)
+        self.kind = kind
+        self.reason = reason
+
+
+class StagedCommit(Protocol):
+    """A commit that is being stored; invisible until sealed."""
+
+    def add(self, chunks: Iterable[bytes]) -> int:
+        """Store one blob; return its number within the staged commit."""
+        ...
+
+    def seal(self, record: CommitRecord, blobs: Mapping[int, str]) -> None:
+        """Publish the commit: the numbered blobs under their SHA-256
+        names first, the manifest last."""
+        ...
+
+    def discard(self) -> None:
+        """Remove everything staged."""
+        ...
+
+
+class UpstreamCache(Protocol):
+    """The local cache of fetched upstream commits (PK-STORE-003).
+    Only ``processkit fetch`` calls the write side."""
+
+    def resolution(self, source: str, ref: str) -> str | None:
+        """The commit the latest fetch stored for ``source`` and
+        ``ref`` (PK-INH-042)."""
+        ...
+
+    def record(self, source: str, commit: str) -> CommitRecord | None:
+        """The stored commit, or None when it is absent or damaged."""
+        ...
+
+    def blob(self, sha256: str, limit: int) -> bytes:
+        """At most ``limit + 1`` bytes of a stored blob; ``OSError``
+        when it is absent."""
+        ...
+
+    def paths(self, source: str, commit: str | None = None) -> list[str]:
+        """Repository-relative cache files a result depends on."""
+        ...
+
+    def clean(self) -> None:
+        """Remove what an interrupted fetch run left behind."""
+        ...
+
+    def stage(self, source: str, commit: str) -> StagedCommit: ...
+
+    def put_resolution(self, source: str, ref: str, commit: str) -> None: ...
+
+    def drop(self, source: str, commit: str) -> None: ...
+
+
 class Upstreams(Protocol):
-    """Resolves inherited items; PK1-P4 supplies the real adapter."""
+    """Opens the upstream cache of a repository. Reads go through the
+    given filesystem, so a serving snapshot stamps what it read."""
+
+    def cache(self, fs: FileSystem, root: str) -> UpstreamCache: ...
 
     def missing(self, upstream_names: Sequence[str]) -> list[str]:
-        """Names of declared upstreams whose data is not available."""
+        """Interim (PK1-P2): names without data; removed in wave 4."""
         ...
 
     def health(
         self, upstream_names: Sequence[str], lock_present: bool
     ) -> tuple[CheckOutcome, CheckOutcome]:
-        """Outcomes of the health checks ``lock`` and
-        ``upstreams-fetched`` (mcp-context-serving@v1 ``health``)."""
+        """Interim (PK1-P3): removed in wave 4."""
+        ...
+
+
+ExportedBlob = tuple[bytes, str, int, Iterable[bytes]]
+
+
+class UpstreamFetcher(Protocol):
+    """Reaches Git sources; only ``processkit fetch`` holds one
+    (PK-INH-003, PK-SEC-005). Failures raise ``FetchFailure``."""
+
+    def probe(self) -> None:
+        """Check that a supported ``git`` program exists."""
+        ...
+
+    def list_refs(self, source: str, names: Sequence[str]) -> dict[str, str]:
+        """Advertised references among ``names`` (and their peeled
+        ``^{}`` forms) with their object IDs."""
+        ...
+
+    def export(
+        self, source: str, commit: str
+    ) -> AbstractContextManager[Iterable[ExportedBlob]]:
+        """The tree of ``commit`` as (path, type, size, chunks); every
+        chunk iterator is consumed before the next entry is taken."""
         ...
 
 

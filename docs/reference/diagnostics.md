@@ -63,6 +63,26 @@ the exit code; see [exit codes](exit-codes.md).
 | `content-kinds.unknown-section` | usage | error | item | fix-invocation | content-kinds@v1 |
 | `content-kinds.upstream-not-catalogued` | validation | warning | item | fix-content | content-kinds@v1 |
 | `content-kinds.upstreams-not-allowed` | validation | error | item | fix-content | content-kinds@v1 |
+| `inheritance.conflict` | validation | error | item | fix-content | inheritance@v1 |
+| `inheritance.digest-mismatch` | environment | error | upstream | fix-content | inheritance@v1 |
+| `inheritance.import-unknown-upstream` | validation | warning | configuration | fix-configuration | inheritance@v1 |
+| `inheritance.lock-invalid` | validation | error | file | fix-content | inheritance@v1 |
+| `inheritance.lock-outdated` | validation | warning | file | run-fetch | inheritance@v1 |
+| `inheritance.override-final-item` | validation | error | item | fix-content | inheritance@v1 |
+| `inheritance.override-final-rule` | validation | error | item | fix-content | inheritance@v1 |
+| `inheritance.override-name-mismatch` | validation | error | item | fix-content | inheritance@v1 |
+| `inheritance.override-stale` | validation | error | item | fix-content | inheritance@v1 |
+| `inheritance.override-target-not-found` | validation | error | item | fix-content | inheritance@v1 |
+| `inheritance.previous-lock-unavailable` | validation | warning | upstream | run-fetch | inheritance@v1 |
+| `inheritance.restricted-unknown-item` | validation | warning | configuration | fix-configuration | inheritance@v1 |
+| `inheritance.unknown-upstream` | usage | error | invocation | fix-invocation | inheritance@v1 |
+| `inheritance.upstream-invalid` | validation | error | upstream | fix-content | inheritance@v1 |
+| `inheritance.upstream-lock-invalid` | validation | error | upstream | fix-content | inheritance@v1 |
+| `inheritance.upstream-missing` | environment | error | upstream | fix-configuration | inheritance@v1 |
+| `inheritance.upstream-unreachable` | environment | error | upstream | rerun | inheritance@v1 |
+| `inheritance.winner-invalid` | validation | error | configuration | fix-configuration | inheritance@v1 |
+| `inheritance.winner-missing` | validation | error | item | fix-configuration | inheritance@v1 |
+| `inheritance.winner-unused` | validation | warning | configuration | fix-configuration | inheritance@v1 |
 | `mcp-context-serving.concurrency-limit` | environment | error | server | rerun | mcp-context-serving@v1 |
 | `mcp-context-serving.cursor-invalid` | usage | error | invocation | fix-invocation | mcp-context-serving@v1 (consumed) |
 | `mcp-context-serving.cursor-stale` | usage | error | invocation | rerun | mcp-context-serving@v1 (consumed) |
