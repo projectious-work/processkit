@@ -1,0 +1,10 @@
+{
+  "apiVersion": "cli.processkit.projectious.work/v1",
+  "command": "mcp serve",
+  "data": null,
+  "diagnostics": [],
+  "kind": "Result",
+  "outcome": "succeeded",
+  "revision": null,
+  "root": null
+}

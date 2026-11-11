@@ -1,0 +1,10 @@
+{
+  "category": "validation",
+  "code": "ontology.unknown-field",
+  "file": "a.json",
+  "fix": "Remove the field or correct its name.",
+  "nextAction": "fix-content",
+  "pointer": "/spec/x",
+  "scope": "item",
+  "severity": "error"
+}

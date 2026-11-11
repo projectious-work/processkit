@@ -1,0 +1,10 @@
+{
+  "apiVersion": "cli.processkit.projectious.work/v2",
+  "command": "get",
+  "data": null,
+  "diagnostics": [],
+  "kind": "Result",
+  "outcome": "succeeded",
+  "revision": null,
+  "root": null
+}

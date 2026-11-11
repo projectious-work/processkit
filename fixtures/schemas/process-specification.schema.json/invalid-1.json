@@ -1,0 +1,34 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "ProcessSpecification",
+  "metadata": {
+    "labels": {
+      "area": "delivery"
+    },
+    "name": "ticket-handling"
+  },
+  "spec": {
+    "applicability": {
+      "profiles": [
+        "*"
+      ]
+    },
+    "decisions": [
+      "trunk-based"
+    ],
+    "instanceSystem": {
+      "mcpServer": "MCPServer/issue-tracker",
+      "title": "Issue tracker"
+    },
+    "owner": "Engineering leads",
+    "status": "active",
+    "summary": "How a ticket moves from intake to closure: a triager triages it, a developer implements it, and a review gate closes it.",
+    "title": "Ticket handling",
+    "triggers": [
+      "Working on a ticket from the issue tracker",
+      "Triaging or closing a ticket"
+    ],
+    "version": "1.0.0",
+    "workItemType": "ticket"
+  }
+}

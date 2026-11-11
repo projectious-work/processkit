@@ -103,7 +103,7 @@ def test_git_reader_facts_and_no_state_change(repo: Path) -> None:
     assert status.untracked == {"sub/new.txt"}
     assert status.unstaged == {"README.md"}
     assert status.staged == {"staged.txt"}
-    assert status.ignored == {"ignored.txt"}
+    assert status.ignored == frozenset()
     only = reader.status(str(repo), ["ignored.txt", ".gitignore"])
     assert only.dirty("ignored.txt") and not only.dirty(".gitignore")
     assert not reader.status(str(repo), []).all_paths()

@@ -68,12 +68,12 @@ class GitCli:
             "--porcelain=v1",
             "-z",
             "--untracked-files=all",
-            "--ignored=matching",
             "--no-renames",
         ]
         if paths is not None:
             if not paths:
                 return GitStatus(*(frozenset() for _ in range(4)))
+            args.append("--ignored=matching")
             args += ["--", *[f":(literal){path}" for path in paths]]
         out = self._run(root, *args) or b""
         untracked, staged, unstaged, ignored = set(), set(), set(), set()

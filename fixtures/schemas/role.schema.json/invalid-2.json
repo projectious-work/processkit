@@ -1,0 +1,22 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Role",
+  "metadata": {
+    "name": "reader"
+  },
+  "spec": {
+    "access": [
+      {
+        "kinds": [
+          "*"
+        ],
+        "verbs": [
+          "get"
+        ]
+      }
+    ],
+    "responsibilities": [
+      "Acts as reader."
+    ]
+  }
+}
