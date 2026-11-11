@@ -123,11 +123,13 @@ def test_api_resources_lists_the_registry(cli, git, repo):
     env = h.envelope(result, command="api-resources", rc=0)
     h.check_schema(env["data"], "ontology",
                    "ontology-registry.schema.json")
+    # The concepts are the 90 inventory concepts (ontology@v1 J1); the
+    # content kind Standard is a composition over Policy, not a concept.
     names = {c["name"] for c in env["data"]["concepts"]}
-    assert {"Standard", "Policy"} <= names
+    assert "Policy" in names
     text = cli("api-resources", cwd=repo)
     assert text.returncode == 0
-    for token in ("Standard", "standards", "std"):
+    for token in ("Policy", "standards", "std"):
         assert token in text.stdout
 
 
@@ -218,8 +220,10 @@ def test_selector_filters_the_list(cli, git, repo, option):
 @pytest.mark.req("PK-CLI-051", "PK-CLI-050", "PK-CONT-020", "cli/J13")
 def test_journey_13_create_in_a_namespace(cli, git, repo):
     h.rule_repo(cli, git, repo)
-    first = cli("create", "container", "team-a", "--yes", cwd=repo)
-    assert first.returncode == 0, first.stderr
+    # Interim reading E-01: no Container template is published, so the
+    # Container of step 1 is arranged with a file write.
+    path = h.write_item(repo, h.container("team-a"))
+    assert path == repo / "context/ontology/containers/team-a.json"
     second = cli("create", "standard", "team-rule", "-n", "team-a",
                  "--yes", "-o", "json", cwd=repo)
     env = h.envelope(second, command="create", rc=0)
@@ -232,6 +236,17 @@ def test_journey_13_create_in_a_namespace(cli, git, repo):
     result = cli("get", "standards", "-A", "-o", "name", cwd=repo)
     assert result.stdout.splitlines() == [
         "Standard/root/example-rule", "Standard/team-a/team-rule"]
+
+
+@pytest.mark.req("PK-CONT-020")
+def test_create_container_has_no_template(cli, git, repo):
+    """Interim reading E-01: ontology@v1 publishes no Container
+    template."""
+    h.rule_repo(cli, git, repo)
+    result = cli("create", "container", "team-a", "--yes", "-o", "json",
+                 cwd=repo)
+    h.expect_error(result, "content-kinds.no-template", 2)
+    assert not (repo / "context/ontology/containers/team-a.json").exists()
 
 
 @pytest.mark.req("PK-CLI-051", "PK-CLI-050", "cli/J13")

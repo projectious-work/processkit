@@ -21,6 +21,11 @@ verify, or verify only in part, has a row here. Reasons:
 - **harness** — black-box observable, but needs a capability the shared
   harness lacks.
 - **platform** — platform-specific.
+- **contract defect, pending ontology@v2 / cli@v2** — the step
+  contradicts an interim reading of the integration owner (N-03: declared
+  locations are flat, and the same kind and name in any namespace is
+  `ontology.duplicate-name`; E-01: no Container template), which counts
+  as the contract until a new specification version is released.
 
 ## Requirements not tested
 
@@ -67,6 +72,7 @@ verify, or verify only in part, has a row here. Reasons:
 |---|---|---|
 | PK-PROD-003, PK-MODEL-003 | The MCP side (`validate`, `list`) of J2. | P3 |
 | PK-MODEL-001, PK-MODEL-005 | The published file `ontology-registry.json` and the release gate; only the `api-resources` data is tested. | release |
+| PK-MODEL-010 | "Stable across file moves": with flat locations (N-03) no move within a location keeps the file name stem. Uniqueness "within its namespace": under N-03 the same kind and name in another namespace is a duplicate, and that reading is what is tested. | contract defect, pending ontology@v2 / cli@v2 |
 | PK-MODEL-020 | Relation-type declarations beyond J10 (direction, inverse, validity bounds). | component |
 | PK-MODEL-021, PK-MODEL-023, PK-MODEL-071 | References to inherited items; the warning severity of an unresolved optional reference (no field with that property is identified by the three specifications). | P4 |
 | PK-MODEL-041 | An inheriting repository using an upstream extension (J8 step 6). | P4 |
@@ -100,6 +106,8 @@ verify, or verify only in part, has a row here. Reasons:
 |---|---|---|
 | ontology/J1 | 4, and the MCP half of 5 | P3 |
 | ontology/J2 | 2, and the MCP half of 3 | P3 |
+| ontology/J3 | 2, second half (the same name in another Container is valid); the test asserts `ontology.duplicate-name` instead (N-03) | contract defect, pending ontology@v2 / cli@v2 |
+| ontology/J3 | 3 (move the file to another path within the declared standards location) | contract defect, pending ontology@v2 / cli@v2 |
 | ontology/J4 | the MCP half of 2 and 7 | P3 |
 | ontology/J4 | 12 | P4 |
 | ontology/J5 | every MCP `list` call | P3 |
