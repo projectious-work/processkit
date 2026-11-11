@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from processkit.core.config.project import FILE_NAME
 from processkit.core.kernel.diagnostics import Diagnostic
+from processkit.core.kernel.digest import sha256_digest
 from processkit.core.kernel.result import OperationResult
 from processkit.core.operations.common import result
 from processkit.core.operations.context import Context
@@ -83,7 +85,8 @@ def run(ctx: Context, request: FormatRequest) -> OperationResult:
         for path in _targets(item):
             data, problem = loader.read(path, item.location_kind == "Document")
             if data is None:
-                found.append(problem)
+                unread = item.doc is None and item.diagnostics
+                found += item.diagnostics if unread else [problem]
                 continue
             try:
                 contents[path] = formatted(
@@ -105,6 +108,7 @@ def run(ctx: Context, request: FormatRequest) -> OperationResult:
         root=snapshot.root,
         release=ctx.release,
         contents=contents,
+        inputs={FILE_NAME: sha256_digest(ctx.project_bytes or b"")},
     )
     written = write(ctx, plan, request.dry_run, request.yes)
     names = list(

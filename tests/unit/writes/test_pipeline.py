@@ -271,3 +271,31 @@ def test_a_defect_while_writing_keeps_the_change_report() -> None:
     done, _ = run(fs, git, plan_of(fs), yes=True)
     assert codes(done) == [("cli.internal-error", "error")]
     assert [c.path for c in done.changes] == ["a.json"]
+
+
+@pytest.mark.req("PK-STORE-013", "PK-CLI-013", "PK-CLI-035")
+def test_containment_is_checked_again_after_confirmation() -> None:
+    for swap in (
+        lambda fs: fs.link("/repo/b", "/outside"),
+        lambda fs: fs.put("/repo/b/.git", "gitdir: x"),
+    ):
+        fs, git = setup()
+        fs.mkdir("/outside")
+        confirmer = FakeConfirmer(CONFIRMED)
+        confirmer.on_confirm = lambda fs=fs, swap=swap: swap(fs)
+        done, _ = run(fs, git, plan_of(fs), confirmer=confirmer)
+        assert len(done.diagnostics) == 1 and done.diagnostics[0].is_error
+        assert done.diagnostics[0].code in (
+            "storage.symlink-escape",
+            "storage.undeclared-path",
+        )
+        assert fs.written == [] and done.changes == []
+    fs, git = setup()
+    fs.mkdir("/outside")
+    fs.before_write = lambda path: (
+        fs.link("/repo/b", "/outside") if path.endswith("a.json") else None
+    )
+    done, _ = run(fs, git, plan_of(fs), yes=True)
+    assert codes(done) == [("storage.symlink-escape", "error")]
+    assert fs.written == ["/repo/a.json"]
+    assert [c.path for c in done.changes] == ["a.json"]

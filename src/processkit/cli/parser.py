@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from processkit.cli import table
+from processkit.core.paths import is_utf8, printable
 
 STDIN = "-"
 
@@ -46,13 +47,21 @@ class Parsed:
             self.error = (code, facts)
 
 
-def _tokens(argv: list[str], parsed: Parsed) -> None:
+def _tokens(argv: list[str], parsed: Parsed, bad: set[int]) -> None:
     index = 0
     options = parsed.options
+    first_operand = True
     while index < len(argv):
         token = argv[index]
         index += 1
         if token == "--":
+            for position in range(index, len(argv)):
+                if position in bad and not (
+                    first_operand and position == index
+                ):
+                    parsed.fail(
+                        "cli.unexpected-argument", argument=argv[position]
+                    )
             parsed.operands += argv[index:]
             return
         if token.startswith("--"):
@@ -66,6 +75,9 @@ def _tokens(argv: list[str], parsed: Parsed) -> None:
                 option = None
                 name = token
         else:
+            if index - 1 in bad and not first_operand:
+                parsed.fail("cli.unexpected-argument", argument=token)
+            first_operand = False
             parsed.operands.append(token)
             continue
         if option is None:
@@ -76,12 +88,18 @@ def _tokens(argv: list[str], parsed: Parsed) -> None:
                 parsed.fail("cli.unexpected-argument", argument=token)
             options[option.key] = True
             continue
+        if index - 1 in bad and equals:
+            parsed.fail("cli.invalid-option-value", option=name, value=attached)
         if equals:
             value = attached
         elif option.optional_value is not None:
             value = option.optional_value
         elif index < len(argv):
             value = argv[index]
+            if index in bad:
+                parsed.fail(
+                    "cli.invalid-option-value", option=name, value=value
+                )
             index += 1
         else:
             parsed.fail("cli.missing-argument", argument=f"a value for {name}")
@@ -237,7 +255,9 @@ def _rules(parsed: Parsed) -> None:
 def parse(argv: list[str]) -> Parsed:
     """Parse ``argv``; never raises for an invalid invocation."""
     parsed = Parsed()
-    _tokens(argv, parsed)
+    bad = {index for index, token in enumerate(argv) if not is_utf8(token)}
+    argv = [printable(token) for token in argv]
+    _tokens(argv, parsed, bad)
     token_error = parsed.error
     parsed.error = None
     _command(parsed)

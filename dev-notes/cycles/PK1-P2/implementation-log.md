@@ -301,3 +301,41 @@ to P3 and P5.
 
 Tests after verification round 1: `uv run pytest -q` 368 passed; ruff
 and the drift check clean.
+
+## Verification round 2 — closure items
+
+| Item | Status | Change | Tests |
+|---|---|---|---|
+| R-01 containment after confirmation | fixed | the pipeline repeats the link and nested-repository check for every target and planned directory after confirmation, again around the creation of each parent directory, and before each write; `write_atomic` opens the destination directory without following a link and creates, stats, and replaces relative to that descriptor, and refuses a destination that is a link | `test_r01_*`, `test_containment_is_checked_again_after_confirmation` |
+| R-02 non-UTF-8 names and arguments | fixed | a file or Skill directory in a declared location, a file inside a Skill, and a file matched by a document source whose name is not valid UTF-8 get one `storage.invalid-encoding` diagnostic and are not read; the reported name shows the bytes as `\xNN`. An argument that is not valid UTF-8 is `cli.unknown-command` (first operand), `cli.unknown-option` (option name), `cli.invalid-option-value` (option value, `PROCESSKIT_ROOT`, `PROCESSKIT_CONFIG`), or `cli.unexpected-argument` (other operand) | `test_r02_*` |
+| R-03 plan binding of `format` | fixed | `format` binds `processkit.toml` | `test_r03_*` |
+| R-04 category | fixed | `storage.undeclared-path` keeps its category `usage` (exit 2) for a target in a nested repository | `test_v1_06_*` |
+| Git status parsing | fixed | output that does not parse raises `GitError`, so the check fails closed | `test_git_status_fails_closed` |
+
+Remaining exposure of R-01: between the last check and the write, an
+ancestor directory above the destination directory can still be swapped
+for a link; the destination directory itself and the file cannot. A
+`processkit`-only fix needs `openat` on every component.
+
+## Interim readings for the owner (complete list)
+
+| Item | Reference | Reading used | Proposed change or deferral |
+|---|---|---|---|
+| E-01 | cli journey 13 against PK-CONT-020 | `create container` fails with `content-kinds.no-template` | `cli@v2`: the journey writes the Container file |
+| E-02 | `result-envelope.schema.json` `data` | `validate` data `{outcome, items[{ref, status}]}`; writing commands `data` null | `cli@v2`: add the schema |
+| N-03 | PK-STORE-045 against ontology J3 | flat locations; same kind and name in any namespace is `ontology.duplicate-name` | `ontology@v2`: correct J3 steps 2 and 3 |
+| IL1-04 | PK-PROC-012 against `interfaces.yaml` `gates[].evidence[]` and the schema description | gate evidence may name an artifact of any state | `content-kinds@v2`: align the interface text and the schema description with PK-PROC-012 |
+| D-06 | PK-CONT-021 against PK-STD-006 | the applicability rule is not applied to an amending Standard | `content-kinds@v2`: exempt amending overrides in PK-CONT-021 |
+| Revision scope | PK-STORE-062, `revision.schema.json` | `revision.uncommitted` covers every servable item of the repository | `repository-storage@v2`: say "any item of the served item set", or decide per-result scope |
+| R-04 | PK-STORE-001, PK-STORE-044 | a write target inside a nested repository is `storage.undeclared-path`, category `usage` | `repository-storage@v2`: name the code for this case |
+| Plan inputs outside the repository | `plan.schema.json` `inputs[].path` ("repository-relative") against PK-CLI-012 ("every input") | an `apply` source outside the repository is bound with its absolute path; standard input is not bound | `cli@v2`: allow absolute paths for sources outside the root, or define a marker |
+| Hostile values | PK-SEC-022 `evidence.limit` | numbers and strings that cannot be kept are `security.malformed-input` | `security@v2`: name the code for values outside the representable range |
+| `sourceCommit` | PK-OUT-005, `version.schema.json` | forty zeros in an unstamped tree | deferral of the stamp to PK1-P8, to be recorded by the owner in `release-deferrals/` |
+| D-01 to D-05, D-07, D-08 | see "Contract defects and open readings" above | as listed there | as listed there |
+
+The owner's decisions, the roadmap `devNote` links, and the recorded
+deferral of PK-OUT-005 are the integration owner's actions; this track
+cannot record them.
+
+Tests after verification round 2: `uv run pytest -q` 375 passed; ruff
+and the drift check clean.
