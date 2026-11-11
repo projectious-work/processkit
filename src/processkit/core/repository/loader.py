@@ -67,8 +67,15 @@ class Loader:
     def is_nested_repository(self, relative: str) -> bool:
         return self.fs.lstat(self.absolute(relative) + "/.git") is not None
 
-    def check_file(self, relative: str) -> Diagnostic | None:
-        """Apply the read rules of I-07 to one path; None when readable."""
+    def check_file(
+        self, relative: str, document: bool = False
+    ) -> Diagnostic | None:
+        """Apply the read rules of I-07 to one path; None when readable.
+
+        The root of item paths is the content directory; the root of
+        document source matches is the repository root (``paths.roots``).
+        """
+        boundary = self.root if document else self.absolute(self.content)
         found = self.fs.lstat(self.absolute(relative))
         if found is None:
             return self.catalog.make(
@@ -76,12 +83,12 @@ class Loader:
             )
         if found.kind == LINK:
             target = self.fs.real_path(self.absolute(relative))
-            if not paths.is_inside(target, self.root):
+            if not paths.is_inside(target, boundary):
                 return self.catalog.make(
                     "storage.symlink-escape",
                     file=relative,
                     path=relative,
-                    reason="its target is outside the repository",
+                    reason="its target is outside its root",
                 )
             found = self.fs.stat(self.absolute(relative))
             if found is None or found.kind != FILE:
@@ -94,9 +101,11 @@ class Loader:
             )
         return None
 
-    def read(self, relative: str) -> tuple[bytes | None, Diagnostic | None]:
+    def read(
+        self, relative: str, document: bool = False
+    ) -> tuple[bytes | None, Diagnostic | None]:
         """Read one file under the size limit."""
-        problem = self.check_file(relative)
+        problem = self.check_file(relative, document)
         if problem:
             return None, problem
         limit = self.limits.file_bytes
@@ -224,7 +233,7 @@ class Loader:
 
     def load_document(self, relative: str, source: DocumentSource) -> Item:
         """Build a Document from a matched Markdown file."""
-        data, problem = self.read(relative)
+        data, problem = self.read(relative, True)
         if data is None:
             return Item(
                 relative, sha256_digest(b""), "Document", diagnostics=[problem]

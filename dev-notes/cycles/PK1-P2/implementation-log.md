@@ -234,3 +234,24 @@ Incident: `ruff format` was run on `tests/` instead of `tests/unit` and
 older test files in the working tree. The change was reverted with
 `git checkout` before any commit; no content of `tests/acceptance` was
 read, and no commit of this track touches it.
+
+## Integration loop 1 — returned findings
+
+| Finding | Fix | Test |
+|---|---|---|
+| IL1-01 | every envelope of a writing command (`init`, `create`, `apply`, `format`, and the stubs `lock`, `fetch`, `migrate`) carries `changes`, also for usage errors and failures before a plan; an interrupt at the prompt is caught in the write pipeline, so `plan` and `changes` stay in the envelope | `test_il1_01_*` |
+| IL1-06 | a missing required member of an ontology-owned schema is `ontology.missing-field` (supersedes reading 3 of wave 3) | `test_il1_06_*` |
+| IL1-07 | a `...` or `---` document marker line inside YAML front matter is `storage.unsafe-yaml` | `test_il1_07_*` |
+| IL1-08 | `processkit.toml` is checked for UTF-8, byte order mark, and carriage returns before TOML parsing | `test_il1_08_*` |
+| IL1-10 | the root of item paths is the content directory: a link from a declared location to a file outside the content directory is `storage.symlink-escape`; Documents keep the repository root | `test_il1_10_*` |
+| IL1-11 | every result with a root carries a revision; without a snapshot it is the HEAD commit, and `uncommitted` is true when `processkit.toml`, `processkit.lock`, or a path below the content directory is uncommitted | `test_il1_11_*` |
+| IL1-04 (released) | gate evidence may name an artifact that any state declares (PK-PROC-012 governs over the "from state" wording) | `test_gates_and_linear_processes` |
+
+Remaining note for IL1-11: the revision without a snapshot cannot know
+which items are served, so it treats every uncommitted path below the
+content directory as relevant; Documents outside the content directory
+are not counted on that path. Later-phase stubs select no root, so
+`root` and `revision` are both null there.
+
+Tests after loop 1: `uv run pytest -q` 355 passed; ruff and the drift
+check clean.

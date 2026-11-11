@@ -12,7 +12,7 @@ from processkit.core import paths
 from processkit.core.config.keys import KeyCatalog
 from processkit.core.kernel.diagnostics import Diagnostic, DiagnosticCatalog
 from processkit.core.kernel.schemas import ID_BASE, SchemaStore, to_pointer
-from processkit.core.text.encoding import TextError
+from processkit.core.text.encoding import TextError, decode_text
 from processkit.core.text.tomlio import parse_toml
 
 FILE_NAME = "processkit.toml"
@@ -131,6 +131,8 @@ def load_project(
         )
 
     try:
+        if len(data) <= keys.max_bytes:
+            decode_text(data)
         document = parse_toml(data, keys.max_bytes)
     except TextError as error:
         made = catalog.make(

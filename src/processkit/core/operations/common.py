@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
+from processkit.core.config.project import FILE_NAME, LOCK_NAME
 from processkit.core.kernel.diagnostics import Diagnostic, ordered
 from processkit.core.kernel.result import OperationResult
 from processkit.core.ontology.kinds import KindInfo
@@ -13,6 +14,10 @@ from processkit.core.ports import AccessSet
 from processkit.core.repository.itemset import Item, Snapshot
 from processkit.core.writes.pipeline import Written
 from processkit.core.writes.plan import Plan
+
+WRITING_COMMANDS = frozenset(
+    {"init", "create", "apply", "format", "lock", "migrate", "fetch"}
+)
 
 
 def result(
@@ -30,19 +35,18 @@ def result(
     """Build the result with diagnostics in the order of I-03."""
     found = list(diagnostics)
     signal = None
-    changes = None
+    changes = () if command in WRITING_COMMANDS else None
     if written is not None:
         found += written.diagnostics
         signal = written.signal
         changes = tuple(change.to_json() for change in written.changes)
-    elif plan is not None:
-        changes = ()
+    revision = snapshot.revision if snapshot else basic_revision(ctx)
     return OperationResult(
         command=command,
         data=data,
         diagnostics=ordered(ctx.diagnostics, found),
         root=ctx.root,
-        revision=snapshot.revision if snapshot else None,
+        revision=revision,
         generation=snapshot.generation if snapshot else None,
         plan=plan.to_json() if plan else None,
         changes=changes,
@@ -62,6 +66,24 @@ def access_of(ctx: Context, snapshot: Snapshot) -> AccessSet:
 def pinned_of(ctx: Context) -> tuple[str, ...]:
     """The sorted pinned profiles of the request; empty for the CLI."""
     return tuple(ctx.request.pinned) if ctx.request is not None else ()
+
+
+def basic_revision(ctx: Context) -> dict[str, Any] | None:
+    """Revision of the selected root when no snapshot was opened.
+
+    Without loaded items, every uncommitted path below the content
+    directory counts, besides ``processkit.toml`` and ``processkit.lock``.
+    """
+    if ctx.root is None:
+        return None
+    commit = ctx.git.head_commit(ctx.root)
+    dirty = ctx.git.status(ctx.root).all_paths()
+    content = ctx.project.content_directory + "/"
+    uncommitted = commit is None or any(
+        path in (FILE_NAME, LOCK_NAME) or path.startswith(content)
+        for path in dirty
+    )
+    return {"commit": commit, "uncommitted": uncommitted}
 
 
 def resolve_kind(

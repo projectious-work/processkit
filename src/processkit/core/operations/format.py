@@ -81,7 +81,7 @@ def run(ctx: Context, request: FormatRequest) -> OperationResult:
     found: list[Diagnostic] = []
     for item in items:
         for path in _targets(item):
-            data, problem = loader.read(path)
+            data, problem = loader.read(path, item.location_kind == "Document")
             if data is None:
                 found.append(problem)
                 continue
