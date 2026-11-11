@@ -147,9 +147,14 @@ class SchemaStore:
         base, fragment = urldefrag(identifier)
         base, parts, node = self._lookup(base, "#" + fragment)
         for part in path:
-            if part == "$ref" and isinstance(node, dict) and "$ref" in node:
-                base, parts, node = self._lookup(base, node["$ref"])
+            if part in ("$ref", "if") and isinstance(node, dict):
+                if part == "$ref" and "$ref" in node:
+                    base, parts, node = self._lookup(base, node["$ref"])
                 continue
+            while (
+                isinstance(node, dict) and part not in node and "$ref" in node
+            ):
+                base, parts, node = self._lookup(base, node["$ref"])
             node = node[part]
             parts = [*parts, str(part)]
         return base, parts, node

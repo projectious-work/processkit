@@ -15,6 +15,7 @@ from fakes import (
 from processkit.adapters.access_local import LocalAccess
 from processkit.adapters.release_data import PackageReleaseData
 from processkit.adapters.upstreams_none import NoUpstreams
+from processkit.core.config.project import load_project
 from processkit.core.kernel.limits import Limits
 from processkit.core.operations.context import (
     Context,
@@ -40,6 +41,10 @@ def make_context(
     if "/repo/processkit.toml" not in fs.files:
         fs.put("/repo/processkit.toml", TOML)
     loaded = services()
+    data = fs.files["/repo/processkit.toml"]
+    project, found = load_project(
+        data, loaded.keys, loaded.schemas, loaded.catalog
+    )
     return Context(
         services=loaded,
         fs=fs,
@@ -51,4 +56,8 @@ def make_context(
         confirmer=FakeConfirmer(),
         interrupt=FakeInterrupt(),
         settings=default_settings(loaded),
+        root="/repo",
+        project=project,
+        project_bytes=data,
+        config_diagnostics=found,
     )

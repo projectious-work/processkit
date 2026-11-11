@@ -33,6 +33,7 @@ class Item:
     unserved: bool = False
     uncommitted: bool = False
     stop: bool = False
+    shape_ok: bool = True
     references: list[dict[str, Any]] = field(default_factory=list)
 
     @property
