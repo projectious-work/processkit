@@ -74,32 +74,53 @@ class LocalFileSystem:
         os.makedirs(path, exist_ok=True)
 
     def write_atomic(self, path: str, data: bytes) -> None:
+        """Write through a descriptor of the destination directory.
+
+        The directory is opened without following a link, the temporary
+        file is created exclusively relative to it, and the replace is
+        relative to it too, so a link swapped in for the directory or
+        the file after the checks is not followed.
+        """
         directory, name = os.path.split(path)
-        temporary = os.path.join(
-            directory, f".{name}.processkit-tmp-{secrets.token_hex(8)}"
+        temporary = f".{name}.processkit-tmp-{secrets.token_hex(8)}"
+        nofollow = getattr(os, "O_NOFOLLOW", 0)
+        folder = os.open(
+            directory or ".",
+            os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | nofollow,
         )
-        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-        descriptor = os.open(temporary, flags, 0o666)
         try:
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | nofollow
+            descriptor = os.open(temporary, flags, 0o666, dir_fd=folder)
             try:
                 with os.fdopen(descriptor, "wb") as handle:
                     handle.write(data)
                     handle.flush()
                     os.fsync(handle.fileno())
+                    try:
+                        existing = os.stat(
+                            name, dir_fd=folder, follow_symlinks=False
+                        )
+                    except FileNotFoundError:
+                        existing = None
+                    if existing is not None:
+                        if stat_module.S_ISLNK(existing.st_mode):
+                            raise AtomicReplaceError(
+                                "the destination is a link"
+                            )
+                        os.fchmod(
+                            handle.fileno(),
+                            stat_module.S_IMODE(existing.st_mode),
+                        )
                 try:
-                    existing = os.lstat(path)
+                    os.replace(
+                        temporary, name, src_dir_fd=folder, dst_dir_fd=folder
+                    )
+                except OSError as error:
+                    raise AtomicReplaceError(str(error)) from error
+            finally:
+                try:
+                    os.unlink(temporary, dir_fd=folder)
                 except FileNotFoundError:
-                    existing = None
-                if existing is not None:
-                    os.chmod(temporary, stat_module.S_IMODE(existing.st_mode))
-            except OSError:
-                raise
-            try:
-                os.replace(temporary, path)
-            except OSError as error:
-                raise AtomicReplaceError(str(error)) from error
+                    pass
         finally:
-            try:
-                os.unlink(temporary)
-            except FileNotFoundError:
-                pass
+            os.close(folder)
