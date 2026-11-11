@@ -322,3 +322,72 @@ generator check clean.
 
 Tests after wave 4: `uv run pytest -q` 490 passed; ruff and the
 generator check clean.
+
+## Wave 5 — conformance and closure (WP3-13)
+
+- Requirements: PK-PROD-004, -022, -023, -025; PK-SEC-001, -003, -005,
+  -012, -015; PK-CLI-001; PK-PERF-001, -002, -004; PK-TEST-004, -005,
+  -007.
+- Files: `tests/unit/conformance/test_mcp_conformance.py`,
+  `tests/unit/generator/test_perf_corpus.py`, `tools/perf/corpus.py`,
+  `tools/perf/mcp_smoke.py`, `README.md` (MCP section), `CHANGELOG.md`,
+  `dev-notes/PK1-P3-mcp-context-serving.md`.
+  `docs/reference/mcp-server.md` is generated since wave 0.
+- Tests: the equivalence table of 31 CLI invocations against the tool
+  calls of cli@v1 `mcp_mapping` (data and diagnostics by RFC 8785
+  bytes, revision, exit code against `isError`), with valid and invalid
+  inputs both interfaces can express, and a cursor carried from the CLI
+  to MCP and back; discovery against the packaged manifest and
+  `version`; a full session with socket calls patched to fail and
+  started processes recorded (only `git`), tree and `git status`
+  unchanged, no `.processkit/`, no harness file; injection content
+  (tool list, capabilities, and `config view` unchanged; the skill
+  script returned as content, no marker file; a link that leaves the
+  content directory and `..` sections return no outside content); no
+  operator secret, task text, or draft text in discovery responses,
+  JSON-RPC errors, or logs; equal bytes from two server processes and
+  two CLI processes with different `PYTHONHASHSEED`.
+- Reading: `item-not-found` names the requested kind, namespace, and
+  name when they have the form of names (as the CLI does); a URI or
+  name of another form is reported with `?`.
+- Performance smoke: see `dev-notes/PK1-P3-mcp-context-serving.md`
+  (start to briefing p50 271 ms; cached `get_context` p95 6.0 ms;
+  uncached p95 9.4 ms; 500 items, no upstreams, development container).
+- No security defect was found in this cycle; the negative tests above
+  are permanent (PK-SEC-012).
+
+Tests after wave 5: `uv run pytest -q` 497 passed; `ruff format
+--check` and `ruff check` clean on `src`, `tools`, `tests/unit`,
+`tests/fakes`; `tools/generate.py --check` clean (it includes the
+freeze check of every specification); `uv lock --check` clean;
+`docs/dependencies.md` unchanged (no runtime dependency added).
+
+## Contract defects and open readings for the owner
+
+| # | Reference | Finding | Reading used |
+|---|---|---|---|
+| D-01 | `protocol.output_schema`, `tool-result.schema.json` (E-03) | the published `outputSchema` has absolute `$ref` values; the `mcp` SDK client rejects every tool result | published unchanged; measured and pinned by a test |
+| D-02 | `rpc-error.schema.json` code enum against JSON-RPC 2.0 (E-02) | no code for an unknown method, a defect outside a tool, or a blocked state on `resources/*` and `prompts/*` | -32601 and -32603 in the rpc-error shape |
+| D-03 | `health.checks` `lock` before PK1-P4 against PK-MCP-047 (N-11, F-14) | the lock cannot be evaluated, yet journey 10 variant b needs `upstreams-fetched` failed, which needs `lock` passed | `lock` passes before PK1-P4 |
+| D-04 | `errors.owned` `invalid-argument` ("fails the tool input schema") against PK-CLI-001 and the owning codes (E-01) | `selector` over 4096, `section` and `concept` length, `namespace` pattern of `list` would differ between CLI and MCP | the operation's own code on both interfaces; `list` with a namespace of another form returns no items |
+| D-05 | `tool-result.schema.json` `revision` ("null only when the working copy cannot be read") against the PK1-P2 fix IL1-11 | a blocked state with a readable working copy (invalid `processkit.toml`, unfetched upstream) has a revision but no generation | revision as the CLI gives it; null when the working copy is gone |
+| D-06 | PK-MCP-048 against cli@v1 `diagnostic.schema.json` (F-04) | 21 catalog codes of PK1-P2 had no next action | a `nextAction` for every code (agent proposal) |
+| D-07 | `matching.excluded_profile` against PK-MCP-073 (N-04) | reason of an item outside the pin that the caller's profiles also leave out | `profile`; `pinned-profile` only for items the unpinned call would return |
+
+## Not satisfied or only in part
+
+- PK-MCP-040 (time limit): the timeout answers and cancels, but the
+  operations do not poll the cancel flag; abandoned work runs to its
+  end (bounded by the size of the repository) and counts against the
+  concurrency limit meanwhile.
+- PK-MCP-066: both protocol versions pass the transcripts and the SDK
+  client, but the revision texts were not compared method by method.
+- PK-MCP-058 with a validating client: see D-01.
+- Later-phase halves as `traceability.md` classifies them: PK-MCP-057
+  and PK-PERF-003 (PK1-P5); the shared-server halves of PK-MCP-002,
+  -041, -045, -051, -054, -071, -077, -080, -081, -088; the lock and
+  upstream halves of PK-MCP-030, -032, -042, -089, -090, -092; the
+  reference-host measurement of PK-PERF-001, -002, -004 (PK1-P8).
+- The plan's `tests/component` and `tests/conformance` directories are
+  folded into `tests/unit` (task brief); the acceptance suite was never
+  read or run by this track.

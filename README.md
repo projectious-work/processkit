@@ -397,9 +397,40 @@ uv run processkit config view -o json
   `uv run python tools/generate.py` and checked with `--check`.
 - Writing commands print a plan, replace only committed files, and need
   `--yes` when the run is not interactive.
-- `get context`, `lock`, `fetch`, `auth`, `mcp serve`, and `migrate` parse
-  their arguments and report `cli.command-unavailable` until their roadmap
+- `lock`, `fetch`, `auth`, `mcp serve --http`, and `migrate` parse their
+  arguments and report `cli.command-unavailable` until their roadmap
   phase lands.
+
+### MCP server over stdio (pre-release)
+
+`processkit mcp serve --stdio` serves the repository of the current
+directory to one harness over standard input and output. It is
+read-only, opens no network connection, and needs no instruction or
+skill files in the harness.
+
+```sh
+uv run processkit mcp serve --stdio                    # one working copy
+uv run processkit mcp serve --stdio --profile service  # pinned profiles
+uv run processkit get context --task "triage a new ticket" -o json
+```
+
+- At connection the server sends the level-0 briefing as MCP server
+  instructions: always-on rules, an index, and the instruction to call
+  `get_context`. `briefing.budget-bytes` in `processkit.toml` bounds it.
+- Six tools, fixed by the release: `get_context`, `list`, `get`,
+  `explain`, `validate`, `ontology`
+  ([`docs/reference/mcp-tools.md`](docs/reference/mcp-tools.md)). Every
+  item is also a resource `processkit://<namespace>/<kind>/<name>`;
+  Skills and ProcessSpecifications are prompts; `processkit:health`
+  reports the server health.
+- `processkit get context` returns exactly the `data` and diagnostics of
+  the `get_context` tool for the same arguments.
+- Protocol versions, methods, and request limits:
+  [`docs/reference/mcp-server.md`](docs/reference/mcp-server.md).
+- Known limitation: the tools publish the frozen output schema, which
+  refers to other published schemas by URL. A client that validates
+  results offline against `outputSchema` (for example the `mcp` Python
+  SDK) rejects them until the specification bundles that schema.
 
 ## Contributing
 
