@@ -84,8 +84,11 @@ def test_namespace_does_not_change_content(cli, org):
 
 @pytest.mark.req("PK-MODEL-047", "PK-MODEL-061", "ontology/J4")
 def test_duplicate_container_name_fails(cli, org):
+    # Locations are flat (interim reading N-03): the second file sits
+    # directly in the location, so its stem differs from the name and a
+    # storage.location-mismatch for it is expected beside the duplicate.
     h.write_json(
-        org / CONTAINERS / "second" / "engineering.json",
+        org / CONTAINERS / "engineering-second.json",
         h.container("engineering"),
     )
     h.assert_diag(validate(cli, org), "ontology.duplicate-container")

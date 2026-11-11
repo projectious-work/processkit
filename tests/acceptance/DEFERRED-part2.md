@@ -83,6 +83,7 @@ not fix the observable (see the final report of this cycle).
 | cli/J9 step 2: forcing one warning-level and one debug-level record | ambiguous |
 | cli/J10 step 4 (`lock example`) | P4 |
 | cli/J10 step 6 (`mcp serve --stdio -o json`) | P3 |
+| cli/J13 step 1: `processkit create container team-a --yes` creates the Container; the Container is arranged with a file write, and `create container` is tested to fail with `content-kinds.no-template` (E-01) | contract defect, pending ontology@v2 / cli@v2 |
 | cli/J13 step 4: comparison with MCP `list` | P3 |
 | content-kinds/J2 steps 1, 2, 8 and the MCP half of step 3 | P3 (the draft is validated through the CLI) |
 | content-kinds/J3 steps 1, 2, 3, 5 over MCP | P3 (the same reads are tested through `processkit get`) |

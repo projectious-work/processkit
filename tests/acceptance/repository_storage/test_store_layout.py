@@ -306,7 +306,11 @@ def test_nested_repositories_in_a_location_are_not_read(
 @pytest.mark.req("PK-STORE-001", "repository-storage/J10")
 def test_nested_repository_is_its_own_root(cli, git, j1):
     sub = git.init(j1 / "sub")
-    h.init_repo(cli, sub)
+    # An explicit --root: without it the outer repository, the nearest
+    # ancestor with processkit.toml, would be selected (PK-CLI-008).
+    h.assert_ok(cli("init", "--governing", "--yes", "-o", "json",
+                    "--root", str(sub), cwd=j1))
+    assert (sub / "processkit.toml").is_file()
     h.write_item(sub, h.standard("inner"))
 
     result = cli("get", "Standard", "-o", "json", "--root", "sub",

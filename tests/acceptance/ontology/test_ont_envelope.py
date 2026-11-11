@@ -61,43 +61,33 @@ def test_missing_envelope_field(cli, gov, remove, pointer):
     assert h.envelope(result)["outcome"] == "failed"
 
 
+SECOND = "context/standards/git-branching-second.json"
+
+
 @pytest.mark.req("PK-MODEL-010", "PK-MODEL-061", "ontology/J3")
 def test_duplicate_name_in_one_namespace_fails(cli, gov):
-    second = h.write_json(
-        gov / "context" / "standards" / "copies" / "git-branching.json",
-        h.standard("git-branching"),
-    )
+    # Locations are flat (interim reading N-03): the second file sits
+    # directly in the location, so its stem differs from the name and a
+    # storage.location-mismatch for it is expected beside the duplicate.
+    h.write_json(gov / SECOND, h.standard("git-branching"))
     result = validate(cli, gov)
     diag = h.assert_diag(result, "ontology.duplicate-name")
-    assert diag.get("file") in (GB, h.rel(gov, second))
+    assert diag.get("file") in (GB, SECOND)
 
 
-@pytest.mark.req("PK-MODEL-010", "PK-MODEL-011", "ontology/J3")
-def test_same_name_in_another_container_is_valid(cli, gov):
+@pytest.mark.req("PK-MODEL-010", "PK-MODEL-061", "PK-STORE-046")
+def test_same_name_in_another_container_is_a_duplicate(cli, gov):
+    """Interim reading N-03: the same kind and name in any namespace is
+    ontology.duplicate-name (J3 step 2, second half, is pending
+    ontology@v2)."""
     h.write_item(gov, h.container("engineering"))
     h.write_json(
-        gov / "context" / "standards" / "copies" / "git-branching.json",
+        gov / SECOND,
         h.standard("git-branching", namespace="engineering"),
     )
     result = validate(cli, gov)
-    h.assert_ok(result)
-    h.assert_no_diag(result, "ontology.duplicate-name")
-
-
-@pytest.mark.req("PK-MODEL-010", "PK-MODEL-021", "ontology/J3")
-def test_name_is_stable_across_file_moves(cli, gov):
-    """J3 step 3: move the file within the standards location."""
-    moved = gov / "context" / "standards" / "delivery" / \
-        "git-branching.json"
-    moved.parent.mkdir(parents=True)
-    (gov / GB).rename(moved)
-    h.assert_ok(validate(cli, gov))
-    result = cli("get", "Standard", "git-branching", "-o", "json",
-                 cwd=gov)
-    data = h.assert_ok(result)["data"]
-    assert data["kind"] == "Standard"
-    assert data["metadata"]["name"] == "git-branching"
-    assert data["status"]["source"]["path"] == h.rel(gov, moved)
+    diag = h.assert_diag(result, "ontology.duplicate-name")
+    assert diag.get("file") in (GB, SECOND)
 
 
 @pytest.mark.req("PK-MODEL-012", "PK-MODEL-061", "ontology/J3")
