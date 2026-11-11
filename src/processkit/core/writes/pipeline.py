@@ -107,7 +107,8 @@ def execute(
             done.diagnostics.append(
                 catalog.make("cli.plan-stale", file=path, path=path)
             )
-    done.diagnostics += _uncommitted(git, catalog, plan, None)
+    if not done.diagnostics:
+        done.diagnostics += _uncommitted(git, catalog, plan, None)
     if done.diagnostics:
         return done
     for directory in plan.directories:

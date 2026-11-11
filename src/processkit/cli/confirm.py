@@ -1,0 +1,60 @@
+"""Plan presentation and confirmation (PK-CLI-031 to PK-CLI-033)."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any, TextIO
+
+from processkit.cli.render import text
+from processkit.core.ports import CONFIRMED, DECLINED, REQUIRED
+
+
+class TerminalConfirmer:
+    """Prints plans and asks on standard error; reads standard input."""
+
+    def __init__(
+        self,
+        stdin: TextIO,
+        stdout: TextIO,
+        stderr: TextIO,
+        *,
+        interactive: bool,
+        text_mode: bool,
+        signals: Any = None,
+    ) -> None:
+        self._stdin = stdin
+        self._stdout = stdout
+        self._stderr = stderr
+        self._interactive = interactive
+        self._text_mode = text_mode
+        self._signals = signals
+        self._shown_on_stderr = False
+
+    def present(self, plan: Mapping[str, Any], dry_run: bool) -> None:
+        if not self._text_mode:
+            return
+        if dry_run:
+            self._stdout.write(text.plan(plan))
+            self._stdout.flush()
+        else:
+            self._stderr.write(text.plan(plan))
+            self._stderr.flush()
+            self._shown_on_stderr = True
+
+    def confirm(self, plan: Mapping[str, Any]) -> str:
+        if not self._interactive:
+            return REQUIRED
+        if not self._shown_on_stderr:
+            self._stderr.write(text.plan(plan))
+        self._stderr.write("Apply this plan? [y/N] ")
+        self._stderr.flush()
+        if self._signals is not None:
+            self._signals.raising = True
+        try:
+            answer = self._stdin.readline()
+        finally:
+            if self._signals is not None:
+                self._signals.raising = False
+        if answer.strip().lower() in ("y", "yes"):
+            return CONFIRMED
+        return DECLINED

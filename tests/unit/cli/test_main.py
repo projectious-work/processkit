@@ -1,0 +1,817 @@
+"""The CLI end to end, in process, against temporary Git repositories
+(WP-17; cli journeys 1 to 3 and 6 to 14)."""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import pty
+from pathlib import Path
+
+import jsonschema
+import pytest
+import yaml
+
+from fakes import repos
+from fakes.context import services
+from fakes.gitrepo import git
+from processkit.cli import main as cli_main
+from processkit.cli.main import main
+
+S = services()
+B = "https://schemas.projectious.work/processkit/v1/"
+ENVELOPE = S.schemas.validator(B + "cli/result-envelope.schema.json")
+ESCAPE = "\x1b"
+
+
+class Run:
+    def __init__(self, code: int, out: str, err: str) -> None:
+        self.code, self.out, self.err = code, out, err
+
+    @property
+    def json(self) -> dict:
+        document = json.loads(self.out)
+        ENVELOPE.validate(document)
+        return document
+
+    @property
+    def codes(self) -> list[str]:
+        return [d["code"] for d in self.json["diagnostics"]]
+
+
+def run(*argv: str, cwd: Path, stdin: str = "", env=None, tty=None) -> Run:
+    out, err = io.StringIO(), io.StringIO()
+    previous = os.getcwd()
+    os.chdir(cwd)
+    try:
+        code = main(
+            list(argv),
+            stdin=tty or io.StringIO(stdin),
+            stdout=out,
+            stderr=err,
+            environ=env or {},
+        )
+    finally:
+        os.chdir(previous)
+    return Run(code, out.getvalue(), err.getvalue())
+
+
+def commit(root: Path, message: str = "c") -> None:
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "--allow-empty", "-m", message)
+
+
+@pytest.fixture()
+def governed(repo: Path) -> Path:
+    assert run("init", "--governing", "--yes", cwd=repo).code == 0
+    assert run("create", "standard", "example-rule", cwd=repo).code == 0
+    commit(repo)
+    return repo
+
+
+def tree(root: Path) -> dict[str, bytes]:
+    return {
+        str(p.relative_to(root)): p.read_bytes()
+        for p in sorted(root.rglob("*"))
+        if p.is_file() and ".git/" not in str(p.relative_to(root)) + "/"
+    }
+
+
+@pytest.mark.req("PK-CLI-023", "PK-OUT-005", "PK-OUT-010", "PK-OUT-001")
+def test_version_forms(tmp_path: Path) -> None:
+    done = run("version", "-o", "json", cwd=tmp_path)
+    data = done.json["data"]
+    S.schemas.validator(B + "cli/version.schema.json").validate(data)
+    assert done.json["command"] == "version" and done.code == 0
+    assert done.json["root"] is None and done.json["revision"] is None
+    text = run("version", cwd=tmp_path).out
+    for value in data.values():
+        for part in value if isinstance(value, list) else [value]:
+            assert part in text
+    plain = run("--version", cwd=tmp_path)
+    assert plain.out == f"processkit {data['release']}\n" and plain.code == 0
+    assert run("-v", cwd=tmp_path).code == 2
+
+
+@pytest.mark.req("PK-CLI-004", "PK-CLI-031", "PK-CLI-034", "PK-CLI-006")
+def test_journey_1_initialize(repo: Path) -> None:
+    before = tree(repo)
+    head = git(repo, "rev-parse", "HEAD")
+    dry = run("init", "--governing", "--dry-run", "-o", "json", cwd=repo)
+    plan = dry.json["plan"]
+    assert dry.code == 0 and plan["operation"] == "init"
+    assert plan["root"] == str(repo) and dry.json["changes"] == []
+    assert plan["release"] == S.release["release"] and tree(repo) == before
+    refused = run("init", "--governing", cwd=repo)
+    assert refused.code == 4 and "cli.confirmation-required" in refused.err
+    assert tree(repo) == before
+    done = run("init", "--governing", "--yes", "-o", "json", cwd=repo)
+    assert done.code == 0
+    assert [c["path"] for c in done.json["changes"]] == [
+        ".gitignore",
+        "processkit.toml",
+    ]
+    assert (repo / "context").is_dir()
+    assert (repo / ".gitignore").read_text() == (
+        "# BEGIN processkit (managed block; do not edit)\n/.processkit/\n"
+        "# END processkit\n"
+    )
+    assert run("validate", "-o", "json", cwd=repo).code == 0
+    assert git(repo, "rev-parse", "HEAD") == head
+    assert git(repo, "diff", "--cached", "--name-only") == ""
+    again = run("init", "--governing", "--yes", "-o", "json", cwd=repo)
+    assert again.code == 4 and again.codes == ["cli.already-initialized"]
+    assert again.json["outcome"] == "refused"
+
+
+@pytest.mark.req("PK-CLI-001", "PK-CLI-042", "PK-OUT-002", "PK-OUT-007")
+def test_journey_2_draft_validation(governed: Path) -> None:
+    draft = json.dumps(repos.standard("draft-rule", foo=1))
+    before = tree(governed)
+    done = run("validate", "-f", "-", "-o", "json", cwd=governed, stdin=draft)
+    assert done.code == 1 and done.json["outcome"] == "failed"
+    made = done.json["diagnostics"][0]
+    assert made["category"] == "validation" and made["file"] == "-"
+    assert made["constraint"].endswith("#/$defs/fullSpec/additionalProperties")
+    assert done.json["data"] == {"kind": "Standard", "outcome": "invalid"}
+    assert done.err.startswith("error: ontology.unknown-field: ")
+    assert done.out.count("\n{") == 0 and tree(governed) == before
+    text = run("validate", "-f", "-", cwd=governed, stdin=draft)
+    assert text.code == 1 and "ontology.unknown-field" in text.err
+    whole = run("validate", "-o", "json", cwd=governed)
+    assert whole.json["data"]["items"][0]["ref"] == {
+        "kind": "Standard",
+        "namespace": "root",
+        "name": "example-rule",
+    }
+    for argv in (
+        ("validate", "-f", "context/standards/example-rule.json", "-f", "-"),
+        ("validate", "standard", "example-rule", "-f", "context/standards"),
+        ("validate", "-f", "-", "-f", "-"),
+        ("format", "-f", "-"),
+    ):
+        assert run(*argv, cwd=governed, stdin=draft).code == 2
+    assert tree(governed) == before
+
+
+@pytest.mark.req("PK-CLI-003", "PK-CLI-027", "PK-CLI-028", "PK-OUT-006")
+def test_journey_3_exit_codes(governed: Path, tmp_path: Path) -> None:
+    ok = run("get", "standards", "-o", "json", cwd=governed)
+    assert ok.code == 0 and ok.json["outcome"] == "succeeded"
+    unknown = run("get", "standards", "--no-such-option", cwd=governed)
+    assert unknown.code == 2 and "cli.unknown-option" in unknown.err
+    missing = run("get", cwd=governed)
+    assert missing.code == 2 and missing.err.startswith("Usage: processkit get")
+    assert "cli.missing-argument" in missing.err and missing.out == ""
+    path = governed / "context/standards/example-rule.json"
+    good = path.read_text()
+    path.write_text(good.replace('"version": "0.1.0"', '"version": "one"'))
+    broken = run("validate", "-o", "json", cwd=governed)
+    assert broken.code == 1 and broken.json["outcome"] == "failed"
+    both = run("validate", "--no-such-option", cwd=governed)
+    assert both.code == 2
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    lost = run("validate", "-o", "json", cwd=outside)
+    assert lost.code == 3 and lost.codes == ["cli.root-not-found"]
+    assert lost.json["root"] is None and lost.json["outcome"] == "failed"
+    path.write_text(json.dumps(json.loads(good), indent=4))
+    commit(governed)
+    refused = run("format", "-o", "json", cwd=governed)
+    assert refused.code == 4 and refused.json["outcome"] == "refused"
+    assert refused.codes == ["cli.confirmation-required"]
+
+
+@pytest.mark.req("PK-CLI-008", "PK-CLI-010", "PK-CLI-011", "PK-CLI-048")
+def test_journey_6_root_selection(governed: Path, git_env: Path) -> None:
+    a = governed
+    b = git_env / "b"
+    b.mkdir()
+    git(b, "init", "-q", "-b", "main")
+    assert run("init", "--yes", cwd=b).code == 0
+    deep = a / "sub" / "deep"
+    deep.mkdir(parents=True)
+    assert run("validate", "-o", "json", cwd=deep).json["root"] == str(a)
+    assert run("validate", "-o", "json", "--root", str(b), cwd=deep).json[
+        "root"
+    ] == str(b)
+    env = {"PROCESSKIT_ROOT": str(b)}
+    assert run("validate", "-o", "json", cwd=deep, env=env).json["root"] == str(
+        b
+    )
+    both = run("validate", "-o", "json", "--root", str(a), cwd=deep, env=env)
+    assert both.json["root"] == str(a)
+    parent = git_env / "parent"
+    (parent / "c").mkdir(parents=True)
+    (parent / "c" / "processkit.toml").write_text("schema-version = 1\n")
+    assert run("validate", "-o", "json", cwd=parent).codes == [
+        "cli.root-not-found"
+    ]
+    normal = run("validate", "--root", "context", "-o", "json", cwd=a)
+    assert normal.code == 0 and normal.json["root"] == str(a)
+    first = normal.json["diagnostics"][0]
+    assert (first["code"], first["severity"]) == ("cli.root-normalized", "info")
+    view = run("config", "view", "-o", "json", cwd=deep, env=env)
+    assert view.json["root"] == str(b)
+    assert view.json["data"]["files"][0]["path"] == str(b / "processkit.toml")
+    sub = a / "nested"
+    sub.mkdir()
+    (sub / "processkit.toml").write_text("schema-version = 1\n")
+    nested = run("validate", "-o", "json", "--root", str(sub), cwd=a)
+    assert nested.code == 3 and nested.codes == ["storage.not-a-working-copy"]
+    plain = git_env / "plain"
+    plain.mkdir()
+    (plain / "processkit.toml").write_text("schema-version = 1\n")
+    assert run("validate", "-o", "json", cwd=plain).codes == [
+        "storage.not-a-working-copy"
+    ]
+
+
+def misformat(root: Path) -> Path:
+    path = root / "context/standards/example-rule.json"
+    path.write_text(json.dumps(json.loads(path.read_text()), indent=4))
+    commit(root)
+    return path
+
+
+def terminal(answer: str):
+    master, slave = pty.openpty()
+    os.write(master, answer.encode())
+    return os.fdopen(slave, "r"), master
+
+
+@pytest.mark.req("PK-CLI-013", "PK-CLI-032", "PK-CLI-033", "PK-CLI-035")
+def test_journey_7_confirmation_on_a_terminal(governed: Path) -> None:
+    path = misformat(governed)
+    before = path.read_bytes()
+    dry = run("format", "--dry-run", cwd=governed)
+    assert (
+        dry.code == 0
+        and "replace context/standards/example-rule.json" in dry.out
+    )
+    plan = run("format", "--dry-run", "-o", "json", cwd=governed).json["plan"]
+    assert (
+        plan["confirmationRequired"] is True and plan["operation"] == "format"
+    )
+    assert plan["inputs"][0]["digest"].startswith("sha256:")
+    tty, master = terminal("n\n")
+    declined = run("format", cwd=governed, tty=tty)
+    assert declined.code == 4 and "cli.confirmation-declined" in declined.err
+    assert "Apply this plan?" in declined.err and declined.out == ""
+    assert "replace context/standards/example-rule.json" in declined.err
+    assert path.read_bytes() == before
+    tty, master = terminal("")
+    os.close(master)
+    assert run("format", cwd=governed, tty=tty).code == 4
+    tty, master = terminal("yes\n")
+    quiet = run("format", "--no-input", cwd=governed, tty=tty)
+    assert quiet.code == 4 and "cli.confirmation-required" in quiet.err
+    assert "Apply this plan?" not in quiet.err
+    tty, master = terminal("YES\n")
+    done = run("format", "-o", "json", cwd=governed, tty=tty)
+    assert done.code == 0 and "Apply this plan?" in done.err
+    assert [c["path"] for c in done.json["changes"]] == [
+        "context/standards/example-rule.json"
+    ]
+    assert path.read_bytes() != before
+    assert (
+        run("format", "-o", "json", cwd=governed).json["plan"]["changes"] == []
+    )
+
+
+@pytest.mark.req("PK-CLI-013")
+def test_stale_plan_while_waiting_for_confirmation(
+    governed: Path, monkeypatch
+) -> None:
+    path = misformat(governed)
+    real = cli_main.TerminalConfirmer.confirm
+
+    def edit_then_confirm(self, plan):
+        path.write_text(path.read_text() + "\n")
+        return real(self, plan)
+
+    monkeypatch.setattr(
+        cli_main.TerminalConfirmer, "confirm", edit_then_confirm
+    )
+    tty, _ = terminal("yes\n")
+    edited = None
+    stale = run("format", "-o", "json", cwd=governed, tty=tty)
+    edited = path.read_bytes()
+    assert stale.code == 4 and stale.codes == ["cli.plan-stale"]
+    assert stale.json["changes"] == [] and b"\n    " in edited
+
+
+@pytest.mark.req(
+    "PK-CONFIG-001", "PK-CONFIG-003", "PK-CONFIG-004", "PK-OUT-004"
+)
+def test_journey_8_configuration(governed: Path, tmp_path: Path) -> None:
+    toml = governed / "processkit.toml"
+    good = toml.read_text()
+    for extra, code in (
+        ("colour = 1\n", "cli.config-unknown-key"),
+        ('listen = "0.0.0.0:1"\n', "cli.config-forbidden-key"),
+        ('[auth]\nauthenticators = ["oidc"]\n', "cli.config-forbidden-key"),
+    ):
+        toml.write_text("schema-version = 1\n" + extra)
+        done = run("validate", "-o", "json", cwd=governed)
+        assert done.code == 1 and done.codes == [code], extra
+    toml.write_text('[content]\ndirectory = "context"\n')
+    assert run("validate", "-o", "json", cwd=governed).codes == [
+        "cli.config-version-unsupported"
+    ]
+    toml.write_text(good)
+    op = tmp_path / "op.toml"
+    op.write_text(
+        'schema-version = 1\n[logging]\nlevel = "info"\n'
+        '[redaction]\npatterns = ["corp-[0-9]+"]\n'
+        '[auth.oidc]\nissuer = "https://corp-0042.example"\n'
+        'audience = "https://user:hunter2@pk.example/mcp"\n'
+    )
+    env = {"PROCESSKIT_LOG_LEVEL": "debug"}
+    done = run(
+        "config",
+        "view",
+        "-o",
+        "json",
+        "--config",
+        str(op),
+        cwd=governed,
+        env=env,
+    )
+    data = done.json["data"]
+    S.schemas.validator(B + "cli/config-report.schema.json").validate(data)
+    rows = {row["key"]: row for row in data["values"]}
+    assert list(rows) == sorted(rows)
+    assert (
+        rows["logging.level"]["value"],
+        rows["logging.level"]["source"],
+    ) == (
+        "debug",
+        "environment",
+    )
+    assert "corp-0042" not in done.out + done.err
+    assert "hunter2" not in done.out + done.err
+    assert rows["auth.oidc.issuer"]["value"] == "[REDACTED]"
+    flag = run(
+        "config",
+        "view",
+        "-o",
+        "json",
+        "--config",
+        str(op),
+        "--log-level",
+        "error",
+        cwd=governed,
+        env=env,
+    )
+    level = {r["key"]: r for r in flag.json["data"]["values"]}["logging.level"]
+    assert (level["value"], level["source"]) == ("error", "flag")
+    assert {"source": "environment", "origin": "PROCESSKIT_LOG_LEVEL"} in level[
+        "overridden"
+    ]
+    none = run("config", "view", "-o", "json", cwd=governed)
+    assert none.json["data"]["files"][1] == {
+        "layer": "operator",
+        "path": None,
+        "loaded": False,
+    }
+    gone = run(
+        "config", "view", "-o", "json", "--config", "missing.toml", cwd=governed
+    )
+    assert gone.code == 3 and gone.codes == ["cli.config-unreadable"]
+    op.write_text("schema-version = 1\nnope = 1\n")
+    bad = run("config", "view", "-o", "json", "--config", str(op), cwd=governed)
+    assert bad.code == 1 and bad.codes == ["cli.config-unknown-key"]
+    env = {"PROCESSKIT_NO_SUCH_VARIABLE": "1"}
+    warned = run("validate", "-o", "json", cwd=governed, env=env)
+    assert warned.code == 0
+    assert [(d["code"], d["severity"]) for d in warned.json["diagnostics"]] == [
+        ("cli.unknown-environment-variable", "warning")
+    ]
+    toml.write_text(good + "[limits]\nfile-bytes = 100\n")
+    forbidden = run("config", "view", "-o", "json", cwd=governed)
+    assert forbidden.code == 1 and forbidden.codes == [
+        "cli.config-forbidden-key"
+    ]
+    assert forbidden.json["data"]["rejected"][0]["key"] == "limits.file-bytes"
+
+
+@pytest.mark.req("PK-SEC-020", "PK-SEC-021", "PK-SEC-022")
+def test_limits_from_operator_configuration(
+    governed: Path, tmp_path: Path
+) -> None:
+    op = tmp_path / "op.toml"
+    for value in (0, 16777217):
+        op.write_text(f"schema-version = 1\n[limits]\nfile-bytes = {value}\n")
+        done = run(
+            "config", "view", "-o", "json", "--config", str(op), cwd=governed
+        )
+        assert done.code == 1 and done.codes == ["cli.config-invalid-value"]
+    big = repos.standard("big")
+    big["metadata"]["annotations"] = {f"k{i}": "v" * 4000 for i in range(60)}
+    big["spec"]["sections"] = [
+        {"id": f"s{i}", "title": "T", "body": "x" * 200000} for i in range(10)
+    ]
+    path = governed / "context/standards/big.json"
+    path.write_text(json.dumps(big))
+    assert path.stat().st_size > 2 * 1048576
+    over = run("validate", "-f", str(path), "-o", "json", cwd=governed)
+    assert over.code == 1 and over.codes == ["security.limit-exceeded"]
+    made = over.json["diagnostics"][0]
+    assert made["evidence"] == {
+        "limit": "limits.file-bytes",
+        "maximum": 1048576,
+    }
+    assert (
+        len(json.dumps(made).encode()) <= 4096
+        and "xxxxxxxxxxxxxxxx" not in over.out
+    )
+    op.write_text("schema-version = 1\n[limits]\nfile-bytes = 4194304\n")
+    raised = run(
+        "validate",
+        "-f",
+        str(path),
+        "-o",
+        "json",
+        "--config",
+        str(op),
+        cwd=governed,
+    )
+    assert "security.limit-exceeded" not in raised.codes
+    op.write_text("schema-version = 1\n[limits\n")
+    broken = run("validate", "-o", "json", "--config", str(op), cwd=governed)
+    assert broken.code == 1 and broken.codes == ["security.malformed-input"]
+
+
+@pytest.mark.req("PK-OUT-003", "PK-OUT-008", "PK-OUT-009")
+def test_journey_9_streams_and_logs(governed: Path, tmp_path: Path) -> None:
+    env = {"PROCESSKIT_NO_SUCH_VARIABLE": "1"}
+    done = run("validate", "-o", "json", cwd=governed, env=env)
+    record_schema = S.schemas.validator(B + "cli/log-record.schema.json")
+    lines = [line for line in done.err.splitlines() if line.startswith("{")]
+    assert len(lines) == 1
+    record = json.loads(lines[0])
+    record_schema.validate(record)
+    assert record["level"] == "warning"
+    assert record["event"] == "cli.unknown-environment-variable"
+    assert done.out.count('"apiVersion"') == 1
+    verbose = run(
+        "validate", "-o", "json", "--log-level", "debug", cwd=governed, env=env
+    )
+    levels = [
+        json.loads(line)["level"]
+        for line in verbose.err.splitlines()
+        if line.startswith("{")
+    ]
+    assert levels == ["debug", "warning", "debug"]
+    log_file = tmp_path / "pk.log"
+    op = tmp_path / "op.toml"
+    op.write_text(
+        f'schema-version = 1\n[logging]\nsink = "file"\nfile = "{log_file}"\n'
+    )
+    filed = run(
+        "validate", "-o", "json", "--config", str(op), cwd=governed, env=env
+    )
+    assert filed.code == 0 and "{" not in filed.err
+    for line in log_file.read_text().splitlines():
+        record_schema.validate(json.loads(line))
+    op.write_text(
+        'schema-version = 1\n[logging]\nsink = "file"\n'
+        f'file = "{tmp_path}/missing/pk.log"\n'
+    )
+    failed = run("validate", "-o", "json", "--config", str(op), cwd=governed)
+    assert failed.code == 3 and failed.codes == ["cli.log-sink-unavailable"]
+
+
+@pytest.mark.req("PK-CLI-026", "PK-CLI-030", "PK-CLI-055")
+def test_journey_10_conventions(
+    governed: Path, tmp_path: Path, monkeypatch
+) -> None:
+    for argv in (
+        ("--help",),
+        ("get", "--help"),
+        ("get", "standard", "x", "--no-such-option", "--help"),
+    ):
+        page = run(*argv, cwd=governed)
+        assert page.code == 0 and page.out.startswith("Examples:\n")
+    envelopes = [
+        run(*argv, cwd=governed).json
+        for argv in (
+            ("get", "standard", "-o", "json", "example-rule"),
+            ("get", "-o", "json", "--", "standard", "example-rule"),
+            ("get", "standard/example-rule", "-o", "json"),
+        )
+    ]
+    assert envelopes[0] == envelopes[1] == envelopes[2]
+    lock = run("lock", "example", cwd=governed)
+    assert lock.code == 2 and "cli.unexpected-argument" in lock.err
+    for argv, env in (
+        (("get", "standards"), {}),
+        (("get", "standards"), {"NO_COLOR": "1"}),
+        (("get", "standards", "--no-color"), {}),
+        (("get", "standards", "-o", "wide"), {}),
+    ):
+        shown = run(*argv, cwd=governed, env=env)
+        assert shown.code == 0 and ESCAPE not in shown.out + shown.err
+        assert "example-rule" in shown.out
+    serve = run("mcp", "serve", "--stdio", "-o", "json", cwd=governed)
+    assert serve.code == 2 and serve.out == ""
+    assert "cli.option-not-applicable" in serve.err
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    marker = tmp_path / "marker"
+    plugin = bin_dir / "processkit-foo"
+    plugin.write_text(f"#!/bin/sh\ntouch {marker}\n")
+    plugin.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
+    foo = run("foo", "-o", "json", cwd=governed)
+    assert foo.code == 2 and foo.out == "" and "cli.unknown-command" in foo.err
+    assert not marker.exists()
+
+
+@pytest.mark.req("PK-OUT-001", "PK-CLI-050")
+def test_usage_errors_write_one_envelope_when_json_was_requested(
+    governed: Path,
+) -> None:
+    done = run(
+        "get", "standards", "--no-such-option", "-o", "json", cwd=governed
+    )
+    assert done.code == 2 and done.codes == ["cli.unknown-option"]
+    assert done.json["command"] == "get" and done.json["outcome"] == "failed"
+    assert done.json["root"] is None and done.json["revision"] is None
+    as_yaml = run("create", "standard", "-o", "yaml", cwd=governed)
+    assert yaml.safe_load(as_yaml.out)["diagnostics"][0]["code"] == (
+        "cli.missing-argument"
+    )
+    for argv in (
+        ("get", "standards", "-o", "xml"),
+        ("get", "standards", "-A", "-n", "team-a"),
+        ("get", "context", "-o", "name"),
+        ("validate", "-o", "name"),
+        ("version", "-o", "name"),
+    ):
+        failed = run(*argv, cwd=governed)
+        assert failed.code == 2 and failed.out == "", argv
+
+
+@pytest.mark.req("PK-CLI-036", "PK-CLI-052")
+def test_journey_11_committed_targets(governed: Path) -> None:
+    path = misformat(governed)
+    path.write_text(path.read_text() + " ")
+    before = path.read_bytes()
+    refused = run("format", "--yes", "-o", "json", cwd=governed)
+    assert refused.code == 4 and refused.json["outcome"] == "refused"
+    made = refused.json["diagnostics"][0]
+    assert made["code"] == "storage.target-not-committed"
+    assert made["nextAction"] == "commit-or-stash" and made["fix"]
+    client = run("format", "--dry-run=client", "-o", "json", cwd=governed)
+    bare = run("format", "--dry-run", "-o", "json", cwd=governed)
+    assert client.code == 0 and client.json["plan"] == bare.json["plan"]
+    assert client.json["diagnostics"][0]["severity"] == "warning"
+    assert client.json["changes"] == []
+    server = run(
+        "format", "--dry-run=server", "--yes", "-o", "json", cwd=governed
+    )
+    assert (
+        server.code == 4
+        and server.json["diagnostics"][0]["severity"] == "error"
+    )
+    assert "plan" in server.json and server.json["changes"] == []
+    git(governed, "add", "-A")
+    assert run("format", "--yes", "-o", "json", cwd=governed).code == 4
+    assert path.read_bytes() == before
+    commit(governed)
+    tty, _ = terminal("yes\n")
+    clean = run(
+        "format", "--dry-run=server", "-o", "json", cwd=governed, tty=tty
+    )
+    assert clean.code == 0 and clean.codes == [] and clean.json["changes"] == []
+    assert "Apply this plan?" not in clean.err and path.read_bytes() == before
+    done = run("format", "--dry-run=none", "--yes", "-o", "json", cwd=governed)
+    assert [c["path"] for c in done.json["changes"]] == [
+        "context/standards/example-rule.json"
+    ]
+    assert not list(governed.rglob(".*processkit-tmp-*"))
+
+
+@pytest.mark.req("PK-CLI-049", "PK-CLI-050", "PK-CLI-002")
+def test_journey_12_type_names_and_outputs(governed: Path) -> None:
+    lists = [
+        run("get", token, "-o", "json", cwd=governed).json
+        for token in ("Standard", "standards", "STD", "StAnDaRdS")
+    ]
+    assert (
+        all(doc == lists[0] for doc in lists) and lists[0]["command"] == "get"
+    )
+    S.schemas.validator(
+        B + "mcp-context-serving/list-result.schema.json"
+    ).validate(lists[0]["data"])
+    S.schemas.validator(B + "revision.schema.json").validate(
+        lists[0]["revision"]
+    )
+    assert lists[0]["revision"]["uncommitted"] is False
+    items = [
+        run("get", *argv, "-o", "json", cwd=governed).json
+        for argv in (
+            ("standard", "example-rule"),
+            ("std", "example-rule"),
+            ("Standards/example-rule",),
+        )
+    ]
+    assert (
+        items[0] == items[1] == items[2] and items[0]["command"] == "get item"
+    )
+    wrong = run("get", "standard", "Example-Rule", "-o", "json", cwd=governed)
+    assert wrong.code == 2 and wrong.codes == [
+        "mcp-context-serving.item-not-found"
+    ]
+    for argv in (("get", "widgets"), ("create", "widget", "w1")):
+        done = run(*argv, "-o", "json", cwd=governed)
+        assert done.code == 2 and done.codes == ["content-kinds.unknown-kind"]
+    short = run("explain", "std", "-o", "json", cwd=governed).json
+    assert (
+        short["data"]
+        == run("explain", "Standard", "-o", "json", cwd=governed).json["data"]
+    )
+    assert short["command"] == "explain" and short["data"]["name"] == "Policy"
+    as_yaml = run("get", "standards", "-o", "yaml", cwd=governed)
+    assert as_yaml.code == 0 and yaml.safe_load(as_yaml.out) == lists[0]
+    names = run("get", "standards", "-o", "name", cwd=governed)
+    assert names.out == "Standard/root/example-rule\n"
+    item = run("get", "standard", "example-rule", "-o", "name", cwd=governed)
+    assert item.out == "Standard/root/example-rule\n"
+    listed = run("api-resources", "-o", "json", cwd=governed).json["data"]
+    assert len(listed["concepts"]) == 90
+    described = run(
+        "describe", "std", "example-rule", "-o", "json", cwd=governed
+    )
+    S.schemas.validator(
+        B + "mcp-context-serving/explain-result.schema.json"
+    ).validate(described.json["data"])
+    for argv in (
+        ("describe", "std", "example-rule"),
+        ("api-resources",),
+        ("explain", "Container"),
+        ("config", "view"),
+        ("validate",),
+        ("get", "std", "example-rule"),
+    ):
+        shown = run(*argv, cwd=governed)
+        assert shown.code == 0 and shown.out and shown.err == ""
+
+
+@pytest.mark.req("PK-CLI-051")
+def test_journey_13_namespaces(governed: Path) -> None:
+    refused = run("create", "container", "team-a", "--yes", cwd=governed)
+    assert refused.code == 2 and "content-kinds.no-template" in refused.err
+    box = governed / "context/ontology/containers/team-a.json"
+    box.parent.mkdir(parents=True)
+    box.write_text(repos.dumps(repos.container("team-a")))
+    made = run(
+        "create",
+        "standard",
+        "team-rule",
+        "-n",
+        "team-a",
+        "--yes",
+        "-o",
+        "name",
+        cwd=governed,
+    )
+    assert made.code == 0 and made.out == "Standard/team-a/team-rule\n"
+    commit(governed)
+    assert run("get", "standards", "-o", "name", cwd=governed).out == (
+        "Standard/root/example-rule\n"
+    )
+    for flag in ("-n", "--namespace"):
+        scoped = run(
+            "get", "standards", flag, "team-a", "-o", "name", cwd=governed
+        )
+        assert scoped.out == "Standard/team-a/team-rule\n"
+    every = run(
+        "get", "standards", "--all-namespaces", "-o", "name", cwd=governed
+    )
+    assert (
+        every.out == "Standard/root/example-rule\nStandard/team-a/team-rule\n"
+    )
+    assert (
+        len(
+            run("get", "standards", "-A", "-o", "json", cwd=governed).json[
+                "data"
+            ]["items"]
+        )
+        == 2
+    )
+    lost = run("get", "standard", "team-rule", "-o", "json", cwd=governed)
+    assert lost.code == 2 and lost.codes == [
+        "mcp-context-serving.item-not-found"
+    ]
+    assert (
+        run(
+            "get",
+            "standard",
+            "team-rule",
+            "-n",
+            "team-a",
+            "-o",
+            "json",
+            cwd=governed,
+        ).code
+        == 0
+    )
+    both = run("get", "standards", "-A", "-n", "team-a", cwd=governed)
+    assert (
+        both.code == 2
+        and both.out == ""
+        and "cli.conflicting-options" in both.err
+    )
+
+
+@pytest.mark.req("PK-CLI-053", "PK-CLI-054")
+def test_journey_14_apply(governed: Path, tmp_path: Path) -> None:
+    drafts = tmp_path / "drafts"
+    drafts.mkdir()
+    (drafts / "new-rule.json").write_text(
+        json.dumps(repos.standard("new-rule"))
+    )
+    (drafts / "example-rule.json").write_text(
+        json.dumps(repos.standard("example-rule", owner="Other"))
+    )
+    (drafts / "bad-rule.json").write_text(
+        json.dumps(repos.standard("bad", foo=1))
+    )
+    first = run(
+        "apply", "-f", str(drafts / "new-rule.json"), "-o", "json", cwd=governed
+    )
+    assert first.code == 0 and first.json["command"] == "apply"
+    assert [
+        (c["action"], c["path"]) for c in first.json["plan"]["changes"]
+    ] == [("create", "context/standards/new-rule.json")]
+    got = run("get", "standard", "new-rule", "-o", "json", cwd=governed)
+    assert got.json["data"]["metadata"]["name"] == "new-rule"
+    assert got.json["data"]["status"]["uncommitted"] is True
+    assert got.json["revision"]["uncommitted"] is True
+    commit(governed)
+    before = tree(governed)
+    refused = run(
+        "apply",
+        "-f",
+        str(drafts / "example-rule.json"),
+        "-o",
+        "json",
+        cwd=governed,
+    )
+    assert refused.code == 4 and refused.codes == ["cli.confirmation-required"]
+    failed = run(
+        "apply", "-f", str(drafts), "--yes", "-o", "json", cwd=governed
+    )
+    assert failed.code == 1 and failed.json["outcome"] == "failed"
+    assert (
+        "bad" in failed.json["diagnostics"][0]["file"]
+        and tree(governed) == before
+    )
+    piped = run(
+        "apply",
+        "-f",
+        "-",
+        "--yes",
+        "-o",
+        "name",
+        cwd=governed,
+        stdin=json.dumps(repos.standard("other-rule")),
+    )
+    assert piped.code == 0 and piped.out == "Standard/root/other-rule\n"
+
+
+@pytest.mark.req("PK-CLI-027", "PK-CLI-029")
+def test_injected_defect_and_interrupt(governed: Path, monkeypatch) -> None:
+    def defect(ctx, request):
+        raise RuntimeError("Bearer abcdefghijklmnopqrstuvwxyz")
+
+    monkeypatch.setattr(cli_main.list_items, "run", defect)
+    done = run("get", "standards", "-o", "json", cwd=governed)
+    assert done.code == 5 and done.codes == ["cli.internal-error"]
+    assert "Traceback" not in done.out + done.err
+    assert "abcdefghij" not in done.out + done.err
+
+    def interrupted(ctx, request):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli_main.list_items, "run", interrupted)
+    stopped = run("get", "standards", "-o", "json", cwd=governed)
+    assert stopped.code == 130 and stopped.json["outcome"] == "cancelled"
+    assert stopped.codes == ["cli.interrupted"]
+
+
+@pytest.mark.req("PK-STORE-041", "PK-STORE-062")
+def test_repository_without_commit(git_env: Path) -> None:
+    fresh = git_env / "fresh"
+    fresh.mkdir()
+    git(fresh, "init", "-q", "-b", "main")
+    assert run("init", "--governing", "--yes", cwd=fresh).code == 0
+    assert run("create", "Standard", "first", cwd=fresh).code == 0
+    listed = run("get", "Standard", "-o", "json", cwd=fresh).json
+    assert listed["revision"] == {"commit": None, "uncommitted": True}
+    assert listed["data"]["items"][0]["status"]["uncommitted"] is True
+    jsonschema.Draft202012Validator.check_schema({})

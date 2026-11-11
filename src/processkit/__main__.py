@@ -7,7 +7,9 @@ import sys
 
 def main(argv: list[str] | None = None) -> int:
     """Run the processkit CLI and return its exit code."""
-    raise SystemExit("processkit: not implemented yet")
+    from processkit.cli.main import main as run
+
+    return run(argv)
 
 
 if __name__ == "__main__":
