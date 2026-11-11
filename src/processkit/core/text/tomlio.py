@@ -25,7 +25,7 @@ def parse_toml(data: bytes, max_bytes: int) -> dict[str, Any]:
         if match:
             evidence["line"] = int(match.group(1))
             evidence["column"] = int(match.group(2))
-    except RecursionError:
+    except (RecursionError, ValueError):
         pass
     raise TextError(
         "security.malformed-input", evidence=evidence, format="TOML"

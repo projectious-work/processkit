@@ -8,18 +8,35 @@ from typing import Any
 
 from processkit.core.kernel import jcs
 from processkit.core.kernel.digest import sha256_digest
-from processkit.core.ports import GitStatus
+from processkit.core.ports import GitError, GitReader, GitStatus
 from processkit.core.repository.itemset import Item
+
+UNKNOWN = GitStatus(frozenset(), frozenset(), frozenset(), frozenset())
+
+
+def read_state(git: GitReader, root: str) -> tuple[str | None, GitStatus, bool]:
+    """HEAD commit, status, and whether the status is known.
+
+    An unknown state is never reported as committed (PK-STORE-062).
+    """
+    commit = git.head_commit(root)
+    try:
+        return commit, git.status(root), True
+    except GitError:
+        return commit, UNKNOWN, False
 
 
 def mark_uncommitted(
-    items: Iterable[Item], commit: str | None, status: GitStatus
+    items: Iterable[Item],
+    commit: str | None,
+    status: GitStatus,
+    known: bool = True,
 ) -> None:
     """Set ``uncommitted`` on every item from one status call."""
     dirty = status.all_paths()
     for item in items:
         files = set(item.file_digests) | {item.path}
-        item.uncommitted = commit is None or bool(files & dirty)
+        item.uncommitted = commit is None or not known or bool(files & dirty)
 
 
 def revision_object(
@@ -27,11 +44,13 @@ def revision_object(
     status: GitStatus,
     items: Iterable[Item],
     watched: Iterable[str],
+    known: bool = True,
 ) -> dict[str, Any]:
     """Build the object of ``revision.schema.json``."""
     dirty = status.all_paths()
     uncommitted = (
         commit is None
+        or not known
         or any(path in dirty for path in watched)
         or any(item.uncommitted for item in items if not item.unserved)
     )

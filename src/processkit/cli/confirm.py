@@ -34,10 +34,10 @@ class TerminalConfirmer:
         if not self._text_mode:
             return
         if dry_run:
-            self._stdout.write(text.plan(plan))
+            self._stdout.write(text.plain(text.plan(plan)))
             self._stdout.flush()
         else:
-            self._stderr.write(text.plan(plan))
+            self._stderr.write(text.plain(text.plan(plan)))
             self._stderr.flush()
             self._shown_on_stderr = True
 
@@ -45,13 +45,15 @@ class TerminalConfirmer:
         if not self._interactive:
             return REQUIRED
         if not self._shown_on_stderr:
-            self._stderr.write(text.plan(plan))
+            self._stderr.write(text.plain(text.plan(plan)))
         self._stderr.write("Apply this plan? [y/N] ")
         self._stderr.flush()
         if self._signals is not None:
             self._signals.raising = True
         try:
             answer = self._stdin.readline()
+        except (OSError, ValueError):
+            answer = ""
         finally:
             if self._signals is not None:
                 self._signals.raising = False

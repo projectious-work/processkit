@@ -7,12 +7,17 @@ from typing import Any
 
 from processkit.core import paths
 from processkit.core.kernel.diagnostics import Diagnostic
+from processkit.core.kernel.digest import sha256_digest
 from processkit.core.kernel.result import OperationResult
 from processkit.core.ontology.kinds import DIRECTORY_LAYOUT, MARKDOWN
 from processkit.core.ontology.references import ROOT, is_name
 from processkit.core.operations.common import result
 from processkit.core.operations.context import Context
-from processkit.core.operations.planned import validate_planned, write
+from processkit.core.operations.planned import (
+    bound_inputs,
+    validate_planned,
+    write,
+)
 from processkit.core.operations.repository import make_loader, open_snapshot
 from processkit.core.ports import DIRECTORY, FILE
 from processkit.core.repository.itemset import DRAFT_FILE, Snapshot
@@ -47,6 +52,7 @@ def _collect(ctx: Context, request: ApplyRequest):
     limit = ctx.settings.limits.file_bytes
     sources: list[_Source] = []
     problems: list[Diagnostic] = []
+    bound: dict[str, str | None] = {}
 
     def read(path: str, label: str) -> bytes | None:
         try:
@@ -69,6 +75,8 @@ def _collect(ctx: Context, request: ApplyRequest):
                 )
             )
             return None
+        inside = paths.relative_to(path, ctx.root or "/")
+        bound[inside if inside and ctx.root else path] = sha256_digest(data)
         return data
 
     def add_file(path: str, label: str) -> None:
@@ -130,7 +138,7 @@ def _collect(ctx: Context, request: ApplyRequest):
             )
         else:
             sources.append(_Source(DRAFT_FILE, data, data.startswith(b"---")))
-    return sources, problems
+    return sources, problems, bound
 
 
 def _place(ctx: Context, snapshot: Snapshot, source: _Source):
@@ -239,7 +247,7 @@ def run(ctx: Context, request: ApplyRequest) -> OperationResult:
     if opened.snapshot is None:
         return result(ctx, COMMAND, diagnostics=opened.diagnostics)
     snapshot = opened.snapshot
-    sources, problems = _collect(ctx, request)
+    sources, problems, bound = _collect(ctx, request)
     contents: dict[str, bytes] = {}
     owners: dict[str, str] = {}
     for source in sources:
@@ -271,6 +279,7 @@ def run(ctx: Context, request: ApplyRequest) -> OperationResult:
         root=snapshot.root,
         release=ctx.release,
         contents=contents,
+        inputs={**bound_inputs(ctx, snapshot), **bound},
     )
     written = write(ctx, plan, request.dry_run, request.yes)
     names = list(dict.fromkeys(owners[change.path] for change in plan.changes))

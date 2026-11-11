@@ -1,8 +1,11 @@
 # PK1-P2 — CLI for authoring and validation (development note)
 
-Status: implemented on `feat/pk1-p2-cli-impl`; awaiting the integration
-owner's acceptance run and the independent conformance review. The
-roadmap status is unchanged.
+Status: in verification. Implemented on the implementation track branch
+`feat/pk1-p2-cli-impl`, which the integration owner merges into
+`feat/pk1-p2-cli`. Integration loop 1 and independent verification
+round 1 returned findings; both sets are corrected (see the
+implementation log). Open: repeated verification, owner decisions, and
+the roadmap status change, which only the integration owner makes.
 
 ## What exists
 
@@ -32,7 +35,11 @@ uv run processkit --help
   `lock`, `fetch` (PK1-P4), `auth whoami`, `auth can-i` (PK1-P5), and
   `migrate` (PK1-P7); a conformance test pins this list.
 - `sourceCommit` of forty zeros in an unstamped source tree; the text
-  output of `version` says so.
+  output of `version` says so. PK-OUT-005 needs the commit the release
+  was built from, which only the release build knows; stamping is
+  proposed as a deferral to PK1-P8 (baseline N-11, PK-SEC-030 release
+  workflow) and needs the owner's authorization in
+  `release-deferrals/` before PK1-P2 is set to done.
 
 ## Decisions on the essential ambiguities (interim)
 

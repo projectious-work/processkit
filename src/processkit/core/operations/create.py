@@ -11,7 +11,11 @@ from processkit.core.kernel.result import OperationResult
 from processkit.core.ontology.references import ROOT, is_name
 from processkit.core.operations.common import resolve_kind, result
 from processkit.core.operations.context import Context
-from processkit.core.operations.planned import validate_planned, write
+from processkit.core.operations.planned import (
+    bound_inputs,
+    validate_planned,
+    write,
+)
 from processkit.core.operations.repository import open_snapshot
 from processkit.core.text.jsonio import dumps
 from processkit.core.writes.pipeline import NONE
@@ -109,6 +113,7 @@ def run(ctx: Context, request: CreateRequest) -> OperationResult:
         root=snapshot.root,
         release=ctx.release,
         contents=contents,
+        inputs=bound_inputs(ctx, snapshot),
     )
     written = write(
         ctx,

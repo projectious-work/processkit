@@ -69,6 +69,7 @@ def test_init_plans_confirms_and_writes() -> None:
     assert again.plan["changes"] == []
 
 
+@pytest.mark.req("PK-CLI-015", "PK-CLI-037", "PK-CLI-038")
 def test_init_keeps_project_lines_and_plans_replace_of_changed_config() -> None:
     ctx, fs = fresh()
     fs.put("/repo/.gitignore", "*.pyc\n")
@@ -233,6 +234,7 @@ def test_apply_creates_replaces_and_never_deletes() -> None:
     assert codes(missing) == ["cli.io-error"]
 
 
+@pytest.mark.req("PK-CLI-053")
 def test_apply_documents_of_other_shapes() -> None:
     ctx, fs = ctx_of(
         repos.container("team-a"), repos.standard("mine", "team-a")
@@ -314,6 +316,7 @@ def test_format_rewrites_deterministically() -> None:
     assert again.plan["changes"] == [] and again.changes == ()
 
 
+@pytest.mark.req("PK-CLI-043", "PK-STORE-056", "PK-STORE-013")
 def test_format_selection_and_refusals() -> None:
     git = FakeGit()
     ctx, fs = ctx_of(repos.container("team-a"), git=git)

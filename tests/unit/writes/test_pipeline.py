@@ -136,6 +136,7 @@ def test_committed_target_check(state: str) -> None:
     assert fs.written == [] and confirmer.presented[0][1] is True
 
 
+@pytest.mark.req("PK-STORE-056", "PK-CLI-052")
 def test_other_dirty_files_do_not_count_and_server_stops() -> None:
     fs, git = setup()
     git.unstaged.add("notes.txt")
@@ -225,3 +226,48 @@ def test_gitignore_block() -> None:
     edited = b"a\n" + block.replace(b"/.processkit/", b"/old/") + b"z\n"
     assert gitignore.with_block(edited) == b"a\n" + block + b"z\n"
     assert gitignore.with_block(b"") == block
+
+
+@pytest.mark.req("PK-STORE-056", "PK-CLI-036")
+def test_unknown_git_state_refuses_every_existing_target() -> None:
+    fs, git = setup()
+    git.fail_status = True
+    done, _ = run(fs, git, plan_of(fs), yes=True)
+    assert codes(done) == [("storage.target-not-committed", "error")]
+    assert done.diagnostics[0].file == "a.json" and fs.written == []
+    done, _ = run(fs, git, plan_of(fs), yes=True, dry_run=CLIENT)
+    assert codes(done) == [("storage.target-not-committed", "warning")]
+    fs, git = setup(())
+    git.fail_status = True
+    done, _ = run(fs, git, plan_of(fs, {"n.json": b"x"}), yes=True)
+    assert done.diagnostics == [] and fs.written == ["/repo/n.json"]
+
+
+@pytest.mark.req("PK-STORE-013", "PK-STORE-001", "PK-STORE-044")
+def test_targets_behind_a_link_or_in_a_nested_repository_are_refused() -> None:
+    fs, git = setup(())
+    fs.mkdir("/outside")
+    fs.link("/repo/b", "/outside")
+    done, _ = run(fs, git, plan_of(fs, {"b/c.json": b"x"}), yes=True)
+    assert codes(done) == [("storage.symlink-escape", "error")]
+    assert fs.written == []
+    fs, git = setup(())
+    fs.put("/repo/v/.git", "gitdir: x")
+    done, _ = run(fs, git, plan_of(fs, {"v/c.json": b"x"}), yes=True)
+    assert codes(done) == [("storage.undeclared-path", "error")]
+    assert fs.written == []
+    fs, git = setup(())
+    fs.link("/repo/context", "/outside")
+    plan = plan_of(fs, {"n.json": b"x"}, directories=("context",))
+    done, _ = run(fs, git, plan, yes=True)
+    assert codes(done) == [("storage.symlink-escape", "error")]
+    assert fs.written == []
+
+
+@pytest.mark.req("PK-OUT-001", "PK-CLI-027")
+def test_a_defect_while_writing_keeps_the_change_report() -> None:
+    fs, git = setup()
+    fs.fail_write["/repo/b/c.json"] = RuntimeError("boom")
+    done, _ = run(fs, git, plan_of(fs), yes=True)
+    assert codes(done) == [("cli.internal-error", "error")]
+    assert [c.path for c in done.changes] == ["a.json"]

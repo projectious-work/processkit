@@ -1,8 +1,11 @@
 # PK1-P1 — ontology and content model (development note)
 
-Status: implemented on `feat/pk1-p2-cli-impl`; awaiting the integration
-owner's acceptance run and the independent conformance review. The
-roadmap status is unchanged.
+Status: in verification. Implemented on the implementation track branch
+`feat/pk1-p2-cli-impl`, which the integration owner merges into
+`feat/pk1-p2-cli`. Integration loop 1 and independent verification
+round 1 returned findings; both sets are corrected (see the
+implementation log). Open: repeated verification, owner decisions, and
+the roadmap status change, which only the integration owner makes.
 
 ## What exists
 
@@ -34,6 +37,24 @@ uv run processkit api-resources -o json
   without a frozen source (baseline N-08).
 - The kind-to-concept mapping (N-07), in particular OntologyExtension to
   SchemaSpecification (F-14e).
+
+## Recorded inspections
+
+- PK-MODEL-030 (should): the authored concept schemas and fragments use
+  `title`, `description`, `owner`, and `version` with the meaning of
+  Dublin Core `title`, `description`, `publisher`/`creator`, and
+  `hasVersion` only where the meaning fits; no other descriptive term is
+  introduced. Provenance is the frozen `inheritance@v1` shape
+  (`origin`, `overrides`), which maps to PROV `wasDerivedFrom` and
+  `wasRevisionOf`; the cycle adds no competing provenance member. No
+  RDF, OWL, SHACL, or JSON-LD dependency exists (architecture test:
+  runtime imports are `jsonschema`, `referencing`, `yaml`).
+- PK-MODEL-050: items are selected only by kind, namespace, label
+  selector, and the `AccessPolicy` port (`core/serving/listing.py`,
+  `core/operations/common.py`). The key catalog has no visibility or
+  hiding key, no schema has such a field, and no command has such an
+  option. Items that fail identity or envelope checks are not served,
+  but `validate` reports each of them; that is validation, not hiding.
 
 ## Defaults applied and open defects
 

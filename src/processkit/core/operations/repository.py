@@ -86,12 +86,11 @@ def open_snapshot(
         ]
         items.append(draft)
     validated = make_engine(ctx).validate(items)
-    commit = ctx.git.head_commit(ctx.root)
-    status = ctx.git.status(ctx.root)
+    commit, status, known = revision.read_state(ctx.git, ctx.root)
     stored = [item for item in items if not item.draft]
-    revision.mark_uncommitted(stored, commit, status)
+    revision.mark_uncommitted(stored, commit, status, known)
     rev = revision.revision_object(
-        commit, status, stored, (FILE_NAME, LOCK_NAME)
+        commit, status, stored, (FILE_NAME, LOCK_NAME), known
     )
     reader = fs or ctx.fs
     limit = ctx.services.keys.max_bytes
