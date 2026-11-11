@@ -10,6 +10,7 @@ result is dropped. No value disables a bound (invariant I-20)."""
 from __future__ import annotations
 
 import threading
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -73,6 +74,8 @@ class Scheduler:
         self._entries: list[_Entry] = []
         self._idle = threading.Event()
         self._idle.set()
+        self._workers: list[threading.Thread] = []
+        self._stopped = False
 
     @property
     def running(self) -> int:
@@ -84,6 +87,8 @@ class Scheduler:
         entry = _Entry(message.id, self._timer.monotonic() + self._timeout)
         refusal: tuple[int, Diagnostic] | None = None
         with self._lock:
+            if self._stopped:
+                return
             if any(
                 e.key == entry.key and not e.answered for e in self._entries
             ):
@@ -110,6 +115,9 @@ class Scheduler:
         worker = threading.Thread(
             target=self._work, args=(entry, message), daemon=True
         )
+        with self._lock:
+            self._workers = [w for w in self._workers if w.is_alive()]
+            self._workers.append(worker)
         worker.start()
 
     def _limit(self, code: str, key: str) -> Diagnostic:
@@ -126,14 +134,19 @@ class Scheduler:
         try:
             response = self._execute(message, entry.token)
         finally:
-            with self._lock:
-                send = not entry.answered and response is not None
-                entry.answered = True
-                self._entries.remove(entry)
-                if not self._entries:
-                    self._idle.set()
-            if send:
-                self._write(response)
+            try:
+                with self._lock:
+                    send = not entry.answered and response is not None
+                    entry.answered = True
+                if send:
+                    # Written before the scheduler counts as idle, so a
+                    # shutdown that waits for idle loses no response.
+                    self._write(response)
+            finally:
+                with self._lock:
+                    self._entries.remove(entry)
+                    if not self._entries:
+                        self._idle.set()
 
     def cancel(self, identifier: Any) -> None:
         """``notifications/cancelled``: stop the request; it gets no
@@ -160,5 +173,28 @@ class Scheduler:
             self._write(self._error(entry.id, jsonrpc.REQUEST_TIMEOUT, made))
 
     def wait(self, seconds: float) -> bool:
-        """Wait until no request runs; False when time ran out."""
+        """Wait until no request runs and every response is written;
+        False when time ran out."""
         return self._idle.wait(seconds)
+
+    def stop(self) -> None:
+        """Admit nothing further, cancel every running request, and
+        answer none of them."""
+        with self._lock:
+            self._stopped = True
+            for entry in self._entries:
+                entry.answered = True
+                entry.token.cancel()
+
+    def join(self, seconds: float) -> bool:
+        """Wait at most ``seconds`` for the request threads to end;
+        False when abandoned work is still running."""
+        # Wall-clock time: the injected timer is for request deadlines.
+        end = time.monotonic() + seconds
+        with self._lock:
+            # A signal can interrupt ``submit`` before a thread started;
+            # such a thread cannot be joined and does no work.
+            workers = [w for w in self._workers if w.ident is not None]
+        for worker in workers:
+            worker.join(max(0.0, end - time.monotonic()))
+        return not any(worker.is_alive() for worker in workers)

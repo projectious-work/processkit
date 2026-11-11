@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import sys
 import threading
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, BinaryIO
 
 from processkit.adapters.clock_system import SystemTimer
@@ -34,10 +34,17 @@ class _LockedSink:
     def __init__(self, inner: LogSink) -> None:
         self._inner = inner
         self._lock = threading.Lock()
+        self._closed = False
 
     def emit(self, record: Mapping[str, Any]) -> None:
         with self._lock:
-            self._inner.emit(record)
+            if not self._closed:
+                self._inner.emit(record)
+
+    def close(self) -> None:
+        """Drop later records; an emit in progress ends first."""
+        with self._lock:
+            self._closed = True
 
 
 def unknown_profiles(ctx: Context, pinned: Sequence[str]) -> list[Diagnostic]:
@@ -58,11 +65,15 @@ def limit(ctx: Context, key: str) -> int:
     return ctx.settings.operator.get(key, ctx.services.keys.default(key))
 
 
+SIGTERM = 15
+
+
 def build(
     ctx: Context,
     pinned: Sequence[str],
     stdin: BinaryIO,
     stdout: BinaryIO,
+    disarm: Callable[[], None] | None = None,
 ) -> StdioServer:
     """Wire the stdio server over the context of the invocation."""
     if ctx.sink is not None:
@@ -70,7 +81,6 @@ def build(
     ctx.component = "mcp"
     assert ctx.root is not None
     services = ctx.services
-    endpoint_limits = ctx.settings.limits
     backend = ServingBackend(ctx, {})
     manager = SnapshotManager(
         ctx.fs, ctx.git, LocalProbe(), ctx.root, backend.load
@@ -81,7 +91,7 @@ def build(
         release=services.release,
         data=services.data,
         catalog=ctx.catalog,
-        limits=endpoint_limits,
+        limits=ctx.settings.limits,
         max_request_bytes=limit(ctx, REQUEST_BYTES),
     )
     backend.use_schemas(
@@ -96,6 +106,7 @@ def build(
         max_request_bytes=limit(ctx, REQUEST_BYTES),
         max_concurrent=limit(ctx, CONCURRENT),
         timeout_seconds=limit(ctx, TIMEOUT),
+        disarm=disarm,
     )
 
 
@@ -104,13 +115,25 @@ def run(
     pinned: Sequence[str],
     stdin: BinaryIO,
     stdout: BinaryIO,
+    disarm: Callable[[], None] | None = None,
+    pending: Callable[[], int | None] | None = None,
 ) -> int:
-    """Serve until the input ends. Text written to ``sys.stdout`` by
-    any code goes to standard error while the server runs."""
-    server = build(ctx, pinned, stdin, stdout)
+    """Serve until the input ends (exit code 0) or a signal arrives
+    (143 for SIGTERM, else 130, the cli@v1 exit codes). ``disarm``
+    stops the signal handler from raising once the shutdown started;
+    ``pending`` names the signal. Text written to ``sys.stdout`` by any
+    code goes to standard error while the server runs. When this
+    returns, no thread of the server can write to a standard stream."""
+    server = build(ctx, pinned, stdin, stdout, disarm)
     previous = sys.stdout
     sys.stdout = sys.stderr
     try:
-        return server.run()
+        server.run()
     finally:
         sys.stdout = previous
+        if isinstance(ctx.sink, _LockedSink):
+            ctx.sink.close()
+    if not server.interrupted:
+        return 0
+    number = pending() if pending is not None else None
+    return 143 if number == SIGTERM else 130
