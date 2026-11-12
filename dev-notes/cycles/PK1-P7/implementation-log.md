@@ -186,3 +186,111 @@ Contract consequences found (not readings):
   section 7: finding 1 adds the anchored Artifact.
 - Every `input/` holds the `.gitignore` block of `processkit init`,
   because the journeys run in a repository where `init` ran.
+
+## Checkpoint C1 passed (2026-11-12)
+
+The integration owner froze the corpora (`fe42ca9f`,
+`GOLDEN.sha256`). No golden file was edited by this track afterwards.
+The first run of the converter over the six corpora agreed with every
+`expected/` tree and every `expected-diagnostics.json`; no difference
+had to be reported.
+
+Owner decision on the tension recorded under WP7-02: the catalog
+categories stay. A source that changes between the first write and
+its delete is reported with `cli.plan-stale` or
+`storage.target-not-committed`, with every file already changed in
+`changes`. Proposed clarification for `cli@v2`: the outcome `refused`
+may carry non-empty `changes` when a writing command stops between
+two files because a precondition no longer holds.
+
+## WP7-04 — reader, release marker, recognition
+
+Done. `core/migration/v0reader.py`, `release.py`, `recognize.py`;
+tests `tests/unit/migration/test_reading.py`.
+
+- Candidacy from the first bytes (finding 6): a file whose first line
+  is not `---` is never decoded or measured. A byte order mark
+  followed by `---` is a candidate and unreadable (N-27).
+- The operation reads a tracked file only when no path component is a
+  link and the file is regular, with `read_regular` (finding 7). A
+  mismatch with the index is unreadable; a tracked file that is gone
+  from the working tree is dropped.
+- An unreadable `SKILL.md` claims its directory (finding 10). A
+  directory with `skill.json` is a v1 Skill (E-01). A `SKILL.md`
+  without `metadata.processkit.id` is no skill source (N-28).
+- The marker is read only when Git tracks it (finding 14).
+- `release.detect` names the format for a debug record
+  (`migration.format-detected`); nothing branches on it (D-08).
+
+## WP7-05, WP7-06 — mapping, transforms, supplement, preservation
+
+Done. `transforms.py`, `mapping.py`; tests
+`tests/unit/migration/test_conversion.py`.
+
+Deviation from plan 4.1: `supplement.py` and `preserve.py` are not
+separate modules. The supplement and the annotations are two short
+passes of the one interpreter in `mapping.py`, which needs the set of
+carried sources for both; splitting them would pass that state
+through three modules.
+
+- Explicit `annotated` rows always annotate; any other member is
+  annotated when no row carried it (finding 9, N-08). A row whose
+  target the supplement sets produces no entry.
+- An item with an invalid supplement is blocked; its remaining fields
+  are still mapped for the `fields` report, without the supplement.
+- The label rule is decided by the shared `resource-metadata` schema,
+  the supplement shape by `v0-supplement.schema.json`; the adapter has
+  no rule of its own for either (I-67 as amended by finding 15).
+- Reading recorded: a rationale that is empty after trimming does not
+  apply (the field is annotated).
+
+## WP7-07, WP7-08 — targets, planner, the command
+
+Done. `targets.py`, `planner.py`, `report.py`,
+`core/operations/migrate.py`, `core/operations/planned.py`
+(`validate_overlay` with hidden paths), `cli/table.py`,
+`cli/main.py`, `cli/render/text.py`, `ontology/source/release.json`;
+tests `tests/unit/migration/test_planning.py`,
+`tests/unit/operations/test_migrate.py`,
+`tests/unit/cli/test_migrate_cli.py`.
+
+- Conflicts (E-06, finding 5): a shared target, an existing target
+  that is no source file of the plan, a target that collides with any
+  other tracked path by NFC and case folding, and a target below a
+  tracked file.
+- Inputs bound by the plan (N-04): `processkit.toml`, the lock, the
+  marker, every file of every recognized source, every local file the
+  validation read, every target.
+- A leftover is reported only for a tracked file that still exists in
+  the working tree; otherwise the second run of journey 2 (before a
+  commit) would name the deleted sources.
+- Text mode: the review lines and the plan go through the confirmer
+  (standard output with a dry run, standard error otherwise); the
+  changes are printed after an apply.
+- Three existing tests used `migrate` as their example of a stub and
+  were changed to another command or to `--from v1`.
+
+## WP7-09 — content API mode and compatibility
+
+Done. `contentapi.py`, the `version_schemas` table of the engine;
+tests in `test_migrate.py` (content API mode, synthetic rewriter) and
+`tests/unit/validation/test_declared_api_version.py`.
+
+Deviation from plan 4.14: the release table is not restructured to
+"one entry per kind and version". The engine has an empty table
+(kind, declared `apiVersion`) to schema id that overrides the kind's
+schema; the release fills nothing in, so behavior is unchanged. This
+keeps the change to `engine.py` to three lines while PK1-P5 works in
+parallel.
+
+## WP7-10 — conformance and proofs
+
+Done. Each corpus runs through the CLI entry point in a temporary Git
+repository (`test_migrate_cli.py`) and through the operation on a
+recording file system (`test_migrate.py`): tree and diagnostics equal
+the golden files; second run before and after a commit; digests of
+every non-target; `HEAD`, index, and refs unchanged; two runs
+byte-equal; zero write, delete, and directory calls for every dry
+run, refusal, manual action, unsupported release, and
+nothing-to-migrate; write order under an injected failure and an
+interrupt; every member of every corpus source in `fields`.

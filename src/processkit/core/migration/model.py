@@ -56,7 +56,8 @@ class Unreadable:
 class V0Source:
     """One recognized v0 source. ``kind`` is the v0 kind (``Skill``
     for a skill); ``path`` is its Markdown file; ``files`` are the
-    other files of a skill directory as (relative path, bytes)."""
+    files of a skill directory, ``SKILL.md`` included, as (relative
+    path, bytes)."""
 
     kind: str
     id: str
@@ -71,8 +72,8 @@ class V0Source:
         """Every v0 file of the source, sorted."""
         if self.kind != SKILL:
             return (self.path,)
-        rest = (f"{self.directory}/{name}" for name, _ in self.files)
-        return tuple(sorted((self.path, *rest)))
+        rest = {f"{self.directory}/{name}" for name, _ in self.files}
+        return tuple(sorted({self.path, *rest}))
 
 
 @dataclass(frozen=True)

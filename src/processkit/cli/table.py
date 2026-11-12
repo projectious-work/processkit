@@ -330,12 +330,11 @@ COMMANDS = (
     Command(
         "migrate",
         "processkit migrate [--from v0]",
-        "Rewrite content to a newer content API version from a reviewed plan.",
-        ("processkit migrate --from v0 --dry-run",),
+        "Convert v0 content (--from v0) or rewrite content to the current "
+        "content API version, from a reviewed plan.",
+        ("processkit migrate --from v0 --dry-run", "processkit migrate"),
         ("from_version", *WRITING),
         writing=True,
-        needs_root=False,
-        later_phase=True,
         envelope="migrate",
     ),
     Command(

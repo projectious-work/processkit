@@ -268,7 +268,7 @@
     {
       "origin": "ontology/source/release.json",
       "path": "release.json",
-      "sha256": "7802c1570deca05dbed4ae9a55f68b7b5ec96ef4747d20fe64d1ec52610df80e"
+      "sha256": "d0dbe772c4a7c0760ff1ce985d685e4e33d8658cfb57523774a5a7db604b621c"
     },
     {
       "origin": "spec (frozen schema)",

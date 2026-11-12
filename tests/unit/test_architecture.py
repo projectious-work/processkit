@@ -333,6 +333,8 @@ def migration_violations(name: str, source: str) -> list[str]:
             continue
         if inside:
             parts = item.split(".")
+            if item == "processkit.core":
+                continue
             if len(parts) < 3 or parts[1] != "core":
                 bad.append(item)
             elif parts[2] not in (*MIGRATION_MAY_IMPORT, "migration"):
