@@ -279,13 +279,26 @@ def test_bodies_at_and_over_the_limit(start) -> None:
         + b"\r\n0\r\n\r\n"
     )
     assert chunked.read().status == 413
-    # A body far over the limit: the client still reads the whole
-    # response although the server never read the rest (review F-13).
+    # A body over the limit within the bounds of the lingering close
+    # (64 KiB, one second): the client reads the whole response
+    # although the server never read the rest (review F-13).
     big = Client(server.port)
-    big.send(request(body=b"x" * 300000))
+    big.send(request(body=b"x" * 40000))
     reply = big.read()
     assert reply is not None and reply.status == 413
     assert reply.json == {"failure": "too-large"}
+    # Far beyond those bounds the connection may be reset instead;
+    # the server survives either way.
+    huge = Client(server.port)
+    try:
+        huge.send(request(body=b"x" * 3000000))
+        reply = huge.read()
+    except OSError:
+        reply = None
+    assert reply is None or reply.status == 413
+    again = Client(server.port)
+    again.send(request(body=b"{}"))
+    assert again.read().json == {"size": 2}
 
 
 @pytest.mark.req("PK-SEC-025")
@@ -295,7 +308,7 @@ def test_a_rejection_with_an_unread_body_is_readable(start) -> None:
     server = start()
     for _ in range(5):
         client = Client(server.port)
-        client.send(request("POST", "/reject", b"y" * 200000))
+        client.send(request("POST", "/reject", b"y" * 40000))
         reply = client.read()
         assert reply is not None and reply.status == 401
         assert reply.code == "access.unauthenticated"

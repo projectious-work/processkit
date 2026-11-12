@@ -470,6 +470,17 @@ def slow_post(
     return client
 
 
+def until(caller: Caller, status: int, seconds: float = 5.0):
+    """The first reply with ``status`` among repeated requests."""
+    end = time.monotonic() + seconds
+    while True:
+        reply = caller.post(LIST)
+        if reply is not None and reply.status == status:
+            return reply
+        assert time.monotonic() < end, (status, reply)
+        time.sleep(0.02)
+
+
 @pytest.mark.req(
     "PK-ACC-051", "PK-MCP-040", "PK-MCP-041", "PK-MCP-071", "PK-MCP-081"
 )
@@ -480,21 +491,19 @@ def test_journey_11_concurrency_and_mcp_journey_11(world, root) -> None:
     values["limits.principal-concurrent-requests"] = 1
     values["mcp.max-request-bytes"] = 4096
     values["mcp.max-concurrent-requests"] = 2
-    values["mcp.request-timeout-seconds"] = 1
+    values["mcp.request-timeout-seconds"] = 6
     server = world.serve(root, values)
     a, b = world.alice(server), world.ci_bot(server)
     carol = Caller(server.port, token=world.token("carol", ()))
     # Two concurrent slow requests of A: the second is rejected.
     slow = slow_post(a)
-    assert wait_until(lambda: a.post(LIST).status == 429)
-    second = a.post(LIST)
+    second = until(a, 429)
     assert second.code == "access.principal-limit"
     assert second.headers["retry-after"] == "1"
     # B is not affected; with A and B in progress the server is at
     # ``mcp.max-concurrent-requests``: the third gets 503.
     other = slow_post(b)
-    assert wait_until(lambda: carol.post(LIST).status == 503)
-    third = carol.post(LIST)
+    third = until(carol, 503)
     assert third.headers["retry-after"] == "1"
     RPC_ERROR.validate(third.json)
     assert third.json["error"]["code"] == -32000

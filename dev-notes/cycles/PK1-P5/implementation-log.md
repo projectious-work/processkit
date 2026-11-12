@@ -510,3 +510,23 @@ Commit `82b94bf6`.
   test.
 - macOS and OpenSSL 3.5 were not available; evidence is PK1-P8.
 - The acceptance suite was never read or run by this track.
+
+## Flake check before the hand-over
+
+Parallel runs of the whole unit suite found two load-sensitive tests
+of this cycle, both in the tests and not in the product:
+
+- `test_a_rejection_with_an_unread_body_is_readable` sent 200 KiB of
+  unread body, more than the 64 KiB the lingering close drains
+  (review F-13), so the connection could be reset. The guarantee is
+  now tested within the bound (40 KiB); beyond it a response or a
+  reset is accepted and the server must survive.
+- `test_journey_11_concurrency_and_mcp_journey_11` relied on a
+  one-second request time-out while it started further connections;
+  the time-out is 6 seconds and the replies are captured in the
+  polling loop.
+
+Evidence: before the fixes 3 failures in 4 parallel runs and 1 in 12;
+after them eight runs of `tests/unit/server` and `tests/unit/mcp` at
+the same time, eight times green (209 passed, 1 skipped), and the
+whole suite once more (below).
