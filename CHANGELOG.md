@@ -15,9 +15,13 @@ Versions follow [Semantic Versioning](https://semver.org/).
   release-owned package data; validation of content and drafts with coded
   diagnostics; and the commands `init`, `create`, `apply`, `validate`,
   `format`, `get`, `describe`, `api-resources`, `explain`, `config view`,
-  and `version` with `-o json|yaml|name|wide`. Commands of later phases
-  parse their arguments and report that they are not available yet.
-  Generated reference pages are in `docs/reference/`.
+  and `version` with `-o json|yaml|name|wide`. The commands of the
+  later phases (`get context`, `mcp serve`, `lock`, `fetch`, `auth`,
+  and `migrate`) are described in the entries below. Until its phase
+  delivered it, each of them parsed its arguments and reported the
+  interim diagnostic `cli.command-unavailable`; every command is now
+  implemented and that code no longer exists. Generated reference
+  pages are in `docs/reference/`.
 - The v1 MCP server over stdio for roadmap phase PK1-P3 (pre-release):
   `processkit mcp serve --stdio [--profile NAME]...` with the level-0
   briefing as server instructions, the six read-only tools
