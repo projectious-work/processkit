@@ -230,3 +230,43 @@ def test_stdio_makes_no_confidentiality_claim() -> None:
     text = (page + briefing.lower()).replace("access-control", "")
     for claim in ("confidential", "protect", "secure", "private", "restricted"):
         assert claim not in text.replace("eng-secret", ""), claim
+
+
+@pytest.mark.req("PK-MCP-042", "PK-MCP-088", "PK-MCP-089", "PK-ACC-052")
+def test_healthz_follows_the_working_copy_at_once(world) -> None:
+    """A healthy repository; then an invalid Standard is committed and
+    ``GET /healthz`` is asked again immediately: ``degraded``, the
+    state ``processkit:health`` reports too."""
+    from fakes.httpclient import Client
+    from fakes.server import commit
+
+    root = world.repository(name="health")
+    server = world.serve(root, world.values("oidc", "x509"))
+    client = Client(server.port)
+
+    def health() -> tuple[int, bytes]:
+        client.send(request("GET", "/healthz"))
+        reply = client.read()
+        return reply.status, reply.body
+
+    for _ in range(3):
+        assert health() == (200, b'{"state":"healthy"}')
+    broken = fixture.standard(
+        "broken-ref",
+        "engineering",
+        "internal",
+        references=[{"ref": "Standard/engineering/nope", "title": "X"}],
+    )
+    path = root / repos.path_of(broken)
+    path.write_text(repos.dumps(broken), encoding="utf-8")
+    commit(root)
+    assert health() == (200, b'{"state":"degraded"}')
+    reply = world.ci_bot(server).call(
+        "resources/read", {"uri": "processkit:health"}
+    )
+    text = reply.json["result"]["contents"][0]["text"]
+    assert json.loads(text)["state"] == "degraded"
+    path.unlink()
+    commit(root)
+    assert health() == (200, b'{"state":"healthy"}')
+    assert server.stop() == 0

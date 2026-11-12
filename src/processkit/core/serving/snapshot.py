@@ -254,6 +254,12 @@ class SnapshotManager:
         self._unsettled = unsettled or _unsettled
         self._lock = threading.Lock()
         self._served: Served | None = None
+        # Single flight of ``current_shared``: checks started, whether
+        # one runs, and the last finished one with its number.
+        self._flight = threading.Condition()
+        self._flights = 0
+        self._flying = False
+        self._landed: tuple[int, Any] = (0, None)
         self.loads = 0
 
     def current(self) -> Served:
@@ -261,20 +267,38 @@ class SnapshotManager:
         with self._lock:
             return self._current()
 
-    def current_or_last(self) -> Served:
-        """The snapshot for a caller that must not queue behind a
-        change check (``GET /healthz``, delta review DR-08): when
-        another thread holds the lock, the last served snapshot is
-        returned as it is."""
-        if not self._lock.acquire(blocking=False):
-            served = self._served
-            if served is not None:
-                return served
-            self._lock.acquire()
+    def current_shared(self) -> Served:
+        """The snapshot for callers that may arrive in any number
+        (``GET /healthz``): concurrent callers share one change check
+        instead of each queueing one behind the lock (delta review
+        DR-08). The answer is never older than the caller: it comes
+        from a check that started after the caller arrived, so a
+        change made before a read is always seen (PK-MCP-042,
+        PK-MCP-089). At most one such check runs at a time."""
+        with self._flight:
+            # A check that starts from now on is fresh for this caller.
+            wanted = self._flights + 1
+            while True:
+                if self._landed[0] >= wanted:
+                    return self._landed[1]
+                if not self._flying:
+                    self._flying = True
+                    self._flights += 1
+                    mine = self._flights
+                    break
+                self._flight.wait()
         try:
-            return self._current()
-        finally:
-            self._lock.release()
+            served = self.current()
+        except BaseException:
+            with self._flight:
+                self._flying = False
+                self._flight.notify_all()
+            raise
+        with self._flight:
+            self._landed = (mine, served)
+            self._flying = False
+            self._flight.notify_all()
+        return served
 
     def _current(self) -> Served:
         served = self._served

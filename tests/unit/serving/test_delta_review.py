@@ -381,35 +381,133 @@ def test_dr_06_override_drafts_resolve_readable_targets_only() -> None:
     assert one.diagnostics == ()
 
 
-@pytest.mark.req("PK-ACC-052", "PK-ACC-033")
-def test_dr_08_health_never_queues_behind_a_change_check() -> None:
+INVALID = fixture.standard(
+    "broken-ref",
+    "engineering",
+    "internal",
+    references=[{"ref": "Standard/engineering/does-not-exist", "title": "X"}],
+)
+
+
+@pytest.mark.req("PK-MCP-042", "PK-MCP-088", "PK-MCP-089", "PK-ACC-052")
+def test_health_is_never_older_than_the_working_copy() -> None:
+    """Integration finding on DR-08: a change, then an immediate
+    health read. The state is that of the changed working copy and
+    equals the state of ``processkit:health``."""
+    fs = fixture.common()
+    shared = Shared(fs)
+    for _ in range(3):
+        assert shared.session.state() == "healthy"
+    repos.add(fs, INVALID)
+    shared.serving.git.commit = "b" * 40
+    # No time passes between the change and the read.
+    assert shared.session.state() == "degraded"
+    report = json.loads(
+        shared.run(CI_BOT, ("resource_read", "processkit:health"))
+    )
+    assert report["state"] == "degraded"
+    fs.remove("/repo/" + repos.path_of(INVALID))
+    shared.serving.git.commit = "c" * 40
+    assert shared.session.state() == "healthy"
+    # A change while another health read is in flight is seen by the
+    # read that arrives after it: that read does not share the check
+    # that started before the change.
+    manager = shared.serving.manager
+    probe = shared.serving.probe
+    entered = threading.Event()
+    release = threading.Event()
+    original = probe.repository
+    slow = {"on": True}
+
+    def repository(root):
+        if slow["on"]:
+            slow["on"] = False
+            entered.set()
+            release.wait(5)
+        return original(root)
+
+    probe.repository = repository
+    first: list[str] = []
+    early = threading.Thread(
+        target=lambda: first.append(shared.session.state())
+    )
+    early.start()
+    assert entered.wait(5)
+    repos.add(fs, INVALID)
+    shared.serving.git.commit = "d" * 40
+    second: list[str] = []
+    late = threading.Thread(
+        target=lambda: second.append(shared.session.state())
+    )
+    late.start()
+    late.join(0.3)
+    assert late.is_alive()  # it waits for a check of its own time
+    release.set()
+    early.join(5)
+    late.join(5)
+    assert second == ["degraded"]
+    assert manager.current().snapshot is not None
+
+
+@pytest.mark.req("PK-ACC-052", "PK-ACC-033", "PK-MCP-041")
+def test_dr_08_health_reads_share_one_change_check() -> None:
+    """Delta review DR-08, kept: many concurrent health reads cause
+    at most one change check at a time, far fewer checks than reads,
+    and an authenticated request waits for one check at most."""
     shared = Shared(fixture.common())
     manager = shared.serving.manager
+    probe = shared.serving.probe
     assert shared.session.state() == "healthy"
-    loads = manager.loads
-    stamps = shared.serving.probe.stamps
-    held = threading.Event()
-    release = threading.Event()
+    before = manager._flights
+    guard = threading.Lock()
+    running = [0]
+    peak = [0]
+    checks = [0]
+    original = probe.repository
+    gate = threading.Event()
 
-    def hold() -> None:
-        with manager._lock:
-            held.set()
-            release.wait(5)
+    def repository(root):
+        with guard:
+            running[0] += 1
+            checks[0] += 1
+            peak[0] = max(peak[0], running[0])
+        gate.wait(5)
+        try:
+            return original(root)
+        finally:
+            with guard:
+                running[0] -= 1
 
-    holder = threading.Thread(target=hold)
-    holder.start()
-    assert held.wait(5)
+    probe.repository = repository
     results: list[str] = []
-    reader = threading.Thread(
-        target=lambda: results.append(shared.session.state())
+    readers = [
+        threading.Thread(target=lambda: results.append(shared.session.state()))
+        for _ in range(40)
+    ]
+    for reader in readers:
+        reader.start()
+    # While the health checks are held, exactly one runs and the
+    # other 39 readers wait without a check of their own.
+    deadline = threading.Event()
+    deadline.wait(0.3)
+    assert checks[0] == 1 and peak[0] == 1
+    # An authenticated request queues behind that one check only.
+    served: list[object] = []
+    request = threading.Thread(
+        target=lambda: served.append(
+            shared.call(CI_BOT, "list", kind="Standard").data
+        )
     )
-    reader.start()
-    reader.join(2)
-    # The state came from the last snapshot, without the lock and
-    # without a change check.
-    assert results == ["healthy"]
-    assert shared.serving.probe.stamps == stamps and manager.loads == loads
-    release.set()
-    holder.join(5)
-    assert shared.session.state() == "healthy"
-    assert shared.serving.probe.stamps > stamps
+    request.start()
+    gate.set()
+    request.join(5)
+    for reader in readers:
+        reader.join(5)
+    assert served and served[0] is not None
+    assert results == ["healthy"] * 40
+    assert peak[0] == 1
+    # 40 reads were answered by at most two health checks (the one in
+    # flight when they arrived and one that started after them); the
+    # third check is the authenticated request's own.
+    assert checks[0] <= 3
+    assert manager._flights - before <= 2

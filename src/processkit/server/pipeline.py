@@ -41,7 +41,6 @@ REQUEST_TIMEOUT = -32001
 JSON_TYPE = "application/json"
 VERSION_HEADER = "mcp-protocol-version"
 RETRY_NOW = ("Retry-After", "1")
-HEALTH_SECONDS = 1.0
 
 
 class Health(Protocol):
@@ -82,7 +81,6 @@ class Pipeline:
         self._log = log
         self._messages = messages
         self._versions = tuple(versions)
-        self._health_memo: tuple[float, str] | None = None
 
     # -- rejections of the transport (called by the connection) -------
     def _reject(
@@ -192,17 +190,6 @@ class Pipeline:
             )
         return None
 
-    def _state(self, head: RequestHead) -> str:
-        """The health state, read at most once per second: the
-        endpoint is unauthenticated and uncounted, so it must not run
-        a change check per request (delta review DR-08)."""
-        known = self._health_memo
-        if known is not None and 0 <= head.received - known[0] < HEALTH_SECONDS:
-            return known[1]
-        state = self._health.state()
-        self._health_memo = (head.received, state)
-        return state
-
     # -- one request --------------------------------------------------
     def handle(
         self, head: RequestHead, peer: PeerFacts | None, read_body: ReadBody
@@ -278,7 +265,7 @@ class Pipeline:
                 close=True,
             )
         if route.kind == routes.HEALTH:
-            return responses.finish(responses.health(self._state(head)))
+            return responses.finish(responses.health(self._health.state()))
         if route.kind == routes.METADATA:
             body = responses.encode(routes.metadata_document(settings))
             return responses.finish(Response(200, (), body))

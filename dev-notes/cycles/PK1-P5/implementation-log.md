@@ -64,7 +64,7 @@ review, finding DR-04, by the inventory re-derived there):
 | Issuer keys | `adapters/oidc_http.py` `HttpIssuerKeys._keys` | none | process | no caller data |
 | Parsed signing keys | `adapters/jwt_pyjwt.py` `PyJwtVerifier._parsed` | JWK and algorithm | process, bounded | no caller data |
 | Group pins | `adapters/pin_groups.py` `GroupPins._profiles` | group | process | configuration |
-| Health state memo | `server/pipeline.py` `Pipeline._health_memo` | none (one second) | one second | global state, no caller data |
+| Health single flight | `core/serving/snapshot.py` `SnapshotManager._landed` | number of the change check | until the next check | the served snapshot itself (principal-independent); handed only to callers that arrived before that check started |
 | Limiter windows | `server/limits.py` `Limiter` | (authenticator, user) | idle sweep | per principal by design |
 | Connections, threads | `server/listener.py`, `ThreadRunner` | connection | connection | per connection |
 | P3 scheduler | `mcp/scheduler.py` | client id | — | not wired on HTTP |
@@ -599,3 +599,42 @@ four runs of the whole suite at the same time: see the hand-over
 report. The server, access, and delta-review tests also pass at the
 lower bounds of the three dependencies (238, 1 skip) and on Python
 3.13.5 (224).
+
+
+## Integration finding on DR-08 — stale `GET /healthz`
+
+Regression of `85e30dbb`: the fix of DR-08 answered `GET /healthz`
+from a one-second memo in the pipeline and, under contention, from
+the last served snapshot. A change of the working copy followed at
+once by a health read was reported with the state before the change
+(PK-MCP-089 "when health is read", PK-MCP-088 same state as the
+resource, PK-MCP-042, PK-ACC-052).
+
+Fix: both shortcuts are removed. `SnapshotManager.current_shared()`
+coalesces health reads instead: a caller takes part only in a change
+check that starts after it arrived, so its answer is never older
+than the working copy at the time of the request; callers that
+arrive while a check runs wait and share the next one; at most one
+health-driven check runs at a time. The check itself is the ordinary
+`current()` (the stamp comparison decides whether anything is
+loaded), so `/healthz` and `processkit:health` read the same state.
+The intent of DR-08 holds by this and by the transport limits: any
+number of health requests adds at most one check at a time to the
+snapshot lock, so an authenticated request waits for one check at
+most.
+
+Tests: `test_delta_review.py::test_health_is_never_older_than_the_working_copy`
+(change, then an immediate read; equal to the resource; a change
+while another health read is in flight),
+`::test_dr_08_health_reads_share_one_change_check` (40 concurrent
+reads: one check at a time, at most two health checks in all, an
+authenticated request served behind one check),
+`test_request_pipeline.py::test_healthz_reads_the_state_on_every_request`,
+and the real process
+`test_serve_conformance.py::test_healthz_follows_the_working_copy_at_once`
+(invalid Standard committed, `GET /healthz` on the same connection at
+once: `degraded`, as `processkit:health`; healthy again after the
+revert).
+
+Gate: `uv run pytest -q` 1050 passed, 1 skipped; ruff and the
+generator check clean; parallel runs in the hand-over report.

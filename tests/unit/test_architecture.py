@@ -262,7 +262,9 @@ def test_threading_only_in_the_adapter_and_three_serving_modules() -> None:
             and isinstance(node.value, ast.Name)
             and node.value.id == "threading"
         }
-        assert used <= {"Lock", "RLock", "Event"}, f"{name}: {used}"
+        assert used <= {"Lock", "RLock", "Event", "Condition"}, (
+            f"{name}: {used}"
+        )
 
 
 def test_only_the_write_pipeline_writes_files() -> None:
