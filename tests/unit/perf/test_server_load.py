@@ -68,17 +68,17 @@ def test_the_summary_separates_the_classes_and_counts_failures() -> None:
                 "connectMs": 5.0,
                 "first": [100.0],
                 "samples": [
-                    (cached, 0.0, 10.0, True),
-                    (uncached, 1.0, 30.0, True),
-                    (cached, 6.0, 12.0, True),
+                    (cached, 0.0, 10.0, True, 200),
+                    (uncached, 1.0, 30.0, True, 200),
+                    (cached, 6.0, 12.0, True, 200),
                 ],
             },
             {
                 "connectMs": 7.0,
                 "first": [-1.0],
                 "samples": [
-                    (cached, 0.5, 14.0, True),
-                    (uncached, 7.0, 500.0, False),
+                    (cached, 0.5, 14.0, True, 200),
+                    (uncached, 7.0, 500.0, False, 429),
                 ],
             },
         ],
@@ -87,6 +87,8 @@ def test_the_summary_separates_the_classes_and_counts_failures() -> None:
     assert found["requests"] == 5
     assert found["failures"] == 1
     assert found["failedFirstCalls"] == 1
+    assert found["failureStatuses"] == {"429": 1}
+    assert found["firstFailureSecond"] == 7.0
     assert found["requestsPerSecond"] == 0.5
     assert found["cachedMs"] == {
         "samples": 3,
