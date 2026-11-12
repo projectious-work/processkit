@@ -294,3 +294,20 @@ byte-equal; zero write, delete, and directory calls for every dry
 run, refusal, manual action, unsupported release, and
 nothing-to-migrate; write order under an injected failure and an
 interrupt; every member of every corpus source in `fields`.
+
+## Merge of the PK1-P4 fixes (2026-11-12)
+
+`git merge feat/pk1-p4-inheritance-impl` at the wave boundary after
+WP7-10 (`323a7146`), without conflict. Gate after the merge: 967 unit
+tests pass; generator check, `ruff`, `uv lock --check`, and the
+freeze check of the six consumed specifications are clean; the golden
+manifest gate passes.
+
+## State at the end of wave 4
+
+Not done by this track: the per-row evidence column of
+`traceability.md` (the tests named there exist under the file names
+of this log, where two planned files were merged into
+`test_reading.py`, `test_conversion.py`, and `test_planning.py`); the
+interactive prompt through a real terminal (the prompt path is tested
+with the fake confirmer); run time on a large v0 tree.
