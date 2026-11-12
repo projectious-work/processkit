@@ -771,6 +771,15 @@
       "scope": "invocation",
       "severity": "error"
     },
+    "mcp-context-serving.working-copy-changing": {
+      "category": "environment",
+      "fix": "Repeat the request once the working copy is no longer being changed.",
+      "message": "The working copy {root} kept changing while it was read.",
+      "nextAction": "rerun",
+      "owner": "interim (PK1-P3 verification V-06); not part of any contract",
+      "scope": "repository",
+      "severity": "error"
+    },
     "ontology.annotation-count": {
       "category": "validation",
       "fix": "Keep at most 64 annotations.",

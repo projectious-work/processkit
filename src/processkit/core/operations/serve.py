@@ -197,6 +197,21 @@ class ServingBackend:
     def load(self, fs: FileSystem, git: GitReader) -> Loaded:
         return load_state(self._base, fs, git)
 
+    def unsettled(self) -> Loaded:
+        """The state of a request whose load never settled: blocked,
+        with a diagnostic that asks to repeat the request."""
+        made = self._base.catalog.make(
+            "mcp-context-serving.working-copy-changing", root=self._base.root
+        )
+        return Loaded(
+            snapshot=None,
+            blocking=(made,),
+            working_copy=_SKIPPED,
+            configuration=_SKIPPED,
+            lock=_SKIPPED,
+            upstreams=_SKIPPED,
+        )
+
     def context(
         self, rc: RequestContext, cache: ResultCache | None = None
     ) -> Context:

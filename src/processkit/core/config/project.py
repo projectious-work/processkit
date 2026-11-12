@@ -272,11 +272,17 @@ def load_project(
     ):
         config["profiles"] = tuple(values["profiles"])
     if "briefing.budget-bytes" in values:
-        check(
-            "briefing",
-            {"budget-bytes": values["briefing.budget-bytes"]},
-            "briefing",
-        )
+        budget = values["briefing.budget-bytes"]
+        if type(budget) is not int:
+            # JSON Schema counts 4096.0 as an integer; the key does not.
+            report(
+                "cli.config-invalid-value",
+                "briefing.budget-bytes",
+                reason="it is not an integer",
+            )
+            values.pop("briefing.budget-bytes")
+        elif not check("briefing", {"budget-bytes": budget}, "briefing"):
+            values.pop("briefing.budget-bytes")
     if "downstream.restricted" in values:
         check(
             "downstream",

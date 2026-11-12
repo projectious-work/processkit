@@ -116,7 +116,9 @@ def test_principal_and_access_sets() -> None:
     snapshot = validating.snapshot(repos.governed())
     local = LocalAccess().access_set(principal, snapshot.served())
     assert local.may("get", "Standard", "root", "doc-style")
-    assert local.may("list", "Skill", "root", "missing")
+    # The set holds exactly the items given (verification round 1).
+    assert local.may("list", "Skill", "root", "triage-ticket")
+    assert not local.may("list", "Skill", "root", "missing")
     assert not local.may("write", "Standard", "root", "doc-style")
     policy = FakeAccess(hidden=[("Standard", "root", "doc-style")])
     hiding = policy.access_set(principal, snapshot.served())

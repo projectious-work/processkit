@@ -11,14 +11,15 @@ from processkit.core.ports import AccessSet, ItemIdentity, Principal
 VERBS = ("get", "list")
 
 
-class _Everything:
-    """The access set of the local principal."""
+class _Rows:
+    """An access set that allows exactly the rows of its digest."""
 
-    def __init__(self, digest: str) -> None:
-        self.digest = digest
+    def __init__(self, rows: list[list[str]]) -> None:
+        self._rows = {tuple(row) for row in rows}
+        self.digest = digest_of(rows)
 
     def may(self, verb: str, kind: str, namespace: str, name: str) -> bool:
-        return verb in VERBS
+        return (verb, kind, namespace, name) in self._rows
 
 
 def digest_of(rows: Iterable[list[str]]) -> str:
@@ -28,16 +29,17 @@ def digest_of(rows: Iterable[list[str]]) -> str:
 
 
 class LocalAccess:
-    """Allows both verbs on every item without evaluating Roles; the
-    digest covers every valid item (``access_set.local_principal``)."""
+    """Allows both verbs on every item without evaluating Roles
+    (PK-ACC-046). The set and its digest cover the same items: every
+    item given, valid or not, so two different sets never share a
+    digest."""
 
     def access_set(
         self, principal: Principal, items: Iterable[ItemIdentity]
     ) -> AccessSet:
         rows = [
-            [verb, item.kind, item.namespace, item.name]
+            [verb, item.kind or "", item.namespace, item.name or ""]
             for item in items
-            if item.valid
             for verb in VERBS
         ]
-        return _Everything(digest_of(rows))
+        return _Rows(rows)

@@ -103,6 +103,9 @@ def run(ctx: Context, request: ListRequest) -> OperationResult:
         # With ``excluded`` the pin-excluded items are paged with the
         # entries in one order and count against the limit (PK-MCP-073).
         sequence = items if listed else list(parts.kept)
+        if request.cursor is not None and position >= len(sequence):
+            # No page of this result starts there (PK-MCP-063).
+            return fail(ctx.catalog.make("mcp-context-serving.cursor-invalid"))
         page = sequence[position : position + limit]
         following = position + limit
         shown = [item for item in page if id(item) not in outside]

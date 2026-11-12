@@ -106,7 +106,12 @@ class Serving:
         )["$defs"]
         self.backend = ServingBackend(base, inputs)
         self.manager = SnapshotManager(
-            fs, self.git, self.probe, "/repo", self.backend.load
+            fs,
+            self.git,
+            self.probe,
+            "/repo",
+            self.backend.load,
+            self.backend.unsettled,
         )
         self.session = ServingSession(
             self.manager, self.access, FakePins(*pinned), self.backend, cache

@@ -460,3 +460,35 @@ generator check clean.
 - Not covered: a signal before Python has installed the handlers
   (during interpreter start and imports) ends the process by the
   signal itself, as for every command.
+
+## Independent verification round 1 — returned findings
+
+| Finding | Result | Test |
+|---|---|---|
+| V-01 (major) | fixed. `[briefing] budget-bytes` must be a TOML integer: `4096.0`, `4.096e3`, a boolean, a string, or an array is `cli.config-invalid-value` (`evidence.key` `briefing.budget-bytes`) when `processkit.toml` is loaded, so `validate`, `config view`, `get context`, every repository command, and the start of `mcp serve` refuse it; a server that is already running reports a blocked state. Cause: JSON Schema counts `4096.0` as an integer, and `briefing.budget` then fell back to the default. The fallback is removed. Audit: `briefing.budget-bytes` is the only numeric project key; the operator loader already required `type(value) is int` for every integer key; a test now feeds a float and a boolean to every integer key of both layers | `test_v01_*` |
+| V-02 | not changed on this branch, as instructed: the `lock` health check still passes before PK1-P4 whether or not a lock file exists (D-03). PK1-P4 replaces the no-upstream adapter and its verification covers the check | — |
+| V-03 | no code change (owner): see D-01. Proposed change: `mcp-context-serving@v2` publishes a self-contained output schema (references moved into `$defs`), or the owner defers with a named release gate | pinned by `test_the_sdk_client_can_use_the_server` |
+| V-04 | fixed. A cursor is accepted only as the exact string the server issues: the form `^[A-Za-z0-9_-]{1,512}$` over the whole string, strict base64url, no padding, canonical content, a position of at least 1 and below the length of the result. Trailing `=`, inserted or appended characters, another spelling of the same content, and positions at or beyond the end are `cursor-invalid` for `list` on MCP and CLI and for `resources/list` and `prompts/list` | `test_v04_*` |
+| V-05 | no code change (owner): the fallback form has no smaller form, so with a very long `Pinned profiles:` line it can exceed `briefing.budget-bytes` (N-09 c) although `briefing.observable` says the size never exceeds the budget. Proposed change: `mcp-context-serving@v2` either states that the fallback form is exempt and bounded by the profile names, or defines how the pinned line is shortened | — |
+| V-06 | fixed. When the inputs moved during each of the three loads, the read is discarded: the request gets a blocked state (`data` null, `revision` and `generation` null, health `working-copy` `unavailable`) with the retryable diagnostic `mcp-context-serving.working-copy-changing` (`nextAction` `rerun`), nothing is cached, and the next request loads again. The code is interim and outside the contract, like `cli.command-unavailable`; proposed change: `mcp-context-serving@v2` names the code | `test_v06_*` (forces the race) |
+| V-07 | fixed: `docs/dependencies.md` lists the development dependency `mcp` and its use | — |
+| V-08 | fixed: the verification column of `traceability.md` names the test files that exist | — |
+| V-09 | fixed: `docs/reference/mcp-server.md` (generated) describes the lifecycle, the JSON-RPC error codes with their diagnostics, cancellation and timeout, the end of the server with its exit codes, and the start refusals | generator drift test |
+| V-10 | fixed: the v0 MCP commands of the README (`mcp serve --transport …`, `mcp proxy`, per-skill servers) are marked as v0 only and point to the v1 section | — |
+
+Risk notes for PK1-P5, closed here:
+
+- `Context.for_request` copies `config_diagnostics`, so requests share
+  no mutable list (`test_request_contexts_do_not_share_*`).
+- The access set of the local principal allows exactly the rows its
+  digest covers: both verbs on every item given, valid or not
+  (PK-ACC-046). Before, the digest covered valid items only while
+  `may` allowed everything, so two different sets could share a digest.
+  The digest of a repository with invalid items changes with this; its
+  cache keys and cursors change accordingly.
+
+Left to PK1-P5 as instructed: per-caller scheduler state, cursor
+authentication, and cache partitioning.
+
+Tests after verification round 1: `uv run pytest -q` 541 passed; ruff
+and the generator check clean.
