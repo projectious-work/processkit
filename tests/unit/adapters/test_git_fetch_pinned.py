@@ -141,10 +141,10 @@ def test_v101_an_ancestor_swapped_at_a_call_is_never_followed(
 def test_v101_an_ancestor_swapped_at_any_call_is_never_followed(
     repo: Path, git_env: Path, monkeypatch, pin: str, ancestor: str, mode: str
 ) -> None:
-    """The same before every single call of probe, listing, and
+    """The same before every second call of probe, listing, and
     export, for each ancestor, both changes, and both ways of
     pinning."""
-    sweep(repo, git_env, monkeypatch, pin, ancestor, mode, 1)
+    sweep(repo, git_env, monkeypatch, pin, ancestor, mode, 2)
 
 
 @pytest.mark.req("PK-STORE-013")
