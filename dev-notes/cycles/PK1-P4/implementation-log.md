@@ -450,10 +450,16 @@ temporary Git repositories).
 
 Readings added:
 
-- After a digest mismatch of a commit, nothing below that entry is
-  fetched: what the commit declares is not trusted (F-02 with
-  PK-INH-037). Before this round the locked transitive commits were
-  still fetched.
+- Storing and following are different (decided by the integration
+  owner after a regression of this round): `fetch` stores every commit
+  that the serving lock names, each verified against the serving
+  lock's digest for its entry, also below an entry that failed
+  (PK-INH-036, PK-INH-039, journey 6 step 3). It follows only
+  declarations: a source that appears only in an upstream's own lock
+  without a declaration on its path is never contacted, and no
+  undeclared entry is resolved, copied, or served. Test:
+  `test_locked_commits_below_a_mismatching_entry_are_still_stored`
+  (real Git).
 - `lock` after such a `fetch`: the commit is not in the cache, so a
   kept entry is not compared (N-09) and the run changes nothing; the
   mismatch stays reported by `fetch` and reads stay
@@ -461,3 +467,36 @@ Readings added:
 - N-01 narrowed: `cli.upstream-not-fetched` is reported for the
   entries the resolution asked for, not for entries below a missing
   one.
+
+## Verification round 2
+
+| Finding | Status | Change |
+|---|---|---|
+| R-01 nested entries of the serving lock that contradict the upstreams' own locks | fixed | Resolver: where the entries below an upstream in the lock in use differ from that upstream's own valid lock, the lock in use is outdated (`inheritance.lock-outdated` for the serving lock, at every depth) and only the entries that both locks name alike (name, source, ref, commit) are resolved; the upstream is no longer reported as `inheritance.upstream-lock-invalid` for a difference that is not in its own lock. `lock`: for a kept entry the transitive entries are taken again from the lock at that upstream's locked commit when it is in the cache, so plain `processkit lock` removes a bogus entry and restores a swapped one |
+| O-9 fix text for reason `cache-directory` | fixed | `inheritance.upstream-unreachable` with that reason carries a fix about `.processkit`, not about the source or the network |
+
+Reading chosen for R-01 (PK-INH-041, -042, -044, -045, -054): PK-INH-042
+keeps "every entry whose declared upstream still has the same source
+and ref", which names the entry of the declared upstream; PK-INH-041
+says the transitive entries are taken "from the `processkit.lock` at
+that upstream's locked commit". So plain `lock` always derives the
+transitive entries from the kept upstream's own lock, and the fix of
+`inheritance.lock-outdated` ("run processkit fetch, then processkit
+lock") works without `--update`. Limits, kept from earlier readings:
+
+- When the kept upstream's commit or a usable own lock is not in the
+  cache, the entries below it stay as they are (N-09).
+- A digest that differs is not repaired silently: `lock` still fails
+  with `inheritance.digest-mismatch` when a cached commit does not match
+  a locked digest (IL4-01), and reads still treat that entry as not
+  fetched. After `fetch` refused such a commit, plain `lock` reports
+  `cli.upstream-not-fetched` for the entry (it needs the commit to
+  compute the change summary); the lock is repaired from Git, as the
+  fix of the mismatch says.
+- A serving entry that names another source or commit than the
+  upstream's own lock is not resolved; the items it would provide are
+  not served until `lock` has run.
+
+Tests: `test_verify2_r_01_*` (three variants) and `test_verify2_o_9_*`
+in `tests/unit/cli/test_lock_fetch.py`, with real temporary Git
+repositories.

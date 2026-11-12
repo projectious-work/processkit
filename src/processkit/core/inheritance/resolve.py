@@ -159,7 +159,20 @@ class _Resolver:
             if sorted(below, key=lambda e: e.name) != sorted(
                 own, key=lambda e: e.name
             ):
+                # The lock in use contradicts this upstream's own
+                # (valid) lock: the lock in use is outdated, at any
+                # depth (PK-INH-045). Only the entries that both locks
+                # name alike are resolved, so the upstream is not
+                # blamed for the difference.
                 out.lock_mismatch = True
+                named = {(e.name, e.source, e.ref, e.commit) for e in own}
+                # A digest that differs is judged where the commit is
+                # read (PK-INH-037), not here.
+                below = [
+                    e
+                    for e in below
+                    if (e.name, e.source, e.ref, e.commit) in named
+                ]
             # PK-INH-046: an upstream provides its local items and the
             # effective sets of the upstreams it declares, and nothing
             # else. An entry that the upstream does not declare, with
