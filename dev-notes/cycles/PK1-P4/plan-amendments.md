@@ -52,3 +52,22 @@ blocking or major finding remains.
 Open evidence gaps, owned by PK1-P8: sources over `https` and `ssh` and
 an authenticated source were not exercised; no measurement with
 upstreams (PK-PERF-002).
+
+## Closure of the round-2 follow-up (2026-11-12)
+
+Finding R-01 (PK-INH-041) and observation O-9 were corrected by the
+implementation track (`942e3d11`): a serving lock whose nested entries
+differ from the upstream's own valid lock is `inheritance.lock-outdated`
+at every depth, only entries both locks name alike are resolved, and
+plain `processkit lock` rebuilds the transitive entries from the
+upstream's own lock. Suites after the correction: 727 unit tests and
+1351 acceptance tests pass, without skips. The review gate had used its
+two rounds; the unit tests of the correction use real Git repositories
+for the three variants of the verifier's reproduction.
+
+Changed again by this correction, for the owner: with a transitive
+digest tampered in the serving lock and the commit refused by `fetch`,
+plain `lock` now fails with `cli.upstream-not-fetched` and leaves the
+lock unchanged (round 2 had judged "exit 0 with an empty plan" as
+conforming to N-09). Both readings keep the lock unchanged; an
+`inheritance@v2` clarification is proposed.
