@@ -50,6 +50,7 @@ CORE_ORDER = [
     "validation",
     "kinds",
     "inheritance",
+    "access",
     "serving",
     "writes",
     "operations",
@@ -111,6 +112,8 @@ def test_core_imports_no_io_and_no_adapter() -> None:
 @pytest.mark.req("PK-SEC-005")
 def test_no_module_imports_a_network_module() -> None:
     for path in modules():
+        if relative(path) in NETWORK_MODULES:
+            continue
         bad = hits(imports_of(path.read_text("utf-8")), NETWORK)
         assert not bad, f"{path}: {sorted(bad)}"
 
@@ -127,11 +130,16 @@ def test_subprocess_only_in_the_git_adapter() -> None:
 @pytest.mark.req("PK-ARCH-010")
 def test_adapters_import_only_ports_and_kernel() -> None:
     for path in (SRC / "adapters").rglob("*.py"):
+        allowed: tuple[str, ...] = (
+            "processkit.core.ports",
+            "processkit.core.kernel",
+        )
+        if relative(path) == ACCESS_ADAPTER:
+            # The one adapter over the access evaluator (PK-ACC-017).
+            allowed = (*allowed, "processkit.core.access")
         for name in imports_of(path.read_text("utf-8")):
             if name.startswith("processkit.") and name != "processkit.adapters":
-                assert name.startswith(
-                    ("processkit.core.ports", "processkit.core.kernel")
-                ), f"{path}: {name}"
+                assert name.startswith(allowed), f"{path}: {name}"
 
 
 @pytest.mark.req("PK-ARCH-010")
@@ -164,6 +172,27 @@ def relative(path: Path) -> str:
     return path.relative_to(SRC).as_posix()
 
 
+# PK1-P5: the shared server (plan section 4.1). The only modules that
+# open a socket or speak TLS or HTTP, and the only users of the three
+# packages of the extra ``processkit[server]``.
+NETWORK_MODULES = {
+    "server/listener.py",
+    "server/tls.py",
+    "adapters/oidc_http.py",
+}
+THREADING_ADAPTERS = {
+    "adapters/log_sinks.py",
+    "adapters/oidc_http.py",
+    "adapters/access_rules.py",
+}
+ACCESS_ADAPTER = "adapters/access_rules.py"
+EXTRA_PACKAGES = {
+    "h11": {"server/http11.py"},
+    "jwt": {"adapters/jwt_pyjwt.py"},
+    "cryptography": {"adapters/jwt_pyjwt.py", "adapters/x509_leaf.py"},
+}
+
+
 def test_detects_an_sdk_and_a_layer_violation() -> None:
     assert hits(imports_of("from mcp.types import Tool"), SDK) == {
         "mcp.types",
@@ -180,6 +209,8 @@ def test_detects_an_sdk_and_a_layer_violation() -> None:
 @pytest.mark.req("PK-ARCH-010", "PW-AGENT-011", "PK-SEC-005")
 def test_no_module_imports_the_mcp_sdk_or_a_transport() -> None:
     for path in modules():
+        if relative(path) in NETWORK_MODULES:
+            continue
         bad = hits(imports_of(path.read_text("utf-8")), SDK)
         assert not bad, f"{path}: {sorted(bad)}"
 
@@ -212,7 +243,9 @@ def test_the_mcp_adapter_and_the_cli_are_separate_adapters() -> None:
 def test_threading_only_in_the_adapter_and_three_serving_modules() -> None:
     for path in modules():
         name = relative(path)
-        if name.startswith("mcp/") or name in THREADING_IN_CORE:
+        if name.startswith(("mcp/", "server/")) or name in THREADING_IN_CORE:
+            continue
+        if name in THREADING_ADAPTERS:
             continue
         found = imports_of(path.read_text("utf-8"))
         assert not hits(found, {"threading", "concurrent"}), path
@@ -310,3 +343,234 @@ def test_nothing_below_serving_imports_the_inheritance_package() -> None:
             continue
         found = imports_of(path.read_text("utf-8"))
         assert not hits(found, {"processkit.core.inheritance"}), path
+
+
+# -- PK1-P5: the shared server and access control (plan section 4.1) ---
+SERVER_ONLY = {
+    "processkit.server",
+    "processkit.adapters.jwt_pyjwt",
+    "processkit.adapters.oidc_http",
+    "processkit.adapters.x509_leaf",
+    "processkit.adapters.access_rules",
+    "processkit.adapters.pin_groups",
+    "h11",
+    "jwt",
+    "cryptography",
+}
+EVALUATOR = {
+    "processkit.core.access.evaluate",
+    "processkit.core.access.model",
+    "processkit.core.access.sources",
+}
+PURE_SERVER = (
+    "server/auth/",
+    "server/http/",
+    "server/limits.py",
+    "server/startup.py",
+    "server/pipeline.py",
+    "server/credfile.py",
+    "server/listen.py",
+    "server/settings.py",
+)
+IO_MODULES = {
+    "os",
+    "pathlib",
+    "subprocess",
+    "socket",
+    "ssl",
+    "select",
+    "http",
+    "urllib.request",
+    "shutil",
+    "tempfile",
+    "sys",
+    "signal",
+    "time",
+    "h11",
+    "jwt",
+    "cryptography",
+}
+
+
+def top_level_imports(source: str) -> set[str]:
+    """Imports a module runs when it is loaded: not those inside a
+    function, and not those under ``if TYPE_CHECKING``."""
+    found: set[str] = set()
+
+    def visit(body: list[ast.stmt]) -> None:
+        for node in body:
+            if isinstance(node, ast.Import):
+                found.update(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                found.add(node.module)
+                found.update(
+                    f"{node.module}.{alias.name}" for alias in node.names
+                )
+            elif isinstance(node, ast.Try):
+                visit(node.body)
+            elif isinstance(node, ast.ClassDef):
+                visit(node.body)
+
+    visit(ast.parse(source).body)
+    return found
+
+
+def module_file(name: str) -> Path | None:
+    parts = name.split(".")
+    if parts[0] != "processkit":
+        return None
+    base = SRC.joinpath(*parts[1:])
+    for candidate in (base.with_suffix(".py"), base / "__init__.py"):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def loaded_with(start: str) -> set[str]:
+    """Every name that loading the module ``start`` imports."""
+    seen: set[str] = set()
+    names: set[str] = set()
+    pending = [start]
+    while pending:
+        name = pending.pop()
+        path = module_file(name)
+        if path is None or path in seen:
+            continue
+        seen.add(path)
+        found = top_level_imports(path.read_text("utf-8"))
+        names |= found
+        for other in found:
+            pending.append(other)
+            pending.append(other.rsplit(".", 1)[0])
+    return names
+
+
+def test_detects_the_samples_of_the_shared_server_rules() -> None:
+    assert hits(imports_of("import h11"), {"h11"}) == {"h11"}
+    assert hits(imports_of("from jwt import decode"), {"jwt"})
+    assert hits(imports_of("from cryptography import x509"), {"cryptography"})
+    found = imports_of("from processkit.core.access import evaluate")
+    assert hits(found, EVALUATOR)
+    found = imports_of("from processkit.adapters.access_local import X")
+    assert hits(found, {"processkit.adapters.access_local"})
+    lazy = "def run():\n    import processkit.server.serve\n"
+    assert not top_level_imports(lazy)
+    assert top_level_imports("import processkit.server.serve")
+    assert hits(imports_of("import select"), IO_MODULES) == {"select"}
+    assert _writes("open(path, 'w')") and _writes("x.write_text('a')")
+    assert not _writes("stream.write(data)")
+
+
+@pytest.mark.req("PK-SEC-011", "PK-ARCH-010")
+def test_the_extra_packages_are_imported_only_by_their_adapters() -> None:
+    for package, allowed in EXTRA_PACKAGES.items():
+        for path in modules():
+            if relative(path) in allowed:
+                continue
+            found = imports_of(path.read_text("utf-8"))
+            assert not hits(found, {package}), f"{path}: {package}"
+
+
+@pytest.mark.req("PK-SEC-005", "PK-SEC-011")
+def test_nothing_but_the_shared_server_loads_the_server_modules() -> None:
+    """The CLI and the stdio server load without the extra: only the
+    composition root ``server/serve.py`` reaches the network modules,
+    and the CLI imports it inside the branch of ``mcp serve --http``."""
+    for start in ("processkit.cli.main", "processkit.mcp.serve"):
+        bad = hits(loaded_with(start), SERVER_ONLY)
+        assert not bad, f"{start}: {sorted(bad)}"
+    for path in modules():
+        name = relative(path)
+        if name.startswith("server/") or name == "cli/main.py":
+            continue
+        found = imports_of(path.read_text("utf-8"))
+        assert not hits(found, {"processkit.server"}), name
+    main = (SRC / "cli" / "main.py").read_text("utf-8")
+    used = {
+        name
+        for name in imports_of(main)
+        if name.startswith("processkit.server")
+    }
+    assert used <= {"processkit.server", "processkit.server.serve"}, used
+    for path in (SRC / "server").rglob("*.py"):
+        if relative(path) == "server/serve.py":
+            continue
+        found = imports_of(path.read_text("utf-8"))
+        assert not hits(found, {"processkit.adapters", "processkit.cli"}), path
+
+
+@pytest.mark.req("PK-ARCH-011")
+def test_the_pure_server_modules_import_no_io() -> None:
+    for path in (SRC / "server").rglob("*.py"):
+        name = relative(path)
+        if not name.startswith(PURE_SERVER):
+            continue
+        bad = hits(imports_of(path.read_text("utf-8")), IO_MODULES)
+        assert not bad, f"{name}: {sorted(bad)}"
+
+
+@pytest.mark.req("PK-ACC-017")
+def test_adapters_never_reach_the_access_evaluator() -> None:
+    """The CLI, the MCP adapter, and the shared server pass the
+    principal and decide nothing (invariant I-48)."""
+    for package in ("cli", "mcp", "server"):
+        for path in (SRC / package).rglob("*.py"):
+            found = imports_of(path.read_text("utf-8"))
+            assert not hits(found, EVALUATOR), path
+    for path in (SRC / "adapters").rglob("*.py"):
+        if relative(path) == ACCESS_ADAPTER:
+            continue
+        found = imports_of(path.read_text("utf-8"))
+        assert not hits(found, {"processkit.core.access"}), path
+    for path in (SRC / "core").rglob("*.py"):
+        name = relative(path)
+        if name.startswith(("core/access/", "core/serving/")):
+            continue
+        if name == "core/operations/auth.py":
+            continue
+        found = imports_of(path.read_text("utf-8"))
+        assert not hits(found, EVALUATOR), name
+
+
+@pytest.mark.req("PK-ACC-046", "PK-ACC-020")
+def test_the_shared_server_cannot_wire_the_allow_all_policy() -> None:
+    """Review F-07: structural deny by default."""
+    for path in (SRC / "server").rglob("*.py"):
+        found = imports_of(path.read_text("utf-8"))
+        assert not hits(found, {"processkit.adapters.access_local"}), path
+
+
+def _writes(source: str) -> bool:
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        called = getattr(func, "id", None) or getattr(func, "attr", None)
+        if called in {
+            "open",
+            "write_text",
+            "write_bytes",
+            "write_atomic",
+            "mkdir",
+            "makedirs",
+            "make_dirs",
+            "mkdtemp",
+            "unlink",
+            "rename",
+            "replace_file",
+        }:
+            return True
+    return False
+
+
+@pytest.mark.req("PK-ACC-010", "PK-ACC-032")
+def test_the_server_and_the_access_core_write_no_file() -> None:
+    """Invariant I-47: the server holds identities, keys, and counters
+    in memory only and creates no key material."""
+    for package in (SRC / "server", SRC / "core" / "access"):
+        for path in package.rglob("*.py"):
+            assert not _writes(path.read_text("utf-8")), path
+    for name in ("jwt_pyjwt", "oidc_http", "x509_leaf", "access_rules"):
+        path = SRC / "adapters" / f"{name}.py"
+        if path.is_file():
+            assert not _writes(path.read_text("utf-8")), path

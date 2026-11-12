@@ -3,12 +3,12 @@
     {
       "origin": "ontology/source/config-keys.json",
       "path": "config-keys.json",
-      "sha256": "1f90e41300a93c1bd2222d30cd85d6c0937ef42e5b4a27502aeac820448da6df"
+      "sha256": "1842a92db79a78302603ca3c5b5d79ff413d984a0f6db32ba59dae0f274277ee"
     },
     {
       "origin": "ontology/source/diagnostics.json",
       "path": "diagnostics.json",
-      "sha256": "16acce3511afeb7c648c3f245dacfb6fe7082d44f28c87695b0f1795a3c33abc"
+      "sha256": "240c660f5ff7e6dbde911ca0861e9cc7c8462d12f5dc96b6c6365463b6dd0eaa"
     },
     {
       "origin": "fixtures",

@@ -5,7 +5,6 @@
   "forbiddenProjectTables": [
     "auth",
     "tls",
-    "access",
     "limits",
     "transport",
     "logging",
@@ -334,7 +333,8 @@
       "owner": "access-control@v1",
       "type": "string",
       "default": null,
-      "phase": "P5"
+      "phase": "P5",
+      "httpsUrl": true
     },
     {
       "key": "auth.oidc.audience",
@@ -342,7 +342,8 @@
       "owner": "access-control@v1",
       "type": "string",
       "default": null,
-      "phase": "P5"
+      "phase": "P5",
+      "httpsUrl": true
     },
     {
       "key": "auth.oidc.user-claim",
@@ -350,7 +351,8 @@
       "owner": "access-control@v1",
       "type": "string",
       "default": "sub",
-      "phase": "P5"
+      "phase": "P5",
+      "maxLength": 256
     },
     {
       "key": "auth.oidc.groups-claim",
@@ -358,7 +360,8 @@
       "owner": "access-control@v1",
       "type": "string",
       "default": "groups",
-      "phase": "P5"
+      "phase": "P5",
+      "maxLength": 256
     },
     {
       "key": "auth.x509.ca-bundle",
@@ -393,7 +396,8 @@
       "owner": "access-control@v1",
       "type": "string-list",
       "default": null,
-      "phase": "P5"
+      "phase": "P5",
+      "minItems": 1
     },
     {
       "key": "auth.trusted-proxy.user-header",
@@ -401,7 +405,8 @@
       "owner": "access-control@v1",
       "type": "string",
       "default": "X-Remote-User",
-      "phase": "P5"
+      "phase": "P5",
+      "headerName": true
     },
     {
       "key": "auth.trusted-proxy.group-header",
@@ -409,7 +414,8 @@
       "owner": "access-control@v1",
       "type": "string",
       "default": "X-Remote-Group",
-      "phase": "P5"
+      "phase": "P5",
+      "headerName": true
     },
     {
       "key": "access.impersonators",

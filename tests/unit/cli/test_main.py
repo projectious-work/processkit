@@ -331,7 +331,7 @@ def test_journey_8_configuration(governed: Path, tmp_path: Path) -> None:
         'schema-version = 1\n[logging]\nlevel = "info"\n'
         '[redaction]\npatterns = ["corp-[0-9]+"]\n'
         '[auth.oidc]\nissuer = "https://corp-0042.example"\n'
-        'audience = "https://user:hunter2@pk.example/mcp"\n'
+        'audience = "https://pk.example/mcp"\n'
     )
     env = {"PROCESSKIT_LOG_LEVEL": "debug"}
     done = run(
@@ -356,7 +356,18 @@ def test_journey_8_configuration(governed: Path, tmp_path: Path) -> None:
         "environment",
     )
     assert "corp-0042" not in done.out + done.err
-    assert "hunter2" not in done.out + done.err
+    # PK1-P5 (A5-11): an audience with user information is no longer a
+    # valid value; the refusal names the key and never the value.
+    bad = tmp_path / "bad.toml"
+    bad.write_text(
+        "schema-version = 1\n[auth.oidc]\n"
+        'audience = "https://user:hunter2@pk.example/mcp"\n'
+    )
+    refused = run(
+        "config", "view", "-o", "json", "--config", str(bad), cwd=governed
+    )
+    assert refused.codes == ["cli.config-invalid-value"]
+    assert "hunter2" not in refused.out + refused.err
     assert rows["auth.oidc.issuer"]["value"] == "[REDACTED]"
     flag = run(
         "config",

@@ -189,8 +189,18 @@ class FakeGit:
 
 
 class FakeClock:
+    """A settable clock; ``reads`` counts the request-time readings."""
+
+    def __init__(self, now: float = 1794355200.0) -> None:
+        self.time = now
+        self.reads = 0
+
     def now_utc(self) -> str:
         return "2026-11-11T00:00:00.000000Z"
+
+    def now(self) -> float:
+        self.reads += 1
+        return self.time
 
 
 class FakeIdentity:
@@ -272,6 +282,9 @@ class FakeAccessSet:
     def may(self, verb: str, kind: str, namespace: str, name: str) -> bool:
         return (verb, kind, namespace, name) in self.rows
 
+    def binding(self, verb: str, kind: str, namespace: str, name: str):
+        return None
+
 
 class FakeAccess:
     """A restricting access policy; counts how often it is asked."""
@@ -279,10 +292,14 @@ class FakeAccess:
     def __init__(self, hidden: Sequence[tuple[str, ...]] = ()) -> None:
         self.hidden = set(hidden)
         self.calls = 0
+        self.times: list[Any] = []
         self.principals: list[Any] = []
 
-    def access_set(self, principal: Any, items: Any) -> FakeAccessSet:
+    def access_set(
+        self, principal: Any, items: Any, request_time: Any = None
+    ) -> FakeAccessSet:
         self.calls += 1
+        self.times.append(request_time)
         self.principals.append(principal)
         rows = []
         for item in items:

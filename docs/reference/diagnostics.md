@@ -7,8 +7,22 @@ the exit code; see [exit codes](exit-codes.md).
 
 | Code | Category | Severity | Scope | Next action | Owner |
 |---|---|---|---|---|---|
+| `access.certificate-rejected` | usage | error | server | fix-invocation | access-control@v1 |
+| `access.config-missing-key` | validation | error | configuration | fix-configuration | access-control@v1 |
+| `access.file-unusable` | environment | error | configuration | fix-configuration | access-control@v1 |
+| `access.impersonation-denied` | environment | error | configuration | fix-configuration | access-control@v1 |
 | `access.invalid-validity` | validation | error | item | fix-content | access-control@v1 (consumed) |
+| `access.listen-failed` | environment | error | server | fix-invocation | access-control@v1 |
+| `access.no-authenticator` | validation | error | configuration | fix-configuration | access-control@v1 |
+| `access.oidc-unavailable` | environment | error | server | rerun | access-control@v1 |
+| `access.principal-limit` | usage | error | server | rerun | access-control@v1 |
 | `access.schema-violation` | validation | error | item | fix-content | access-control@v1 (consumed) |
+| `access.server-limit` | usage | error | server | rerun | access-control@v1 |
+| `access.tls-not-configured` | validation | error | configuration | fix-configuration | access-control@v1 |
+| `access.unauthenticated` | usage | error | server | fix-invocation | access-control@v1 |
+| `access.unknown-namespace` | usage | error | invocation | fix-invocation | access-control@v1 |
+| `access.unknown-path` | usage | error | server | fix-invocation | access-control@v1 |
+| `access.unknown-verb` | usage | error | invocation | fix-invocation | access-control@v1 |
 | `cli.already-initialized` | refused | error | repository | fix-invocation | cli@v1 |
 | `cli.command-unavailable` | environment | error | invocation | fix-invocation | interim (baseline N-12); not part of any contract |
 | `cli.config-forbidden-key` | validation | error | configuration | fix-configuration | cli@v1 |
@@ -29,6 +43,7 @@ the exit code; see [exit codes](exit-codes.md).
 | `cli.plan-stale` | refused | error | repository | rerun | cli@v1 |
 | `cli.root-normalized` | validation | info | repository | fix-invocation | cli@v1 |
 | `cli.root-not-found` | environment | error | repository | fix-invocation | cli@v1 |
+| `cli.server-extra-missing` | environment | error | invocation | fix-configuration | interim (PK1-P5 provisional default); not part of any contract |
 | `cli.unexpected-argument` | usage | error | invocation | fix-invocation | cli@v1 |
 | `cli.unknown-command` | usage | error | invocation | fix-invocation | cli@v1 |
 | `cli.unknown-environment-variable` | validation | warning | invocation | fix-invocation | cli@v1 |
