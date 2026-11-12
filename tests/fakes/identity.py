@@ -379,7 +379,7 @@ class HttpsIssuer:
         self.port = self._server.server_address[1]
         self.url = f"https://127.0.0.1:{self.port}{path}"
         self._thread = threading.Thread(
-            target=self._server.serve_forever, daemon=True
+            target=lambda: self._server.serve_forever(0.05), daemon=True
         )
         self._thread.start()
 

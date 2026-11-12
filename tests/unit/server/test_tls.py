@@ -1,0 +1,535 @@
+"""TLS, client certificates, and credential files on loopback
+(WP5-10; PK-ACC-014, -030, -032, -038; PK-SEC-016, -029; baseline
+N-03 to N-06, N-27; review F-02, F-09, F-17)."""
+
+from __future__ import annotations
+
+import os
+import socket
+import ssl
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+from fakes import identity
+from fakes.identity import DAY, NOW, name
+from processkit.adapters.x509_leaf import CryptographyCertificates
+from processkit.core.ports import FILE, LINK, FileStat
+from processkit.server import credfile, tls
+from processkit.server.settings import ServerSettings
+
+READER = CryptographyCertificates()
+CA = identity.authority()
+OTHER = identity.other_authority()
+
+
+def material(tmp_path: Path, **more) -> ServerSettings:
+    cert, key = identity.server_certificate().write(tmp_path, "server")
+    bundle = tmp_path / "ca.pem"
+    bundle.write_bytes(CA.pem)
+    values = {
+        "certificate": cert,
+        "private_key": key,
+        "authenticators": ("x509",),
+        "x509_bundle": str(bundle),
+    }
+    values.update(more)
+    return ServerSettings(**values)
+
+
+def membership(settings: ServerSettings) -> tls.Membership:
+    def ders(path):
+        if not path:
+            return frozenset()
+        return frozenset(
+            fact.der for fact in READER.bundle(Path(path).read_bytes())
+        )
+
+    return tls.Membership(
+        x509=ders(settings.x509_bundle)
+        if settings.has("x509")
+        else frozenset(),
+        proxy=ders(settings.proxy_bundle)
+        if settings.has("trusted-proxy")
+        else frozenset(),
+        x509_listed=settings.has("x509"),
+        proxy_listed=settings.has("trusted-proxy"),
+    )
+
+
+class Loopback:
+    """Accepts connections one after another through ``tls.accept``
+    and answers ``ok`` on each usable one."""
+
+    def __init__(self, settings: ServerSettings, timeout: float = 3.0) -> None:
+        self.context = tls.build_context(settings)
+        self.membership = membership(settings)
+        self.timeout = timeout
+        self.results: list = []
+        self.reasons: list[str] = []
+        self.listener = socket.socket()
+        self.listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.listener.bind(("127.0.0.1", 0))
+        self.listener.listen(8)
+        self.port = self.listener.getsockname()[1]
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+
+    def _run(self) -> None:
+        while True:
+            try:
+                raw, _ = self.listener.accept()
+            except OSError:
+                return
+            found = tls.accept(
+                raw,
+                self.context,
+                time.monotonic() + self.timeout,
+                READER,
+                self.membership,
+                self.reasons.append,
+            )
+            self.results.append(found)
+            if isinstance(found, tls.TlsConnection):
+                try:
+                    found.recv(time.monotonic() + self.timeout)
+                    found.send(b"ok", time.monotonic() + self.timeout)
+                except (tls.Closed, tls.Deadline):
+                    pass
+                found.close()
+
+    def close(self) -> None:
+        try:
+            self.listener.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+        self.listener.close()
+        self.thread.join(5)
+
+    def wait(self, count: int) -> None:
+        end = time.monotonic() + 5
+        while len(self.results) < count and time.monotonic() < end:
+            time.sleep(0.01)
+        assert len(self.results) >= count
+
+
+def client_context(issued=None, tmp_path=None, **options) -> ssl.SSLContext:
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.load_verify_locations(cadata=CA.pem.decode())
+    if issued is not None:
+        cert, key = issued.write(tmp_path, f"client-{issued.serial}")
+        context.load_cert_chain(cert, key)
+    for key, value in options.items():
+        setattr(context, key, value)
+    return context
+
+
+def talk(port: int, context: ssl.SSLContext, session=None):
+    """Connect, send a byte, and read: (reply or None, socket)."""
+    raw = socket.create_connection(("127.0.0.1", port), timeout=5)
+    try:
+        sock = context.wrap_socket(
+            raw, server_hostname="127.0.0.1", session=session
+        )
+    except (ssl.SSLError, OSError):
+        raw.close()
+        return None, None
+    try:
+        sock.sendall(b"x")
+        reply = sock.recv(16)
+    except (ssl.SSLError, OSError):
+        reply = b""
+    return (reply or None), sock
+
+
+@pytest.fixture()
+def server(tmp_path):
+    made: list[Loopback] = []
+
+    def start(**more) -> Loopback:
+        loop = Loopback(material(tmp_path, **more))
+        made.append(loop)
+        return loop
+
+    yield start
+    for loop in made:
+        loop.close()
+
+
+@pytest.mark.req("PK-ACC-038", "PK-ACC-014")
+def test_a_certificate_is_requested_but_not_required(server, tmp_path) -> None:
+    loop = server()
+    reply, sock = talk(loop.port, client_context())
+    assert reply == b"ok"
+    assert sock.version() == "TLSv1.3"
+    assert sock.selected_alpn_protocol() is None
+    loop.wait(1)
+    assert loop.results[0].peer is None
+    valid = CA.client("ci-bot", "ops", "release")
+    reply, _ = talk(loop.port, client_context(valid, tmp_path))
+    assert reply == b"ok"
+    loop.wait(2)
+    peer = loop.results[1].peer
+    assert peer.common_names == ("ci-bot",)
+    assert peer.organizations == ("ops", "release")
+    assert (peer.in_x509_bundle, peer.in_proxy_bundle) == (True, False)
+    assert peer.not_before < time.time() < peer.not_after
+    assert loop.reasons == []
+
+
+@pytest.mark.req("PK-ACC-014", "PK-ACC-038", "PK-TEST-006")
+def test_rejected_certificates_fail_the_handshake(server, tmp_path) -> None:
+    revoked = CA.client("revoked-bot", "ops")
+    crl = tmp_path / "crl.pem"
+    crl.write_bytes(CA.revocation_list(revoked))
+    loop = server(revocation_list=str(crl))
+    cases = [
+        (OTHER.client("ci-bot", "ops"), "untrusted"),
+        (
+            CA.client("old", not_before=NOW - 9 * DAY, not_after=NOW - DAY),
+            "expired",
+        ),
+        (
+            CA.client("new", not_before=NOW + DAY, not_after=NOW + 9 * DAY),
+            "not-yet-valid",
+        ),
+        (CA.client("web", usages=(identity.SERVER,)), "usage"),
+        (CA.client("bare", usages=None), "usage"),
+        (revoked, "revoked"),
+    ]
+    for index, (issued, reason) in enumerate(cases):
+        reply, _ = talk(loop.port, client_context(issued, tmp_path))
+        # No HTTP response and no application data at all.
+        assert reply is None, reason
+        loop.wait(index + 1)
+        found = loop.results[index]
+        assert isinstance(found, tls.Refused) and found.reason == reason
+    assert loop.reasons == [reason for _, reason in cases]
+    # A valid certificate still works with the list in place.
+    reply, _ = talk(
+        loop.port, client_context(CA.client("ci-bot", "ops"), tmp_path)
+    )
+    assert reply == b"ok"
+
+
+@pytest.mark.req("PK-ACC-038")
+def test_a_list_without_the_issuer_fails_closed(server, tmp_path) -> None:
+    """Baseline N-04: a certificate whose issuer has no list in the
+    file is refused with reason ``untrusted``."""
+    crl = tmp_path / "other.pem"
+    crl.write_bytes(OTHER.revocation_list())
+    loop = server(revocation_list=str(crl))
+    reply, _ = talk(loop.port, client_context(CA.client("ci-bot"), tmp_path))
+    assert reply is None
+    loop.wait(1)
+    assert loop.results[0].reason == "untrusted"
+    stale = tmp_path / "stale.pem"
+    stale.write_bytes(CA.revocation_list(next_update=NOW - DAY))
+    old = server(revocation_list=str(stale))
+    reply, _ = talk(old.port, client_context(CA.client("ci-bot"), tmp_path))
+    assert reply is None
+    old.wait(1)
+    assert old.results[0].reason == "untrusted"
+
+
+@pytest.mark.req("PK-ACC-038")
+def test_two_common_names_reach_the_authenticator(server, tmp_path) -> None:
+    loop = server()
+    double = CA.issue(name(("CN", "a"), ("CN", "b"), ("O", "ops")))
+    reply, _ = talk(loop.port, client_context(double, tmp_path))
+    assert reply == b"ok"
+    loop.wait(1)
+    assert loop.results[0].peer.common_names == ("a", "b")
+
+
+@pytest.mark.req("PK-ACC-038", "PK-ACC-039")
+def test_bundle_membership(server, tmp_path) -> None:
+    proxy_only = server(
+        authenticators=("trusted-proxy",),
+        proxy_bundle=str(tmp_path / "ca.pem"),
+        proxy_names=("proxy-p",),
+    )
+    talk(proxy_only.port, client_context(CA.client("proxy-p"), tmp_path))
+    proxy_only.wait(1)
+    peer = proxy_only.results[0].peer
+    assert (peer.in_x509_bundle, peer.in_proxy_bundle) == (False, True)
+    same = server(
+        authenticators=("x509", "trusted-proxy"),
+        proxy_bundle=str(tmp_path / "ca.pem"),
+        proxy_names=("proxy-p",),
+    )
+    assert not same.membership.needs_chain
+    talk(same.port, client_context(CA.client("proxy-p"), tmp_path))
+    same.wait(1)
+    peer = same.results[0].peer
+    assert (peer.in_x509_bundle, peer.in_proxy_bundle) == (True, True)
+    # With neither listed every presented certificate fails.
+    none = server(authenticators=("oidc",))
+    reply, _ = talk(none.port, client_context(CA.client("ci-bot"), tmp_path))
+    assert reply is None
+    none.wait(1)
+    assert none.results[0].reason == "untrusted"
+    assert talk(none.port, client_context())[0] == b"ok"
+
+
+@pytest.mark.req("PK-ACC-038", "PK-ACC-039")
+@pytest.mark.skipif(
+    not tls.HAS_VERIFIED_CHAIN, reason="needs Python 3.13 (R-03)"
+)
+def test_different_bundles_are_told_apart_by_the_anchor(
+    server, tmp_path
+) -> None:
+    other = tmp_path / "proxy-ca.pem"
+    other.write_bytes(OTHER.pem)
+    loop = server(
+        authenticators=("x509", "trusted-proxy"),
+        proxy_bundle=str(other),
+        proxy_names=("proxy-p",),
+    )
+    assert loop.membership.needs_chain
+    talk(loop.port, client_context(CA.client("ci-bot"), tmp_path))
+    talk(loop.port, client_context(OTHER.client("proxy-p"), tmp_path))
+    loop.wait(2)
+    first, second = (found.peer for found in loop.results[:2])
+    assert (first.in_x509_bundle, first.in_proxy_bundle) == (True, False)
+    assert (second.in_x509_bundle, second.in_proxy_bundle) == (False, True)
+
+
+@pytest.mark.req("PK-ACC-014", "PK-ACC-038")
+def test_an_intermediate_sent_by_the_client(server, tmp_path) -> None:
+    loop = server()
+    middle = identity.Authority("processkit intermediate", parent=CA)
+    leaf = middle.client("ci-bot", "ops")
+    chain = identity.Issued(
+        leaf.certificate + middle.pem, leaf.key, leaf.serial, leaf.der
+    )
+    reply, _ = talk(loop.port, client_context(chain, tmp_path))
+    assert reply == b"ok"
+    loop.wait(1)
+    assert loop.results[0].peer.common_names == ("ci-bot",)
+    # Without the intermediate the chain cannot be built.
+    reply, _ = talk(loop.port, client_context(leaf, tmp_path))
+    assert reply is None
+    loop.wait(2)
+    assert loop.results[1].reason == "untrusted"
+
+
+@pytest.mark.req("PK-ACC-030", "PK-SEC-014")
+def test_no_resumption_no_tickets_no_old_versions(server, tmp_path) -> None:
+    """Review F-02 and F-17: every connection is a full handshake
+    with verification."""
+    loop = server()
+    context = loop.context
+    assert context.options & ssl.OP_NO_TICKET
+    assert context.options & ssl.OP_NO_RENEGOTIATION
+    assert context.options & ssl.OP_NO_COMPRESSION
+    assert context.num_tickets == 0
+    assert context.minimum_version == ssl.TLSVersion.TLSv1_3
+    assert context.verify_mode == ssl.CERT_OPTIONAL
+    assert context.verify_flags == ssl.VERIFY_X509_TRUSTED_FIRST
+    listed = server(revocation_list=_crl(tmp_path)).context
+    assert listed.verify_flags == (
+        ssl.VERIFY_X509_TRUSTED_FIRST | ssl.VERIFY_CRL_CHECK_LEAF
+    )
+    valid = CA.client("ci-bot", "ops")
+    client = client_context(valid, tmp_path)
+    reply, first = talk(loop.port, client)
+    assert reply == b"ok" and first.version() == "TLSv1.3"
+    reply, second = talk(loop.port, client, session=first.session)
+    assert reply == b"ok"
+    assert second.session_reused is False
+    loop.wait(2)
+    assert all(found.peer.common_names == ("ci-bot",) for found in loop.results)
+    # TLS 1.2 could resume a session by its ID without verifying the
+    # certificate again, so it is not offered; TLS 1.1 neither.
+    for version in (ssl.TLSVersion.TLSv1_2, ssl.TLSVersion.TLSv1_1):
+        old = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        old.load_verify_locations(cadata=CA.pem.decode())
+        try:
+            old.minimum_version = version
+            old.maximum_version = version
+            old.set_ciphers("DEFAULT:@SECLEVEL=0")
+        except (ValueError, ssl.SSLError):
+            continue
+        count = len(loop.results)
+        assert talk(loop.port, old) == (None, None)
+        loop.wait(count + 1)
+        assert loop.results[count] == tls.Refused()
+    client = client_context(valid, tmp_path)
+    client.set_alpn_protocols(["h2", "http/1.1"])
+    _, sock = talk(loop.port, client)
+    assert sock.selected_alpn_protocol() == "http/1.1"
+
+
+def _crl(tmp_path: Path) -> str:
+    path = tmp_path / "empty-crl.pem"
+    path.write_bytes(CA.revocation_list())
+    return str(path)
+
+
+@pytest.mark.req("PK-ACC-030", "PK-SEC-025")
+def test_plain_http_and_silence_get_no_answer(tmp_path) -> None:
+    loop = Loopback(material(tmp_path), timeout=0.4)
+    try:
+        raw = socket.create_connection(("127.0.0.1", loop.port), timeout=5)
+        raw.sendall(b"GET /healthz HTTP/1.1\r\nHost: x\r\n\r\n")
+        data = b""
+        try:
+            data = raw.recv(4096)
+        except OSError:
+            pass
+        assert b"HTTP/" not in data
+        loop.wait(1)
+        assert loop.results[0] == tls.Refused()
+        # A peer that sends nothing, and one that drips bytes, are
+        # dropped at the absolute deadline.
+        silent = socket.create_connection(("127.0.0.1", loop.port), timeout=5)
+        started = time.monotonic()
+        assert silent.recv(16) == b""
+        assert 0.3 < time.monotonic() - started < 2
+        slow = socket.create_connection(("127.0.0.1", loop.port), timeout=5)
+        started = time.monotonic()
+        try:
+            for _ in range(20):
+                slow.sendall(b"\x16")
+                time.sleep(0.1)
+                if time.monotonic() - started > 1.5:
+                    break
+        except OSError:
+            pass
+        loop.wait(3)
+        assert time.monotonic() - started < 2.5
+        assert loop.reasons == []
+    finally:
+        loop.close()
+
+
+@pytest.mark.req("PK-ACC-032", "PK-ACC-050")
+def test_unusable_material(tmp_path) -> None:
+    good = material(tmp_path)
+    assert tls.build_context(good)
+
+    def failure(**changes) -> tls.TlsSetupError:
+        settings = material(tmp_path, **changes)
+        with pytest.raises(tls.TlsSetupError) as caught:
+            tls.build_context(settings)
+        assert caught.value.__cause__ is None
+        return caught.value
+
+    other = CA.client("someone").write(tmp_path, "mismatch")[1]
+    assert failure(private_key=other).key == "tls.private-key"
+    text = tmp_path / "not-a-key.pem"
+    text.write_text("this is not a PEM key\n")
+    assert failure(private_key=str(text)).key == "tls.private-key"
+    assert (
+        failure(private_key=str(tmp_path / "absent")).key == "tls.private-key"
+    )
+    assert failure(certificate=str(text)).key == "tls.private-key"
+    assert failure(x509_bundle=str(text)).key == "auth.x509.ca-bundle"
+    assert (
+        failure(x509_bundle=str(tmp_path / "gone")).key == "auth.x509.ca-bundle"
+    )
+    assert (
+        failure(authenticators=("trusted-proxy",), proxy_bundle=str(text)).key
+        == "auth.trusted-proxy.ca-bundle"
+    )
+    assert failure(revocation_list=str(text)).key == "auth.x509.revocation-list"
+    # An encrypted key gives a failure, never a prompt (review F-17).
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    locked = tmp_path / "locked.key"
+    locked.write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.BestAvailableEncryption(b"secret"),
+        )
+    )
+    assert failure(private_key=str(locked)).key == "tls.private-key"
+    # Unlisted authenticators' bundles are not loaded (baseline N-05).
+    assert tls.build_context(
+        material(tmp_path, authenticators=("oidc",), x509_bundle=str(text))
+    )
+
+
+@pytest.mark.req("PK-ACC-014", "PK-ACC-038")
+def test_the_certificate_reader() -> None:
+    valid = CA.client("ci-bot", "ops", "release")
+    facts = READER.leaf(valid.der)
+    assert facts.common_names == ("ci-bot",)
+    assert facts.organizations == ("ops", "release")
+    assert facts.client_auth is True
+    assert facts.not_after - facts.not_before == 8 * 86400
+    assert READER.leaf(CA.client("x", usages=None).der).client_auth is False
+    assert (
+        READER.leaf(CA.client("x", usages=(identity.SERVER,)).der).client_auth
+        is False
+    )
+    assert READER.leaf(b"not a certificate") is None
+    bundle = READER.bundle(CA.pem + OTHER.pem)
+    assert len(bundle) == 2 and bundle[0].subject != bundle[1].subject
+    assert bundle[0].key != bundle[1].key
+    for bad in (b"", b"text", valid.key):
+        with pytest.raises(ValueError):
+            READER.bundle(bad)
+    lists = READER.revocation_lists(
+        CA.revocation_list(valid) + OTHER.revocation_list()
+    )
+    assert [made.issuer for made in lists] == [
+        bundle[0].subject,
+        bundle[1].subject,
+    ]
+    assert lists[0].next_update > time.time()
+    for bad in (
+        b"",
+        CA.pem,
+        b"-----BEGIN X509 CRL-----\nAAAA\n-----END X509 CRL-----",
+    ):
+        with pytest.raises(ValueError):
+            READER.revocation_lists(bad)
+
+
+@pytest.mark.req("PK-SEC-016", "PK-SEC-029")
+@pytest.mark.parametrize(
+    ("mode", "refused"),
+    [
+        (0o600, None),
+        (0o400, None),
+        (0o700, None),
+        (0o640, "0640"),
+        (0o644, "0644"),
+        (0o604, "0604"),
+        (0o620, "0620"),
+        (0o602, "0602"),
+        (0o666, "0666"),
+        (0o611, None),
+    ],
+)
+def test_the_credential_file_rule(mode: int, refused) -> None:
+    stat = FileStat(FILE, 100, 0o100000 | mode, 1)
+    assert credfile.refused(stat) == refused
+    assert credfile.mode_text(stat) == format(mode, "04o")
+
+
+@pytest.mark.req("PK-SEC-029")
+def test_the_rule_follows_links_and_ignores_the_directory(tmp_path) -> None:
+    from processkit.adapters.fs_local import LocalFileSystem
+
+    fs = LocalFileSystem()
+    key = tmp_path / "server.key"
+    key.write_text("k")
+    link = tmp_path / "link.key"
+    link.symlink_to(key)
+    os.chmod(tmp_path, 0o755)
+    for mode, refused in ((0o600, None), (0o644, "0644"), (0o640, "0640")):
+        os.chmod(key, mode)
+        for path in (key, link):
+            assert credfile.refused(fs.stat(str(path))) == refused
+    # The link itself (mode 0777) is never what is judged.
+    assert fs.lstat(str(link)).kind == LINK
+    assert credfile.refused(None) is None
+    assert credfile.refused(fs.stat(str(tmp_path))) is None
