@@ -1,0 +1,21 @@
+{
+  "time": "2026-11-11T00:00:00.000000Z",
+  "level": "info",
+  "message": "access decision",
+  "correlationId": "req-1",
+  "event": "access.decision",
+  "fields": {
+    "principal": {
+      "user": "alice@example.invalid",
+      "groups": [
+        "reviewers"
+      ],
+      "authenticator": "oidc"
+    },
+    "verb": "get",
+    "kind": "Standard",
+    "namespace": "root",
+    "name": "example-rule",
+    "outcome": "allow"
+  }
+}

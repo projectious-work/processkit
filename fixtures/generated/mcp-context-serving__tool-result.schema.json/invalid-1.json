@@ -1,0 +1,10 @@
+{
+  "data": {},
+  "diagnostics": [],
+  "generation": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "revision": {
+    "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "uncommitted": false
+  },
+  "tool": "get_context"
+}

@@ -1124,3 +1124,58 @@ def test_verify2_o_9_the_fix_of_a_linked_cache_names_the_cache(
     (project / ".processkit").unlink()
     done = run("fetch", "-o", "json", cwd=project)
     assert "network" in done.json["diagnostics"][0]["fix"]
+
+
+# -- PK1-P8 FU-04: an ``https`` source end to end ------------------------
+
+
+@pytest.mark.req(
+    "PK-INH-033", "PK-INH-034", "PK-INH-003", "PK-INH-038", "PK-SEC-028"
+)
+def test_fu04_fetch_and_lock_from_an_https_upstream(
+    git_env: Path, monkeypatch
+) -> None:
+    """The company repository is reached over ``https`` (a local TLS
+    Git server); the lock and the served item equal those of the same
+    commit reached by a local path."""
+    from fakes.githttps import GitHttpsServer
+
+    company = new_repo(git_env, "company")
+    put(company, standard("secure-coding", "1.0.0", rules=[rule("SEC-001")]))
+    commit_id = commit(company)
+    git(company, "tag", "v1.0.0")
+    served = git_env / "served"
+    served.mkdir()
+    remote = GitHttpsServer(served)
+    try:
+        url = remote.publish(company, "company")
+        by_path = new_repo(git_env, "by-path", "--project")
+        commit(by_path)
+        declare(by_path, ("company", company, "v1.0.0"))
+        fetch_and_lock(by_path)
+        wanted = json.loads((by_path / "processkit.lock").read_bytes())
+        project = new_repo(git_env, "by-https", "--project")
+        commit(project)
+        declare(project, ("company", url, "v1.0.0"))
+        # Without the authority of the test server the source is
+        # unreachable and nothing is locked.
+        refused = run("fetch", "-o", "json", cwd=project)
+        assert refused.code == 3
+        assert refused.codes == ["inheritance.upstream-unreachable"]
+        assert not (project / "processkit.lock").exists()
+        monkeypatch.setenv("GIT_SSL_CAINFO", remote.ca_file)
+        fetch_and_lock(project)
+        raw = (project / "processkit.lock").read_bytes()
+        lock = json.loads(raw)
+        LOCK.validate(lock)
+        entry, same = lock["upstreams"][0], wanted["upstreams"][0]
+        assert entry["source"] == url and entry["commit"] == commit_id
+        assert entry["digest"] == same["digest"]
+        assert entry["digest"] == independent_digest(company, commit_id)
+        got = run("describe", "std", "secure-coding", "-o", "json", cwd=project)
+        assert got.code == 0
+        origin = got.data["item"]["status"]["provenance"]["origin"]
+        assert (origin["upstream"], origin["commit"]) == ("company", commit_id)
+        assert all(header is None for *_, header in remote.requests)
+    finally:
+        remote.close()

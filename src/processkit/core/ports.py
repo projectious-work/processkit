@@ -37,11 +37,19 @@ class GitError(Exception):
 
 
 class UnmergedIndex(GitError):
-    """The index holds an unmerged entry at ``path``."""
+    """The index holds an unmerged entry at ``path``.
 
-    def __init__(self, path: str) -> None:
+    ``entries`` is the whole listing with each path once (an unmerged
+    path with the mode of its first stage), or None when the listing
+    could not be completed.
+    """
+
+    def __init__(
+        self, path: str, entries: tuple[TrackedFile, ...] | None = None
+    ) -> None:
         super().__init__("the index holds an unmerged entry")
         self.path = path
+        self.entries = entries
 
 
 @dataclass(frozen=True)
@@ -94,16 +102,27 @@ class FileSystem(Protocol):
 
     def real_path(self, path: str) -> str: ...
 
-    def make_dirs(self, path: str) -> None: ...
+    def make_dirs(self, path: str, *, root: str | None = None) -> None:
+        """Create ``path`` and its missing parents.
 
-    def write_atomic(self, path: str, data: bytes) -> None: ...
+        ``root`` on this and the three calls below: ``path`` is ``root``
+        or lies below it, and every component below ``root`` is opened
+        relative to a descriptor of its parent without following a
+        link. A component that is a link or no directory is ``OSError``
+        and nothing is changed behind it. ``root`` itself is trusted.
+        """
+        ...
 
-    def remove_file(self, path: str) -> None:
+    def write_atomic(
+        self, path: str, data: bytes, *, root: str | None = None
+    ) -> None: ...
+
+    def remove_file(self, path: str, *, root: str | None = None) -> None:
         """Remove a regular file; never follow a link. ``OSError`` when
         the path is missing or is not a regular file."""
         ...
 
-    def remove_dir(self, path: str) -> None:
+    def remove_dir(self, path: str, *, root: str | None = None) -> None:
         """Remove an empty directory; ``OSError`` otherwise."""
         ...
 

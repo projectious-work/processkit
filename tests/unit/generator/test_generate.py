@@ -177,3 +177,15 @@ def test_the_shared_server_page_matches_the_code() -> None:
         startup.PERMISSIONS,
         startup.FILE_UNUSABLE,
     ]
+
+
+@pytest.mark.req("PK-CLI-027", "PK-CLI-029")
+def test_the_reference_states_the_signal_window_at_start_up() -> None:
+    """PK1-P8 FU-03 (PK1-P3 verification round 2, R2-02), documented:
+    before the handlers exist the process ends by the signal itself."""
+    page = (REPO / "docs/reference/exit-codes.md").read_text("utf-8")
+    assert "## A signal during start-up" in page
+    for phrase in ("by the signal itself", "130 or 143", "traceback"):
+        assert phrase in page, phrase
+    server = (REPO / "docs/reference/mcp-server.md").read_text("utf-8")
+    assert "[exit codes](exit-codes.md#a-signal-during-start-up)" in server

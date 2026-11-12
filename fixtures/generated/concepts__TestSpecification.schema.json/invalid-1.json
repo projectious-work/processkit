@@ -1,0 +1,18 @@
+{
+  "kind": "TestSpecification",
+  "metadata": {
+    "annotations": {},
+    "labels": {},
+    "name": "a"
+  },
+  "spec": {
+    "cases": [
+      {
+        "expectation": "example",
+        "name": "example"
+      }
+    ],
+    "subject": "Standard/example",
+    "title": "example"
+  }
+}

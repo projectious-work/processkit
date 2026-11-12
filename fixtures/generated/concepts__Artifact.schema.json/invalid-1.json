@@ -1,0 +1,14 @@
+{
+  "kind": "Artifact",
+  "metadata": {
+    "annotations": {},
+    "labels": {},
+    "name": "a"
+  },
+  "spec": {
+    "source": {
+      "source": "example"
+    },
+    "title": "example"
+  }
+}

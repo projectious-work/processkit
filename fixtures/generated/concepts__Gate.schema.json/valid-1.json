@@ -1,0 +1,15 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Gate",
+  "metadata": {
+    "annotations": {},
+    "labels": {},
+    "name": "a"
+  },
+  "spec": {
+    "guard": {
+      "condition": "example"
+    },
+    "title": "example"
+  }
+}

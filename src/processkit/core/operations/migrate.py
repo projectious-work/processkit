@@ -135,14 +135,27 @@ def _from_v0(
     root = ctx.root
     assert root is not None
     catalog = ctx.catalog
+    conflict: Diagnostic | None = None
     try:
         tracked = reading.git.tracked(root, "context/")
     except UnmergedIndex as error:
-        # An unfinished merge: the conflicted file is not committed.
-        made = catalog.make(
-            "storage.target-not-committed", file=error.path, path=error.path
+        # An unfinished merge: the conflicted file is not committed. A
+        # client dry run reports that as a warning and goes on with the
+        # listing (cli@v1 PK-CLI-036, PK-CLI-052); every other run
+        # stops here.
+        client = request.dry_run == CLIENT and error.entries is not None
+        conflict = catalog.make(
+            "storage.target-not-committed",
+            file=error.path,
+            path=error.path,
+            severity="warning" if client else None,
+            variant="unmerged",
         )
-        return result(ctx, COMMAND, data=_empty(MODE_V0), diagnostics=[made])
+        if not client:
+            return result(
+                ctx, COMMAND, data=_empty(MODE_V0), diagnostics=[conflict]
+            )
+        tracked = error.entries or ()
     except GitError:
         made = catalog.make("storage.not-a-working-copy", root=root)
         return result(ctx, COMMAND, data=_empty(MODE_V0), diagnostics=[made])
@@ -164,6 +177,7 @@ def _from_v0(
                 file=v0release.MARKER,
                 path=v0release.MARKER,
                 reason="the provenance marker is not read through a link",
+                variant=None if linked else "tracked-file",
             )
             return result(
                 ctx, COMMAND, data=_empty(MODE_V0), diagnostics=[made]
@@ -311,6 +325,15 @@ def _from_v0(
     if request.dry_run == CLIENT:
         # Step 6: the committed-target check at severity warning.
         written = write(ctx, plan, CLIENT, request.yes)
+        if conflict is not None:
+            # One diagnostic per file: the check of the pipeline finds
+            # a conflicted file again when the plan deletes it.
+            written.diagnostics = [
+                made
+                for made in written.diagnostics
+                if (made.code, made.file) != (conflict.code, conflict.file)
+            ]
+            found.append(conflict)
         return _result(ctx, data, found, plan, written)
     if blocked:
         # Step 7: an open manual action; nothing is checked or written.

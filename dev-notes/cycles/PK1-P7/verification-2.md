@@ -54,7 +54,7 @@ applicable: PK-COMPAT-002 and PK-COMPAT-005, deferred to PK1-P8.
 
 | ID | Classification | Evidence | Required closure |
 |---|---|---|---|
-| PK-MIG-016 | specification inconsistency | `preservation.value` prescribes RFC 8785 text. RFC 8785 cannot represent every number unchanged (integers beyond 2^53 that are not exact doubles; decimals with more digits than a double keeps), yet `preservation.check` requires the value preserved. The implementation now blocks such a field with `migration.field-not-preservable` (owner decision). That conforms to PK-MIG-005, but this reason is not among the `not_preservable` reasons of the frozen text | controlled specification change in `v0-migration@v2`, recorded by the integration owner (`implementation-log.md`, verification round 1): add the reason to `preservation.not_preservable`, or prescribe a string form |
+| PK-MIG-016 | specification inconsistency | `preservation.value` prescribes RFC 8785 text. RFC 8785 cannot represent every number unchanged (integers beyond 2^53 that are not exact doubles; decimals with more digits than a double keeps), yet `preservation.check` requires the value preserved. The implementation now blocks such a field with `migration.field-not-preservable` (interim reading of the integration owner; the owner has not decided, OD-47). That conforms to PK-MIG-005, but this reason is not among the `not_preservable` reasons of the frozen text | controlled specification change in `v0-migration@v2`, recorded by the integration owner (`implementation-log.md`, verification round 1): add the reason to `preservation.not_preservable`, or prescribe a string form |
 | PK-COMPAT-002 | not applicable | deferred to PK1-P8 (`traceability.md`) | PK1-P8 |
 | PK-COMPAT-005 | not applicable | deferred to PK1-P8 (`traceability.md`) | PK1-P8 |
 
@@ -96,7 +96,8 @@ and 24 variants, each committed in a v0.28 repository and run with
     `+1.25`, `-0` and `-0.0` (as `0`);
   - quoted numeric strings, kept as strings.
 - **Over-blocked:** 2^60 (`1152921504606846976`), which is an exact
-  double. The owner accepted over-blocking.
+  double. The integration owner chose over-blocking as an interim
+  reading; the owner has not decided (OD-47).
 - **Reader scan:** the new scan of the front matter uses PyYAML's
   scanner. I compared it with the YAML subset on 31 constructs and
   found no front matter that the subset accepts and the scanner
@@ -171,11 +172,12 @@ Each case was a manual action (`migration.target-conflict`, or
 every mode, with exit 1 and a byte-identical tree. Nothing appeared
 outside the repository.
 
-### F-06 — closed, owner decision, residual R-02
+### F-06 — closed, interim reading, residual R-02
 
 - The unmerged index entry is reported as
   `storage.target-not-committed` naming the conflicted file. This
-  follows the owner decision, and nothing is written.
+  follows the interim reading of the integration owner (OD-05; the
+  owner has not decided), and nothing is written.
 - A provenance marker that is a link is `storage.symlink-escape`; a
   FIFO or a directory is `storage.special-file`.
 - Messages no longer end with "..".
@@ -255,8 +257,8 @@ directory".
 
 Expected: `cli@v1` PK-CLI-036 and `apply_precondition.dry_run` report
 committed-target diagnostics at severity `warning` with
-`--dry-run=client`. The owner decision on the code stands; only the
-severity in a client dry run and the wording differ. Nothing is
+`--dry-run=client`. The interim reading on the code stands (OD-05);
+only the severity in a client dry run and the wording differ. Nothing is
 written in any case.
 
 ### R-03 (minor) — a flat SKILL.md changed after the writes
@@ -297,3 +299,14 @@ Stated in contract terms only. None of these items blocks the phase.
    first write, and that the run neither writes nor deletes, may be
    reported in the result, so that a converted item derived from
    older bytes is not reported as plain success.
+
+## Correction note (PK1-P8)
+
+Added on 2026-11-12 under PK1-P8 plan review finding 6 (row 7 of "Owner
+decisions missing from the list"). The row of PK-MIG-016, the number
+probes, finding F-06, and finding R-02 called a choice of the
+integration owner an "owner decision". The product owner has not decided
+OD-47 (numbers that RFC 8785 cannot hold) or OD-05 (the code for an
+unmerged index entry). Until the owner answers, each is an interim
+reading of the integration owner. Only the wording was corrected;
+nothing else in this record was changed.

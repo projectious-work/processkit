@@ -195,7 +195,8 @@ The first run of the converter over the six corpora agreed with every
 `expected/` tree and every `expected-diagnostics.json`; no difference
 had to be reported.
 
-Owner decision on the tension recorded under WP7-02: the catalog
+Interim reading of the integration owner on the tension recorded
+under WP7-02 (the owner has not decided; OD-11): the catalog
 categories stay. A source that changes between the first write and
 its delete is reported with `cli.plan-stale` or
 `storage.target-not-committed`, with every file already changed in
@@ -377,3 +378,13 @@ Merged `feat/pk1-p4-inheritance-impl` again first (no conflict).
   reference page.
 - Item 8 of the return (link the evidence in `roadmap.yaml`) is left
   to the integration owner by instruction.
+
+## Correction note (PK1-P8)
+
+Added on 2026-11-12 under PK1-P8 plan review finding 6 (row 7 of "Owner
+decisions missing from the list"). The paragraph after the golden-corpus
+check of WP7-03 called a choice of the integration owner an "owner
+decision". The product owner has not decided OD-11 (outcome `refused`
+with non-empty `changes`). Until the owner answers, it is an interim
+reading of the integration owner. Only the wording was corrected;
+nothing else in this record was changed.

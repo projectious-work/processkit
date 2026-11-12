@@ -1,0 +1,11 @@
+{
+  "kind": "Capability",
+  "metadata": {
+    "annotations": {},
+    "labels": {},
+    "name": "a"
+  },
+  "spec": {
+    "title": "example"
+  }
+}

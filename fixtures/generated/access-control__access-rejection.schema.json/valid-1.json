@@ -1,0 +1,11 @@
+{
+  "error": {
+    "code": -32600,
+    "data": {
+      "code": "access.unauthenticated"
+    },
+    "message": "example"
+  },
+  "id": null,
+  "jsonrpc": "2.0"
+}

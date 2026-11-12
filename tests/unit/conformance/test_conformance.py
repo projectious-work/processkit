@@ -112,14 +112,27 @@ def test_this_repository_declares_no_private_concepts() -> None:
 
 
 @pytest.mark.req("PK-CLI-021")
-def test_later_phase_stubs_are_exactly_the_expected_list() -> None:
-    stubs = {c.path for c in table.COMMANDS if c.later_phase}
-    # PK1-P3 delivered ``get context`` and ``mcp serve --stdio``;
-    # PK1-P5 the shared server and both ``auth`` commands; PK1-P7
-    # ``migrate``. Every command of the CLI is implemented.
-    assert stubs == set(S.release["laterPhaseCommands"]) == set()
-    codes = [c for c in S.catalog.codes() if "command-unavailable" in c]
-    assert codes == ["cli.command-unavailable"]
+def test_no_later_phase_stub_mechanism_is_left() -> None:
+    """PK1-P8 H-S (PK1-P2 baseline N-12, dev note "Interim, non-contract
+    values"): every command of the CLI is implemented since PK1-P7, so
+    the interim stub mechanism and its code are gone."""
+    import dataclasses
+    import importlib.util
+
+    fields = {f.name for f in dataclasses.fields(table.Command)}
+    assert "later_phase" not in fields
+    assert "laterPhaseCommands" not in S.release
+    assert "cli.command-unavailable" not in S.catalog.codes()
+    assert not [c for c in S.catalog.codes() if "unavailable" in c.split(".")]
+    name = "processkit.core.operations.unavailable"
+    assert importlib.util.find_spec(name) is None
+    # No frozen contract names the mechanism (checked again on every
+    # run, so that a later specification cannot disagree unnoticed).
+    for path in (REPO / "spec").rglob("*"):
+        if path.is_file() and path.suffix in (".yaml", ".json", ".md"):
+            text = path.read_text("utf-8")
+            assert "command-unavailable" not in text, path
+            assert "laterPhaseCommands" not in text, path
 
 
 INJECTION = (

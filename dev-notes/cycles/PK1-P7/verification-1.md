@@ -299,7 +299,8 @@ not lost.
 ## Observations (no finding)
 
 - A refusal after the first write reports outcome `refused` with
-  non-empty `changes`; recorded as an owner decision (WP7-02) with a
+  non-empty `changes`; recorded as an interim reading of the
+  integration owner (WP7-02; open for the owner, OD-11) with a
   proposed `cli@v2` clarification.
 - Leftovers are reported only for tracked files (reading N-02); an
   untracked file left at a v1 location is silent.
@@ -351,3 +352,12 @@ Stated in contract terms only.
 Re-verification after correction: repeat the reproductions of F-01,
 F-02, F-04, F-05, the golden-corpus run, the data-safety probes, and
 the dry-run byte comparison.
+
+## Correction note (PK1-P8)
+
+Added on 2026-11-12 under PK1-P8 plan review finding 6 (row 7 of "Owner
+decisions missing from the list"). The first observation called a choice
+of the integration owner an "owner decision". The product owner has not
+decided OD-11 (outcome `refused` with non-empty `changes`). Until the
+owner answers, it is an interim reading of the integration owner. Only
+the wording was corrected; nothing else in this record was changed.

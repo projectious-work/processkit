@@ -62,16 +62,18 @@ class ReadOnlyFileSystem:
     def real_path(self, path: str) -> str:
         return self._inner.real_path(path)
 
-    def make_dirs(self, path: str) -> None:
+    def make_dirs(self, path: str, *, root: str | None = None) -> None:
         raise PermissionError("the serving filesystem is read-only")
 
-    def write_atomic(self, path: str, data: bytes) -> None:
+    def write_atomic(
+        self, path: str, data: bytes, *, root: str | None = None
+    ) -> None:
         raise PermissionError("the serving filesystem is read-only")
 
-    def remove_file(self, path: str) -> None:
+    def remove_file(self, path: str, *, root: str | None = None) -> None:
         raise PermissionError("the serving filesystem is read-only")
 
-    def remove_dir(self, path: str) -> None:
+    def remove_dir(self, path: str, *, root: str | None = None) -> None:
         raise PermissionError("the serving filesystem is read-only")
 
 

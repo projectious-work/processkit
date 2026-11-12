@@ -1,0 +1,12 @@
+{
+  "kind": "ChannelSpecification",
+  "metadata": {
+    "annotations": {},
+    "labels": {},
+    "name": "a"
+  },
+  "spec": {
+    "channel": "Standard/example",
+    "title": "example"
+  }
+}

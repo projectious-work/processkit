@@ -299,3 +299,76 @@ def test_containment_is_checked_again_after_confirmation() -> None:
     assert codes(done) == [("storage.symlink-escape", "error")]
     assert fs.written == ["/repo/a.json"]
     assert [c.path for c in done.changes] == ["a.json"]
+
+
+# -- PK1-P8 FU-01: the ancestor race of the PK1-P2 closure --------------
+
+
+@pytest.mark.req("PK-STORE-013", "PK-STORE-055", "PK-CLI-013")
+def test_fu01_every_change_names_the_root_to_the_port() -> None:
+    fs, git = setup(("a.json", "old/sub/gone.json"))
+    plan = plan_of(
+        fs,
+        {"a.json": b"new", "b/c.json": b"made"},
+        directories=("made",),
+        deletes=("old/sub/gone.json",),
+        cleanup="old",
+    )
+    done, _ = run(fs, git, plan, yes=True)
+    assert done.diagnostics == []
+    assert fs.written and fs.removed and fs.removed_dirs and fs.made_dirs
+    assert fs.unrooted == []
+
+
+@pytest.mark.req("PK-STORE-013", "PK-STORE-055", "PK-CLI-013")
+def test_fu01_an_ancestor_swapped_before_the_write_is_not_followed() -> None:
+    fs, git = setup(("a.json",))
+    fs.mkdir("/repo/b/c")
+    fs.mkdir("/outside/c")
+
+    def swap(path: str) -> None:
+        if path.endswith("d.json"):
+            fs.dirs.discard("/repo/b/c")
+            fs.dirs.discard("/repo/b")
+            fs.link("/repo/b", "/outside")
+
+    fs.before_write = swap
+    done, _ = run(
+        fs, git, plan_of(fs, {"a.json": b"new", "b/c/d.json": b"x"}), yes=True
+    )
+    assert codes(done) == [("storage.write-failed", "error")]
+    assert done.diagnostics[0].file == "b/c/d.json"
+    assert fs.written == ["/repo/a.json"]
+    assert [c.path for c in done.changes] == ["a.json"]
+    assert "/outside/c/d.json" not in fs.files
+
+
+@pytest.mark.req("PK-STORE-013", "PK-CLI-035")
+def test_fu01_a_link_met_while_creating_directories_keeps_its_code() -> None:
+    """Before the walk, ``make_dirs`` followed the link and the check
+    after it reported ``storage.symlink-escape``; the code stays."""
+    fs, git = setup(())
+    fs.mkdir("/outside")
+    real = fs.make_dirs
+
+    def racing(path: str, **kwargs) -> None:
+        fs.link("/repo/b", "/outside")
+        real(path, **kwargs)
+
+    fs.make_dirs = racing
+    done, _ = run(fs, git, plan_of(fs, {"b/c.json": b"x"}), yes=True)
+    assert codes(done) == [("storage.symlink-escape", "error")]
+    assert fs.written == [] and done.changes == []
+    fs, git = setup(())
+    fs.mkdir("/outside")
+    real_two = fs.make_dirs
+
+    def racing_two(path: str, **kwargs) -> None:
+        fs.link("/repo/made", "/outside")
+        real_two(path, **kwargs)
+
+    fs.make_dirs = racing_two
+    plan = plan_of(fs, {"n.json": b"x"}, directories=("made/deep",))
+    done, _ = run(fs, git, plan, yes=True)
+    assert codes(done) == [("storage.symlink-escape", "error")]
+    assert fs.written == [] and done.changes == []

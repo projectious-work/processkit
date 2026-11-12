@@ -24,7 +24,6 @@ the exit code; see [exit codes](exit-codes.md).
 | `access.unknown-path` | usage | error | server | fix-invocation | access-control@v1 |
 | `access.unknown-verb` | usage | error | invocation | fix-invocation | access-control@v1 |
 | `cli.already-initialized` | refused | error | repository | fix-invocation | cli@v1 |
-| `cli.command-unavailable` | environment | error | invocation | fix-invocation | interim (baseline N-12); not part of any contract |
 | `cli.config-forbidden-key` | validation | error | configuration | fix-configuration | cli@v1 |
 | `cli.config-invalid-value` | validation | error | configuration | fix-configuration | cli@v1 |
 | `cli.config-unknown-key` | validation | error | configuration | fix-configuration | cli@v1 |

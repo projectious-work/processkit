@@ -32,6 +32,22 @@ EXIT_CODES = (
 )
 
 
+SIGNAL_WINDOW = """
+## A signal during start-up
+
+processkit handles SIGINT and SIGTERM from the moment the command line
+is read. Before that, while Python starts and loads the program (some
+tenths of a second), such a signal ends the process by the signal itself:
+
+- The process does not exit with a code. A shell reports 130 or 143, as
+  for the exit codes above; a parent process sees the signal number.
+- Nothing is written to standard output, so there is no result envelope
+  and no `cli.interrupted` diagnostic. After SIGINT, Python may print a
+  traceback to standard error.
+- No file has been changed, because no command has started.
+"""
+
+
 def _table(head: list[str], rows: list[list[str]]) -> str:
     lines = ["| " + " | ".join(head) + " |"]
     lines.append("|" + "---|" * len(head))
@@ -123,7 +139,8 @@ def render(catalogs: dict, examples: Path) -> dict[str, str]:
         "diagnostics with severity\n`error`; the first category in the "
         "order cancelled, internal, usage,\nenvironment, refused, "
         "validation decides. Warnings never change it.\n\n"
-        + _table(["Code", "Category", "Meaning"], exit_rows),
+        + _table(["Code", "Category", "Meaning"], exit_rows)
+        + SIGNAL_WINDOW,
         "process-example.md": HEADER
         + "# Worked example: ticket handling\n\nA ProcessSpecification "
         "written from this description: tickets are\ntriaged by a triager, "

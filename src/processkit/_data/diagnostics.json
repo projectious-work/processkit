@@ -148,15 +148,6 @@
       "scope": "repository",
       "severity": "error"
     },
-    "cli.command-unavailable": {
-      "category": "environment",
-      "fix": "Use a release that includes phase {phase}.",
-      "message": "The command {command} is not available in this pre-release build; roadmap phase {phase} delivers it.",
-      "nextAction": "fix-invocation",
-      "owner": "interim (baseline N-12); not part of any contract",
-      "scope": "invocation",
-      "severity": "error"
-    },
     "cli.config-forbidden-key": {
       "category": "validation",
       "fix": "Remove it from processkit.toml; operator settings belong in the operator configuration file.",
@@ -449,7 +440,12 @@
       "nextAction": "fix-invocation",
       "owner": "content-kinds@v1",
       "scope": "invocation",
-      "severity": "error"
+      "severity": "error",
+      "variants": {
+        "release-kind": {
+          "fix": "Write the file by hand at {path} with apiVersion {api} and the required members {members}; processkit explain {kind} names the schema."
+        }
+      }
     },
     "content-kinds.override-duplicate-rule": {
       "category": "validation",
@@ -602,7 +598,12 @@
       "nextAction": "fix-invocation",
       "owner": "content-kinds@v1",
       "scope": "invocation",
-      "severity": "error"
+      "severity": "error",
+      "variants": {
+        "path-operand": {
+          "fix": "To name a file or a directory, use -f PATH; an operand is a TYPE. Run processkit api-resources to list the kinds."
+        }
+      }
     },
     "content-kinds.unknown-section": {
       "category": "usage",
@@ -1476,7 +1477,13 @@
       "nextAction": "fix-content",
       "owner": "repository-storage@v1",
       "scope": "file",
-      "severity": "error"
+      "severity": "error",
+      "variants": {
+        "tracked-file": {
+          "fix": "Restore the regular file at this path, then run the command again.",
+          "message": "The path {path} is tracked by Git as a file and is not a regular file in the working tree."
+        }
+      }
     },
     "storage.symlink-escape": {
       "category": "by-origin",
@@ -1494,7 +1501,12 @@
       "nextAction": "commit-or-stash",
       "owner": "repository-storage@v1",
       "scope": "file",
-      "severity": "error"
+      "severity": "error",
+      "variants": {
+        "unmerged": {
+          "message": "The file {path} has an unresolved merge conflict in the Git index."
+        }
+      }
     },
     "storage.undeclared-path": {
       "category": "usage",

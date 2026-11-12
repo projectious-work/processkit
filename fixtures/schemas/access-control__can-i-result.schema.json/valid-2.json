@@ -1,0 +1,14 @@
+{
+  "decision": "deny",
+  "principal": {
+    "user": "bob@example.invalid",
+    "groups": []
+  },
+  "request": {
+    "verb": "list",
+    "kind": "Standard",
+    "namespace": "root",
+    "name": null
+  },
+  "grantedBy": null
+}

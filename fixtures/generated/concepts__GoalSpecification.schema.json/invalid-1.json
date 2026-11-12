@@ -1,0 +1,13 @@
+{
+  "kind": "GoalSpecification",
+  "metadata": {
+    "annotations": {},
+    "labels": {},
+    "name": "a"
+  },
+  "spec": {
+    "owner": "example",
+    "statement": "example",
+    "title": "example"
+  }
+}

@@ -24,6 +24,7 @@ import yaml  # noqa: E402
 
 from tools.gen import (  # noqa: E402
     docs,
+    fixtures,
     inheritance,
     mcp_tools,
     migration,
@@ -33,6 +34,7 @@ from tools.gen import (  # noqa: E402
 
 ID_BASE = "https://schemas.projectious.work/processkit/v1/"
 DATA = "src/processkit/_data"
+GENERATED_FIXTURES = "fixtures/generated"
 CATALOGS = ("kinds", "diagnostics", "config-keys")
 
 
@@ -101,6 +103,61 @@ def packaged_schemas(repo: Path) -> dict[str, bytes]:
         name = identifier[len(ID_BASE) :]
         if out.setdefault(name, data) != data:
             failures.append(("ontology.gen.drift", f"schema id {identifier}"))
+    if failures:
+        raise GenerationError(failures)
+    return out
+
+
+def derived_fixtures(repo: Path, schemas: dict[str, dict]) -> dict[str, bytes]:
+    """A valid and an invalid fixture for every published schema that
+    has neither reviewed fixtures (``fixtures/schemas``) nor
+    discriminator fixtures (``fixtures/discriminators``), keyed by
+    repository path (PK-TEST-001). ``schemas`` maps the path of a
+    schema below the id base to its document."""
+    reviewed_dir = repo / "fixtures" / "schemas"
+    discriminators = repo / "fixtures" / "discriminators"
+
+    def reviewed(uri: str) -> object:
+        flat = uri[len(ID_BASE) :].replace("/", "__")
+        path = reviewed_dir / flat / "valid-1.json"
+        if not uri.startswith(ID_BASE) or not path.is_file():
+            raise KeyError(uri)
+        return json.loads(path.read_text("utf-8"))
+
+    deriver = fixtures.Deriver(
+        {ID_BASE + name: schema for name, schema in schemas.items()}, reviewed
+    )
+    out: dict[str, bytes] = {}
+    failures = []
+    for name, schema in sorted(schemas.items()):
+        flat = name.replace("/", "__")
+        if fixtures.is_container(schema):
+            targets = [
+                (f"{ID_BASE}{name}#/$defs/{part}", f"{flat}/{part}")
+                for part in sorted(schema["$defs"])
+            ]
+        elif (reviewed_dir / flat).is_dir():
+            continue
+        elif (
+            name.startswith(("concepts/", "fragments/"))
+            and (
+                discriminators / name.split("/")[1].removesuffix(".schema.json")
+            ).is_dir()
+        ):
+            continue
+        else:
+            targets = [(ID_BASE + name, flat)]
+        for uri, folder in targets:
+            try:
+                valid, invalid = deriver.fixtures(uri)
+            except fixtures.Underivable:
+                failures.append(
+                    ("ontology.gen.drift", f"no fixtures for schema {folder}")
+                )
+                continue
+            base = f"{GENERATED_FIXTURES}/{folder}"
+            out[f"{base}/valid-1.json"] = canonical(valid)
+            out[f"{base}/invalid-1.json"] = canonical(invalid)
     if failures:
         raise GenerationError(failures)
     return out
@@ -191,6 +248,9 @@ def build(repo: Path = REPO) -> dict[str, bytes]:
     pages.update(migration.render(mapping, contract["compatibility"], limits))
     for name, text in pages.items():
         files[f"docs/reference/{name}"] = text.encode("utf-8")
+    published = {name: json.loads(data) for name, data in frozen.items()}
+    published.update(result.schemas)
+    files.update(derived_fixtures(repo, published))
     return files
 
 
@@ -201,7 +261,7 @@ def drift(repo: Path, files: dict[str, bytes]) -> list[str]:
         for name, data in sorted(files.items())
         if not (repo / name).is_file() or (repo / name).read_bytes() != data
     ]
-    for base in (DATA, "docs/reference"):
+    for base in (DATA, "docs/reference", GENERATED_FIXTURES):
         root = repo / base
         if not root.is_dir():
             continue

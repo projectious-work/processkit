@@ -38,6 +38,8 @@ class MemoryFS:
         self.fail_remove: dict[str, Exception] = {}
         self.before_write: Any = None
         self.before_remove: Any = None
+        # Writing calls that named no root (PK1-P8 FU-01).
+        self.unrooted: list[str] = []
         self._cwd = cwd
         self.mkdir(cwd)
 
@@ -138,14 +140,32 @@ class MemoryFS:
             raise OSError(f"not a regular file: {path}")
         return self.files[path][: limit + 1]
 
-    def make_dirs(self, path: str) -> None:
+    def _walk(self, call: str, path: str, root: str | None) -> None:
+        """With a root, no component below it may be a link, as the
+        descriptor walk of the local adapter guarantees."""
+        if root is None:
+            self.unrooted.append(f"{call} {path}")
+            return
+        if path != root and not path.startswith(root.rstrip("/") + "/"):
+            raise OSError(f"outside the root: {path}")
+        current = root
+        for part in path[len(root) :].strip("/").split("/")[:-1]:
+            current = f"{current}/{part}"
+            if current in self.links:
+                raise OSError(f"a link on the path: {current}")
+
+    def make_dirs(self, path: str, *, root: str | None = None) -> None:
+        self._walk("make_dirs", path + "/.", root)
+        if path in self.links or path in self.files:
+            raise OSError(f"not a directory: {path}")
         if path not in self.dirs:
             self.made_dirs.append(path)
         self.mkdir(path)
 
-    def remove_file(self, path: str) -> None:
+    def remove_file(self, path: str, *, root: str | None = None) -> None:
         if self.before_remove:
             self.before_remove(path)
+        self._walk("remove_file", path, root)
         if path in self.fail_remove:
             raise self.fail_remove[path]
         if path not in self.files:
@@ -153,7 +173,8 @@ class MemoryFS:
         del self.files[path]
         self.removed.append(path)
 
-    def remove_dir(self, path: str) -> None:
+    def remove_dir(self, path: str, *, root: str | None = None) -> None:
+        self._walk("remove_dir", path, root)
         if path not in self.dirs:
             raise NotADirectoryError(path)
         if self.list_dir(path):
@@ -161,9 +182,17 @@ class MemoryFS:
         self.dirs.discard(path)
         self.removed_dirs.append(path)
 
-    def write_atomic(self, path: str, data: bytes) -> None:
+    def write_atomic(
+        self, path: str, data: bytes, *, root: str | None = None
+    ) -> None:
         if self.before_write:
             self.before_write(path)
+        self._walk("write_atomic", path, root)
+        if root is None:
+            # Without a root the parent path is followed, as a path
+            # based system call does.
+            parent = self._resolve(posixpath.dirname(path))
+            path = f"{parent}/{posixpath.basename(path)}"
         if path in self.fail_write:
             raise self.fail_write[path]
         if posixpath.dirname(path) not in self.dirs:

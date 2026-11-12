@@ -171,8 +171,7 @@ def execute(
     if done.diagnostics:
         return done
     for directory in plan.directories:
-        fs.make_dirs(paths.join(plan.root, directory))
-        problem = _contained(fs, catalog, plan.root, directory)
+        problem = _make_dirs(fs, catalog, plan.root, directory)
         if problem is not None:
             done.diagnostics.append(problem)
             return done
@@ -181,6 +180,27 @@ def execute(
     finally:
         done.changes.sort(key=lambda change: change.path)
     return done
+
+
+def _make_dirs(
+    fs: FileSystem, catalog: DiagnosticCatalog, root: str, directory: str
+) -> Diagnostic | None:
+    """Create a directory below the root, then check containment again.
+
+    The port walks every component below the root by descriptor and
+    follows no link (PK-STORE-013), so a link that appeared since the
+    last check makes it fail. That link is reported as it was before
+    the walk existed, by the containment check; any other failure is
+    the caller's.
+    """
+    try:
+        fs.make_dirs(paths.join(root, directory), root=root)
+    except OSError:
+        problem = _contained(fs, catalog, root, directory)
+        if problem is None:
+            raise
+        return problem
+    return _contained(fs, catalog, root, directory)
 
 
 def present_only(plan: Plan, confirmer: Confirmer, dry_run: bool) -> None:
@@ -233,12 +253,13 @@ def _apply(
         try:
             problem = _contained(fs, catalog, plan.root, change.path)
             if problem is None:
-                fs.make_dirs(paths.parent(target))
-                problem = _contained(fs, catalog, plan.root, change.path)
+                problem = _make_dirs(
+                    fs, catalog, plan.root, paths.parent(change.path)
+                ) or _contained(fs, catalog, plan.root, change.path)
             if problem is not None:
                 done.diagnostics.append(problem)
                 return
-            fs.write_atomic(target, plan.contents[change.path])
+            fs.write_atomic(target, plan.contents[change.path], root=plan.root)
         except Exception as error:  # noqa: BLE001 - keep the change report
             done.diagnostics.append(_failure(catalog, change.path, error))
             return
@@ -251,7 +272,7 @@ def _apply(
             if problem is not None:
                 done.diagnostics.append(problem)
                 return
-            fs.remove_file(paths.join(plan.root, change.path))
+            fs.remove_file(paths.join(plan.root, change.path), root=plan.root)
         except Exception as error:  # noqa: BLE001 - keep the change report
             done.diagnostics.append(_failure(catalog, change.path, error))
             return
@@ -328,7 +349,7 @@ def _remove_emptied(
                 continue
             if fs.list_dir(absolute):
                 continue
-            fs.remove_dir(absolute)
+            fs.remove_dir(absolute, root=plan.root)
         except OSError as error:
             try:
                 emptied = not fs.list_dir(absolute)

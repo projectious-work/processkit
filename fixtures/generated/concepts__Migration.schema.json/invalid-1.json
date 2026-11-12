@@ -1,0 +1,16 @@
+{
+  "kind": "Migration",
+  "metadata": {
+    "annotations": {},
+    "labels": {},
+    "name": "a"
+  },
+  "spec": {
+    "from": "1.0.0",
+    "steps": [
+      "example"
+    ],
+    "title": "example",
+    "to": "1.0.0"
+  }
+}

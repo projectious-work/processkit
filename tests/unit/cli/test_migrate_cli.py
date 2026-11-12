@@ -407,11 +407,51 @@ def test_untracked_and_staged_sources_are_not_migrated(corpus) -> None:
 
 def test_migrate_is_not_a_stub_and_help_names_both_modes(repo: Path) -> None:
     command = next(c for c in table.COMMANDS if c.path == "migrate")
-    assert not command.later_phase and command.needs_root and command.writing
-    assert "migrate" not in S.release["laterPhaseCommands"]
+    assert command.needs_root and command.writing
     done = subprocess.run(
         ["git", "status", "--porcelain"], cwd=repo, capture_output=True
     )
     assert done.returncode == 0
     shown = run("migrate", "--help", cwd=repo)
     assert shown.code == 0 and "--from" in shown.out
+
+
+@pytest.mark.req("PK-CLI-036", "PK-CLI-052", "PK-MIG-004")
+def test_fu10_a_merge_conflict_in_a_history_file(corpus) -> None:
+    """PK1-P7 verification round 2, R-02, with its reproduction."""
+    root = corpus("v0.28-v2")
+    plain = migrate("--dry-run", "-o", "json", cwd=root).json
+    log = next(
+        path for path in sorted(digests(root)) if "context/logs/" in path
+    )
+    git(root, "checkout", "-q", "-b", "other")
+    (root / log).write_text("theirs\n", encoding="utf-8")
+    git(root, "commit", "-q", "-am", "theirs")
+    git(root, "checkout", "-q", "main")
+    (root / log).write_text("ours\n", encoding="utf-8")
+    git(root, "commit", "-q", "-am", "ours")
+    merged = subprocess.run(
+        ["git", "merge", "other"], cwd=root, capture_output=True, check=False
+    )
+    assert merged.returncode != 0
+    before, state = digests(root), git_state(root)
+    dry = migrate("--dry-run", "-o", "json", cwd=root)
+    added = [
+        d for d in dry.json["diagnostics"] if d not in plain["diagnostics"]
+    ]
+    assert [(d["code"], d["severity"], d["file"]) for d in added] == [
+        ("storage.target-not-committed", "warning", log)
+    ]
+    assert "target" not in added[0]["message"].lower()
+    assert dry.code == 0 and dry.json["outcome"] == "succeeded"
+    assert dry.json["data"]["items"] == plain["data"]["items"]
+    assert dry.json["plan"]["changes"] == plain["plan"]["changes"]
+    for mode in (("--dry-run=server",), ("--yes",)):
+        real = migrate(*mode, "-o", "json", cwd=root)
+        assert real.code == 4 and real.json["outcome"] == "refused"
+        assert [
+            (d["code"], d["severity"], d["file"])
+            for d in real.json["diagnostics"]
+        ] == [("storage.target-not-committed", "error", log)]
+        assert real.json["changes"] == []
+    assert digests(root) == before and git_state(root) == state

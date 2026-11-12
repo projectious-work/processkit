@@ -45,7 +45,6 @@ from processkit.core.operations import (
     lock,
     migrate,
     ontology,
-    unavailable,
     validate,
     version,
 )
@@ -99,8 +98,6 @@ def _dispatch(
     dry_run = options.get("dry_run", "none")
     yes = bool(options.get("yes"))
     namespace = options.get("namespace")
-    if command.later_phase:
-        return unavailable.run(ctx, path)
     if path == "auth whoami":
         return cli_auth.whoami(ctx)
     if path == "get context":
