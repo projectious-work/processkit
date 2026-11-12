@@ -76,6 +76,8 @@ infrastructure against throwaway fake servers and needs no processkit.
 | Journey step | Reason |
 |---|---|
 | access-control/J2: the `fields.reason` of each rejection | ambiguous: the journey requires "a `fields.reason`"; the mapping from case to reason is not stated. Tested: one record per rejection with a reason of the listed set |
+| access-control/J6: "`get_context` ... omit the forbidden items" for the bare name `fin-std` at level 1 | interim reading, pending access-control@v2 / mcp-context-serving@v2: the reference text `Standard/finance/fin-std` of the readable `eng-std` is its own content (PK-ACC-024 withholds the target's title, labels, and content); the test asserts that the name occurs only inside that reference text |
+| access-control/J6 and J15: `resources/list` "contain `eng-std` and `fin-std` only" | interim reading, pending access-control@v2 / mcp-context-serving@v2: `processkit:health` is an entry of `resources/list` for every authenticated principal, at an unspecified position; the tests compare the item resources with the items the principal may list and allow at most one `processkit:health` entry |
 | access-control/J7: where the Actor item is stored | ambiguous: Actor is an instance concept without a storage location; the test writes `context/ontology/actors/alice.json` and asserts only that nothing is granted |
 | access-control/J8: the waiting times (two minutes, 30 seconds, one minute) | shortened to 14, 3, and 8 seconds; the order of events is the journey's |
 | access-control/J10 step 7: "inspect the network for certificate requests" | harness |

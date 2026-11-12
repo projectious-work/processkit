@@ -88,5 +88,5 @@ def test_authenticated_principal_without_binding_reads_nothing(
     assert listed.data["nextCursor"] is None
     assert nobody.context() == []
     assert not nobody.has("eng-std", "engineering")
-    assert nobody.resources() == []
+    assert ha.item_uris(nobody.resources()) == []
     ha.unauthenticated(ha.Mcp(x509_server).post(LIST))

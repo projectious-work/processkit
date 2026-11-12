@@ -36,7 +36,7 @@ def narrowed(cli, git, fx, config):
 def test_list_operations_need_the_list_verb(narrowed, issuer):
     a = ha.alice(narrowed, issuer)
     assert a.listed() == ["eng-std", "fin-std"]
-    assert [r["uri"] for r in a.resources()] == [
+    assert ha.item_uris(a.resources()) == [
         URI.format("engineering", "eng-std"),
         URI.format("finance", "fin-std")]
 
