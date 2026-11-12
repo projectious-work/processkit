@@ -1,47 +1,62 @@
 What each matrix needs before it passes:
 
-- **contract:** OD-19 (tool output schema) decided; PK-CLI-012 closed
-  (FU-02); PK-OUT-008 closed with the PK1-P5 fix (WP8-00);
-  `sourceCommit` stamped (WP8-01); the three PK-COMPAT rows closed by
-  the release notes (WP8-04).
-- **ontology:** nothing open in the container; OD-01 and OD-02 wait for
-  the owner.
-- **security:** PK-SEC-022 with the PK1-P5 fix (WP8-00); the build
-  gates of WP8-01; PK-SEC-010 and -030 need A8-02 and the host.
-- **access-control:** the three blocking findings of PK1-P5
-  verification round 1 and its round 2 (WP8-00, OD-55).
-- **inheritance:** nothing open in the container except evidence
-  (FU-04, FU-06); eleven readings wait for the owner.
-- **platform:** WP8-01 to WP8-04 in the container; x86_64 Linux and
-  macOS on the host; the reference host (A8-03).
+- **contract:** the implementation track closes PK-STORE-013 (finding
+  V1-01) and verification round 2 confirms it; the owner decides OD-19
+  (output schema, release journey 5, PK-PROD-004), OD-60 (PK-CLI-012),
+  OD-69 (PK-COMPAT-002), and OD-58 (PK-PROD-013), and answers the 22
+  interim readings and the 6 specification inconsistencies.
+- **ontology:** nothing open in the container; OD-01, OD-02, and OD-86
+  wait for the owner.
+- **security:** PK-SEC-010 and -030 need the signing decision (A8-02);
+  three interim readings (PK-SEC-019, -021, -025); the PK1-P5 rows
+  need OD-76. The minor finding V1-09 (PK-SEC-011) is with the
+  implementation track.
+- **access-control:** the owner's answer on PK1-P5 (OD-76: a third
+  verification round, or written acceptance) for all 46 rows, four of
+  which have no other status; OD-55 (V-08, V-09, PK-ACC-039); six
+  interim readings.
+- **inheritance:** ten interim readings wait for the owner (among them
+  OD-89, the R-01 reading). `ssh` sources and a real remote are host
+  evidence. The findings V1-01 and V1-07 concern `fetch`; their row is
+  PK-STORE-013 in the contract matrix.
+- **platform:** x86_64 Linux and macOS on the host (WP8-10, after
+  OD-75); the reference host and the load model (A8-03, OD-71); the
+  tag and the signatures (A8-02); the release candidates (PK1-P9).
 
 ### Documentation matrix
 
 Surfaces that the documentation standard and cycle §10 require for a
-release, with their state at this commit. "Current" means: describes
-the v1 implementation of this branch.
+release, with their state on this branch after the corrections for
+the verification findings V1-03, V1-04, V1-05, and V1-10 to V1-13.
+"Current" means: describes the v1 implementation of this branch as
+observed. Sources of the state: PK1-P8 verification round 1, section
+"Documentation" (the guide's quick start and journeys 1, 2, 3, 4, 5,
+and 7 ran from the installed wheel), and the corrections named in the
+row. The corrections are not yet verified; that is verification round
+2.
 
-| Surface | State | Work |
+| Surface | State | Open, and who closes it |
 |---|---|---|
-| `README.md` (status, install, quick start, compatibility) | not current: describes the v0 line and `v1.0.0-alpha.5`; v1 sections are appended as "pre-release" | WP8-07 |
-| Installation and verification guide | missing for the v1 package (`uv tool install`, version check); verified installation needs signed artifacts | WP8-07; signing part after A8-02 |
-| Quick start to a first result | missing as a page; the README sections show commands | WP8-07 |
-| The seven release journeys as user guides | missing; `docs/reference/process-example.md` and `examples/ticket-handling/` cover journeys 3, 5, 7 | WP8-07 |
-| CLI reference | partial: `docs/reference/exit-codes.md`, `diagnostics.md`, `configuration.md`, `kinds.md`, `ontology.md` are generated; no command reference page | WP8-07 |
-| MCP server and tools reference | current: `docs/reference/mcp-server.md`, `mcp-tools.md` (generated) | check only |
-| MCP setup per harness | missing; `docs/harness-claude-code.md` points to the alpha site | WP8-07 |
-| Inheritance reference | current: `docs/reference/inheritance.md` | check only |
-| Shared-server operation | current: `docs/reference/shared-server.md`; operator notes of PK1-P5 verification open | WP8-07 |
-| Security and threat model | partial: `docs/reference/shared-server-security.md` (shared server only); no page for the whole product (`security@v1` threat model) | WP8-07 |
-| Migration guide with its burdens | partial: `docs/reference/migration.md`; two supplement cases missing (FU-12); no guide that states the burdens to a user | WP8-07 |
-| `CHANGELOG.md` | partial: `Unreleased` has the v1 entries of PK1-P1 to PK1-P7; a second `[Unreleased]` heading and the alpha history follow | WP8-04 |
-| Release notes `release-notes/v1.0.0-beta.1.md` | missing | WP8-04 |
-| `SECURITY.md` (supported versions, reporting) | not current for the beta | WP8-07 |
-| `MAINTENANCE.md`, `CONTRIBUTING.md` (release process, Python version, targets) | not current: alpha line | WP8-07 |
-| `docs/dependencies.md` | current | WP8-01 checks it |
-| `docs/v1/README.md` | not current: says the specifications are drafts | WP8-07 |
-| Documentation site `docs-site/` | not current: alpha product; build not measured | A8-14, host |
-| Roadmap evidence links | partial: PK1-P5 and PK1-P6 have no `devNote` | WP8-08 |
-| Dev note of PK1-P8 | missing | WP8-08 |
+| `README.md` (status, install, quick start, compatibility) | current: v0.x is the supported default, the v1 sections are labelled prerelease | — |
+| Installation and verification guide, `docs/guide/install.md` | current for an unsigned build from a clone; no verified installation, because nothing is signed | owner: A8-02 |
+| Quick start, `docs/guide/quick-start.md` | current; the Git identity prerequisite was added (V1-10) | — |
+| The seven release journeys, `docs/guide/journeys.md` | current as documentation, corrected for V1-10 (journey 3, journey 4 setup, prerequisites); one run of an unsigned wheel on Linux arm64; a live harness session and a real identity provider were not run | PK1-P9: the journeys from candidate artifacts on every target |
+| CLI reference, `docs/reference/cli.md` and the generated pages | current (generated; `tools/generate.py --check` passes) | — |
+| MCP server and tools reference | current (generated) | — |
+| MCP setup per harness, `docs/guide/mcp-setup.md` | current; harnesses were registered, no session ran | host or PK1-P9 |
+| Inheritance reference, `docs/reference/inheritance.md` | partial: the statement that the private Git directory of `fetch` "is removed afterwards" does not hold after a failed run (finding V1-07) | implementation track: V1-07 |
+| Shared-server operation, `docs/guide/shared-server.md`, `docs/reference/shared-server.md` | current, corrected for V1-03 (anonymous access is no authenticator) and V1-04 (performance) | — |
+| Security and threat model, `docs/guide/security.md`, `docs/reference/shared-server-security.md` | current, corrected for V1-11: every residual is worded as open | owner: the residuals (OD-40, OD-55, OD-78, OD-81, OD-90) |
+| Migration guide, `docs/guide/migration.md`, `docs/reference/migration.md` | partial: no page states that a `SKILL.md` changed after the last write of a run is not refused (FU-11, OD-87) | integration owner, before the final candidate |
+| Troubleshooting, authoring, concepts (`docs/guide/`) | current, corrected for V1-10 | — |
+| `CHANGELOG.md` | draft entry `Unreleased` for the beta; the alpha history below it keeps a second `[Unreleased]` heading | release commit (A8-07) |
+| Release notes `release-notes/v1.0.0-beta.1.md` | draft, corrected for V1-04 and V1-12 | release commit (A8-07) |
+| `SECURITY.md` (supported versions, reporting) | current for the prerelease | — |
+| `MAINTENANCE.md`, `CONTRIBUTING.md` | not current in two statements: `MAINTENANCE.md` still counts "61 points" that wait for an owner decision (the list has 94 rows; V1-10), and `CONTRIBUTING.md` says "feature freeze preparation" | integration owner: `MAINTENANCE.md`; owner: the feature freeze (A8-08) |
+| `docs/dependencies.md` | current; checked by the release gate `dependency-record` | — |
+| `docs/v1/README.md` | current | — |
+| Documentation site `docs-site/` | not current: describes the alpha product | owner: A8-14; host |
+| Roadmap evidence links | present for PK1-P0 to PK1-P8 with the dev note of PK1-P8; no status was changed | owner: statuses after the merge (A8-12) |
+| Dev note of PK1-P8 | present: `dev-notes/PK1-P8-beta-conformance.md` | — |
 
-Counts: 20 surfaces; current 4, partial 5, not current 5, missing 6.
+Counts: 21 surfaces; current 15, draft 2, partial 2, not current 2.

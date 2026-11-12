@@ -1,4 +1,4 @@
-The roadmap names seven matrices. Six of them partition the 493 rows;
+The roadmap names seven matrices. Six of them partition the 496 rows;
 the seventh, documentation, is a list of surfaces (below), because the
 documentation gate comes from the company standards and not from
 requirement rows.
@@ -11,4 +11,5 @@ requirement rows.
   -004, PK-REL-001 to -003, PK-ARCH-001.
 - **contract:** every other row (`repository-storage@v1`,
   `content-kinds@v1`, `cli@v1`, `mcp-context-serving@v1`,
-  `v0-migration@v1`, the other PK-ARCH and PK-TEST rows).
+  `v0-migration@v1`, the three PK-PROD rows of `docs/v1`, and the
+  other PK-ARCH and PK-TEST rows).
