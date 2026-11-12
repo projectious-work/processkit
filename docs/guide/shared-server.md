@@ -385,11 +385,27 @@ reference.
 
 ### Performance
 
-Not measured for this guide. The development record of the shared
-server reports about 110 requests per second with 50 concurrent
-principals and a median latency of about 0.4 seconds on a development
-container; the decision records dominate the cost. The release
-measurement on the reference host has not been made.
+Not measured for this guide. The measurement of this prerelease was
+made on a development container, not on the reference host of the
+specification, and is recorded in the release notes ("Performance").
+What an operator should plan with, from that record:
+
+- The server uses one CPU and answered about 125 calls per second.
+  With 50 callers that never pause, a cached `get_context` took 469 ms
+  at the 95th percentile; the objective is 50 ms. With 50 callers at
+  one call per second each it took 24 ms.
+- Every `get_context` call writes one decision record per candidate
+  item (500 on a corpus of 500 items).
+- The server keeps the views of 64 access sets; with more in use,
+  requests become slower.
+- For two seconds after a change of the served working copy every
+  request loads the repository again, and under load the server needed
+  about 13 s to recover.
+- The default request limits (600 calls per minute for a principal,
+  6 000 for the server) refuse a client that calls without a pause.
+
+The load model of the objective and the reference host are open
+decisions; no performance claim is made.
 
 ### Origins
 
