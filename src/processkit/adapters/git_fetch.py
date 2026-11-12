@@ -11,6 +11,14 @@ The only code that starts a process for upstream content. Rules:
   runs in a private, empty working directory; repository discovery is
   stopped by ``GIT_CEILING_DIRECTORIES``. The serving repository, its
   configuration, and its hooks are never read or changed.
+- The private directory and everything processkit creates in it are
+  reached by descriptor from the repository root, without following a
+  link (PK-STORE-013; PK1-P8 verification round 1, V1-01). processkit
+  lays out the bare repository itself, because ``git init`` works on
+  the resolved path of its directory. Git is given the directories as
+  descriptor paths (``/proc/<pid>/fd/<n>``) where the platform has
+  them, so a path component that is replaced while Git runs cannot
+  redirect it; see ``_Run`` for the platforms without them.
 - A source and a commit are validated here again before they become
   an argument, and stand after ``--`` or ``--end-of-options``.
 - processkit adds no credential to the arguments, the environment, or
@@ -18,13 +26,15 @@ The only code that starts a process for upstream content. Rules:
   user stays in force, so credential helpers and SSH settings work.
 - Every process has a time limit and its own process group; on a
   time-out, an interrupt, a size bound, or an error the group is
-  killed and the private directory is removed.
+  killed and the private directory is removed, relative to the
+  descriptor of its parent.
 - Output of Git never reaches a diagnostic or a result.
 """
 
 from __future__ import annotations
 
 import contextlib
+import fcntl
 import os
 import re
 import secrets
@@ -34,6 +44,8 @@ import signal
 import subprocess
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from functools import partial
+from typing import Any
 
 from processkit.core.kernel.sources import (
     is_commit_id,
@@ -134,6 +146,31 @@ _MODES = {
 _SUBMODULE = b"160000"
 _VERSION = re.compile(rb"git version (\d+)\.(\d+)(?:\.(\d+))?")
 _LAYOUT = (".processkit", "upstreams", "v1", "tmp")
+CACHE = "cache-directory"
+PROC = "proc"
+CHDIR = "chdir"
+# The path of an open descriptor of a process, where the platform has
+# one that can be walked through (Linux).
+_PROC = "/proc/{pid}/fd/{fd}"
+_ROOT = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+_DIR = _ROOT | getattr(os, "O_NOFOLLOW", 0)
+_FILE = os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+_HEAD = b"ref: refs/heads/main\n"
+_CONFIG = {
+    "sha1": b"[core]\n\trepositoryformatversion = 0\n\tbare = true\n",
+    "sha256": (
+        b"[core]\n\trepositoryformatversion = 1\n\tbare = true\n"
+        b"[extensions]\n\tobjectformat = sha256\n"
+    ),
+}
+_SKELETON = (
+    "objects",
+    "objects/info",
+    "objects/pack",
+    "refs",
+    "refs/heads",
+    "refs/tags",
+)
 
 
 class _Stopped(Exception):
@@ -151,68 +188,234 @@ def _failure(stopped: _Stopped) -> FetchFailure:
     return FetchFailure(TOO_LARGE, stopped.why)
 
 
-def _tree_size(directory: str) -> int:
+def _tree_size(folder: int) -> int:
+    """Bytes of the files below an open directory; no link is
+    followed and no path is used."""
     total = 0
-    for base, _dirs, files in os.walk(directory):
-        for name in files:
-            try:
-                total += os.lstat(os.path.join(base, name)).st_size
-            except OSError:
-                continue
+    try:
+        for _base, _dirs, files, inner in os.fwalk(".", dir_fd=folder):
+            for name in files:
+                try:
+                    found = os.stat(name, dir_fd=inner, follow_symlinks=False)
+                except OSError:
+                    continue
+                total += found.st_size
+    except OSError:
+        pass
     return total
 
 
-class _Run:
-    """One private directory: a bare repository, an empty hooks
-    directory, and an empty working directory."""
+def _empty(folder: int) -> None:
+    """Remove every entry of an open directory; no link is followed.
+    The listing uses a descriptor of its own: the read position of
+    ``folder`` is shared with whoever else lists it."""
+    try:
+        fresh = os.open(".", _ROOT, dir_fd=folder)
+    except OSError:
+        return
+    try:
+        for name in os.listdir(fresh):
+            try:
+                os.unlink(name, dir_fd=fresh)
+            except OSError:
+                shutil.rmtree(name, dir_fd=fresh, ignore_errors=True)
+    except OSError:
+        pass
+    finally:
+        os.close(fresh)
 
-    def __init__(
-        self, fetcher: GitFetcher, object_format: str, created: list[str]
-    ) -> None:
+
+def _close(descriptors: Iterable[int]) -> None:
+    for descriptor in descriptors:
+        with contextlib.suppress(OSError):
+            os.close(descriptor)
+
+
+def _walk(root: str, create: bool) -> tuple[list[int], list[int]]:
+    """Descriptors of the root and of each directory of the layout
+    below it, each opened relative to its parent without following a
+    link, and the positions of the directories that were created.
+    The root itself is trusted and may be reached through a link, as
+    on the write path (``fs_local._open_directory``)."""
+    chain = [os.open(root, _ROOT)]
+    created: list[int] = []
+    try:
+        for position, part in enumerate(_LAYOUT):
+            if create:
+                try:
+                    os.mkdir(part, dir_fd=chain[-1])
+                    created.append(position)
+                except FileExistsError:
+                    pass
+            chain.append(os.open(part, _DIR, dir_fd=chain[-1]))
+    except BaseException:
+        _unmake(chain, created)
+        _close(chain)
+        raise
+    return chain, created
+
+
+def _unmake(chain: list[int], created: list[int]) -> None:
+    """Remove again the layout directories that a run created and
+    that are still empty; ``rmdir`` follows no link."""
+    for position in reversed(created):
+        with contextlib.suppress(OSError):
+            os.rmdir(_LAYOUT[position], dir_fd=chain[position])
+
+
+def _fill(folder: int, name: str, data: bytes) -> None:
+    descriptor = os.open(name, _FILE, 0o666, dir_fd=folder)
+    try:
+        os.write(descriptor, data)
+    finally:
+        os.close(descriptor)
+
+
+def _read(descriptor: int, limit: int) -> bytes:
+    chunks = []
+    offset = 0
+    while offset < limit:
+        chunk = os.pread(descriptor, min(CHUNK, limit - offset), offset)
+        if not chunk:
+            break
+        chunks.append(chunk)
+        offset += len(chunk)
+    return b"".join(chunks)
+
+
+class _Run:
+    """One private directory ``tmp/git-<random>``: a bare repository,
+    an empty hooks directory, and an empty working directory.
+
+    Every directory and file is created and opened relative to the
+    descriptor of its parent, starting at the repository root, and no
+    component is followed as a link. The directory is private to the
+    user (mode 0700) and locked while the run lives, so that a later
+    ``fetch`` can tell the directory of a dead run from a live one.
+
+    Git needs paths. Two ways to give it some that a replaced
+    component cannot redirect:
+
+    - ``proc``: the Git directory, the hooks directory, and the
+      working directory are named ``/proc/<pid>/fd/<n>``, the
+      descriptors this process holds. Git builds every path it writes
+      from the Git directory it was given, so everything it creates
+      is created in the opened directory, wherever a path leads now.
+    - ``chdir``, where the platform has no such paths: the child
+      changes to the opened Git directory by descriptor and names it
+      ``.``. Git turns ``.`` into the absolute path of its working
+      directory when it starts and writes its lock files by that
+      path, so a component that is replaced by a link after that
+      moment, while Git runs, can still redirect those writes.
+
+    In both ways the path from the root to the private directory is
+    walked again by descriptor before and after every Git process; a
+    run whose directory is no longer the one below the root fails.
+    """
+
+    def __init__(self, fetcher: GitFetcher, object_format: str) -> None:
         self._fetcher = fetcher
-        self.created = created
-        self.directory = os.path.join(
-            fetcher.tmp_root, "git-" + secrets.token_hex(8)
-        )
-        self.git_dir = os.path.join(self.directory, "repo.git")
-        self.hooks = os.path.join(self.directory, "hooks")
-        self.work = os.path.join(self.directory, "work")
-        os.makedirs(self.hooks)
-        os.makedirs(self.work)
         self._children: list[subprocess.Popen[bytes]] = []
         self._serial = 0
-        create = (
-            "init",
-            "--quiet",
-            "--bare",
-            "--template=",
-            f"--object-format={object_format}",
-            self.git_dir,
-        )
+        self._open: list[int] = []
+        self.name = "git-" + secrets.token_hex(8)
+        self.directory = os.path.join(fetcher.tmp_root, self.name)
+        self._chain, self._created = _walk(fetcher.root, create=True)
+        self.tmp_fd = self._chain[-1]
+        self._made = False
         try:
-            code, _ = self.call(create, LOCAL_SECONDS, with_git_dir=False)
+            os.mkdir(self.name, 0o700, dir_fd=self.tmp_fd)
+            self._made = True
+            self.run_fd = self._inner(self.tmp_fd, self.name, make=False)
+            # In use until the descriptor is closed; the cache adapter
+            # removes a directory whose lock is free (``clean``).
+            with contextlib.suppress(OSError):
+                fcntl.flock(self.run_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.hooks_fd = self._inner(self.run_fd, "hooks")
+            self.work_fd = self._inner(self.run_fd, "work")
+            self.git_fd = self._inner(self.run_fd, "repo.git")
+            for part in _SKELETON:
+                os.mkdir(part, dir_fd=self.git_fd)
+            _fill(self.git_fd, "HEAD", _HEAD)
+            _fill(self.git_fd, "config", _CONFIG[object_format])
+            self.pin = fetcher.pin or self._pin()
         except BaseException:
             self.close()
             raise
-        if code != 0:
-            self.close()
-            raise FetchFailure(UNREACHABLE, "git-init")
+
+    def _inner(self, parent: int, name: str, make: bool = True) -> int:
+        if make:
+            os.mkdir(name, 0o700, dir_fd=parent)
+        descriptor = os.open(name, _DIR, dir_fd=parent)
+        self._open.append(descriptor)
+        return descriptor
+
+    def _path(self, descriptor: int) -> str:
+        return _PROC.format(pid=os.getpid(), fd=descriptor)
+
+    def _pin(self) -> str:
+        """``proc`` when the descriptor path of the Git directory
+        leads to that directory, ``chdir`` otherwise."""
+        try:
+            named = os.stat(self._path(self.git_fd))
+        except OSError:
+            return CHDIR
+        held = os.fstat(self.git_fd)
+        same = (named.st_dev, named.st_ino) == (held.st_dev, held.st_ino)
+        return PROC if same else CHDIR
+
+    def check(self) -> None:
+        """The private directory is still the one that the path from
+        the root leads to; ``OSError`` otherwise."""
+        chain, _ = _walk(self._fetcher.root, create=False)
+        try:
+            found = os.open(self.name, _DIR, dir_fd=chain[-1])
+            chain.append(found)
+            now, held = os.fstat(found), os.fstat(self.run_fd)
+        finally:
+            _close(chain)
+        if (now.st_dev, now.st_ino) != (held.st_dev, held.st_ino):
+            raise OSError("the private directory was replaced")
 
     def vector(self, arguments: Sequence[str], with_git_dir: bool = True):
         fetcher = self._fetcher
-        prefix = [fetcher.program, "-c", f"core.hooksPath={self.hooks}"]
+        if self.pin == PROC:
+            hooks, git_dir = self._path(self.hooks_fd), self._path(self.git_fd)
+        else:
+            hooks, git_dir = "../hooks", "."
+        prefix = [fetcher.program, "-c", f"core.hooksPath={hooks}"]
         for setting in FIXED_CONFIGURATION:
             prefix += ["-c", setting]
         if with_git_dir:
-            prefix.append(f"--git-dir={self.git_dir}")
+            prefix.append(f"--git-dir={git_dir}")
         return [*prefix, *arguments]
 
     def environment(self) -> dict[str, str]:
         return self._fetcher.environment(self.directory)
 
-    def _file(self, name: str) -> str:
+    def _file(self, name: str) -> tuple[str, int]:
         self._serial += 1
-        return os.path.join(self.directory, f"{name}-{self._serial}")
+        name = f"{name}-{self._serial}"
+        return name, os.open(name, _FILE, 0o600, dir_fd=self.run_fd)
+
+    def _start(self, arguments, with_git_dir, **streams):
+        """Start Git in the opened working directory."""
+        self.check()
+        where: dict[str, Any] = {}
+        if self.pin == PROC:
+            where["cwd"] = self._path(self.work_fd)
+        else:
+            where["preexec_fn"] = partial(os.fchdir, self.git_fd)
+        child = subprocess.Popen(  # noqa: S603 - fixed argument vector
+            self.vector(arguments, with_git_dir),
+            env=self.environment(),
+            start_new_session=True,
+            close_fds=True,
+            **where,
+            **streams,
+        )
+        self._children.append(child)
+        return child
 
     def call(
         self,
@@ -223,77 +426,76 @@ class _Run:
         limit: int = MAX_LISTING_BYTES,
     ) -> tuple[int, bytes]:
         """Run to the end with closed standard input; return the exit
-        status and standard output (bounded). Raises ``_Stopped``."""
-        out_path, err_path = self._file("out"), self._file("err")
+        status and standard output (bounded). Raises ``_Stopped``, and
+        ``OSError`` when the private directory cannot be used."""
         fetcher = self._fetcher
-        with open(out_path, "wb") as out, open(err_path, "wb") as err:
-            child = subprocess.Popen(  # noqa: S603 - fixed argument vector
-                self.vector(arguments, with_git_dir),
+        out_name, out = self._file("out")
+        try:
+            err_name, err = self._file("err")
+        except BaseException:
+            os.close(out)
+            raise
+        try:
+            child = self._start(
+                arguments,
+                with_git_dir,
                 stdin=subprocess.DEVNULL,
                 stdout=out,
                 stderr=err,
-                cwd=self.work,
-                env=self.environment(),
-                start_new_session=True,
-                close_fds=True,
             )
-        self._children.append(child)
-        deadline = time.monotonic() + seconds
-        checked = 0.0
-        while child.poll() is None:
-            now = time.monotonic()
-            if now > deadline:
-                self._kill(child)
-                raise _Stopped("timeout")
-            if fetcher.interrupted():
-                self._kill(child)
-                raise _Stopped("interrupted")
-            if now - checked > SIZE_CHECK_SECONDS:
-                checked = now
-                if _tree_size(self.directory) > MAX_COMMIT_BYTES:
+            deadline = time.monotonic() + seconds
+            checked = 0.0
+            while child.poll() is None:
+                now = time.monotonic()
+                if now > deadline:
                     self._kill(child)
-                    raise _Stopped("upstream-commit-bytes")
-            time.sleep(POLL_SECONDS)
-        self._children.remove(child)
-        self._debug(err_path)
-        if os.path.getsize(out_path) > limit:
-            raise _Stopped("upstream-listing-bytes")
-        with open(out_path, "rb") as handle:
-            data = handle.read(limit)
-        os.unlink(out_path)
-        os.unlink(err_path)
+                    raise _Stopped("timeout")
+                if fetcher.interrupted():
+                    self._kill(child)
+                    raise _Stopped("interrupted")
+                if now - checked > SIZE_CHECK_SECONDS:
+                    checked = now
+                    if _tree_size(self.run_fd) > MAX_COMMIT_BYTES:
+                        self._kill(child)
+                        raise _Stopped("upstream-commit-bytes")
+                time.sleep(POLL_SECONDS)
+            self._children.remove(child)
+            self._debug(err)
+            if os.fstat(out).st_size > limit:
+                raise _Stopped("upstream-listing-bytes")
+            data = _read(out, limit)
+        finally:
+            _close((out, err))
+            for name in (out_name, err_name):
+                with contextlib.suppress(OSError):
+                    os.unlink(name, dir_fd=self.run_fd)
+        self.check()
         return child.returncode, data
 
-    def _debug(self, err_path: str) -> None:
+    def _debug(self, err: int) -> None:
         log = self._fetcher.debug
         if log is None:
             return
         try:
-            with open(err_path, "rb") as handle:
-                text = handle.read(MAX_STDERR_BYTES)[:DEBUG_BYTES]
+            text = _read(err, MAX_STDERR_BYTES)[:DEBUG_BYTES]
         except OSError:
             return
         if text:
             log(text.decode("utf-8", "replace"))
 
     def batch(self) -> subprocess.Popen[bytes]:
-        err = open(self._file("err"), "wb")  # noqa: SIM115 - child's stderr
+        _, err = self._file("err")
         try:
-            child = subprocess.Popen(  # noqa: S603 - fixed argument vector
-                self.vector(("cat-file", "--batch")),
+            return self._start(
+                ("cat-file", "--batch"),
+                True,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=err,
-                cwd=self.work,
-                env=self.environment(),
-                start_new_session=True,
-                close_fds=True,
                 bufsize=0,
             )
         finally:
-            err.close()
-        self._children.append(child)
-        return child
+            os.close(err)
 
     @staticmethod
     def _kill(child: subprocess.Popen[bytes]) -> None:
@@ -309,16 +511,27 @@ class _Run:
             child.wait(timeout=10)
 
     def close(self) -> None:
+        """Kill what still runs and remove the private directory,
+        relative to the descriptor of its parent: also when a path
+        component changed, and never through a link."""
         for child in list(self._children):
             self._kill(child)
         self._children.clear()
-        shutil.rmtree(self.directory, ignore_errors=True)
+        if self._made:
+            self._made = False
+            if self._open:
+                # By descriptor first: what the run wrote is removed
+                # also when the directory was renamed meanwhile.
+                _empty(self._open[0])
+            shutil.rmtree(self.name, dir_fd=self.tmp_fd, ignore_errors=True)
+        _close(self._open)
+        self._open = []
         # Leave no trace: a cache directory that this run created and
         # that is still empty is removed again, so a dry run leaves
         # the cache byte-identical (verification round 1, F-05).
-        for path in reversed(self.created):
-            with contextlib.suppress(OSError):
-                os.rmdir(path)
+        _unmake(self._chain, self._created)
+        _close(self._chain)
+        self._chain, self._created = [], []
 
 
 class GitFetcher:
@@ -332,8 +545,10 @@ class GitFetcher:
         interrupted: Callable[[], bool] | None = None,
         debug: Callable[[str], None] | None = None,
         seconds: Mapping[str, float] | None = None,
+        pin: str | None = None,
     ) -> None:
-        self._root = root
+        self.root = root
+        self.pin = pin
         self._environ = dict(os.environ if environ is None else environ)
         self._interrupted = interrupted
         self.debug = debug
@@ -366,24 +581,12 @@ class GitFetcher:
     def _open(self, object_format: str = "sha1") -> _Run:
         if self.program is None:
             raise FetchFailure(UNREACHABLE, "git-missing")
-        current = self._root
-        for part in _LAYOUT:
-            current = os.path.join(current, part)
-            if os.path.islink(current):
-                raise FetchFailure(UNREACHABLE, "cache-directory")
         try:
-            created = []
-            current = self._root
-            for part in _LAYOUT:
-                current = os.path.join(current, part)
-                if not os.path.isdir(current):
-                    os.mkdir(current)
-                    created.append(current)
-            return _Run(self, object_format, created)
+            return _Run(self, object_format)
         except OSError:
-            raise FetchFailure(UNREACHABLE, "cache-directory") from None
-        except _Stopped as stopped:
-            raise _failure(stopped) from None
+            # A component that is a link, that is no directory, or that
+            # disappeared during the walk (PK-STORE-013).
+            raise FetchFailure(UNREACHABLE, CACHE) from None
 
     @staticmethod
     def _checked_source(source: str) -> str:
@@ -401,6 +604,8 @@ class GitFetcher:
             )
         except _Stopped as stopped:
             raise _failure(stopped) from None
+        except OSError:
+            raise FetchFailure(UNREACHABLE, CACHE) from None
         finally:
             run.close()
         found = _VERSION.match(out) if code == 0 else None
@@ -428,6 +633,8 @@ class GitFetcher:
             )
         except _Stopped as stopped:
             raise _failure(stopped) from None
+        except OSError:
+            raise FetchFailure(UNREACHABLE, CACHE) from None
         finally:
             run.close()
         if code != 0:
@@ -459,6 +666,8 @@ class GitFetcher:
                 entries = self._tree(run, commit)
             except _Stopped as stopped:
                 raise _failure(stopped) from None
+            except OSError:
+                raise FetchFailure(UNREACHABLE, CACHE) from None
             yield self._blobs(run, entries)
         finally:
             run.close()
@@ -529,7 +738,10 @@ class GitFetcher:
     ) -> Iterator[ExportedBlob]:
         """Raw blob bytes from one ``cat-file --batch`` process: no
         filter, no attribute, and no path of the upstream is applied."""
-        child = run.batch()
+        try:
+            child = run.batch()
+        except OSError:
+            raise FetchFailure(UNREACHABLE, CACHE) from None
         reader = _Reader(self, child, self._seconds["local"])
         total = 0
         try:

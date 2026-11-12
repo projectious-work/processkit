@@ -6,8 +6,10 @@ Usage, from a clean worktree in the development container::
     uv run python -m tools.release.build --out dist/release-evidence
 
 The build checks the source (clean tree, lock, immutable inputs,
-dependency record, licenses, generator drift, specification freeze,
-version, security policy), exports the committed tree, writes the build
+dependency record, licenses, generator drift, specification freeze
+against the digest files and the freeze tags, version, security
+policy), compares every locked digest with the package index, exports
+the committed tree, writes the build
 stamp into that copy only, builds the source distribution and the wheel
 twice with ``uv build``, and checks the artifacts (reproducibility,
 allow-lists, secrets, advisories, static analysis, installation). A
@@ -120,6 +122,21 @@ class Build:
                         (f"unreadable source input: {error!r}",),
                     )
                 )
+        return self.ok
+
+    def check_lock_digests(self, index=gates.index_files) -> bool:
+        """The locked digests against the package index (network)."""
+        try:
+            self.add(gates.locked_digests(self.repo, index))
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            self.add(
+                Gate(
+                    "locked-digests",
+                    "PK-SEC-011",
+                    FAIL,
+                    (f"unreadable source input: {error!r}",),
+                )
+            )
         return self.ok
 
     def _build_once(self, work: Path, label: str) -> list[Path]:
@@ -546,7 +563,7 @@ def run(
     artifacts: list[Path] = []
     with tempfile.TemporaryDirectory(prefix="processkit-release-") as name:
         work = Path(name)
-        if source_ok:
+        if source_ok and build.check_lock_digests():
             artifacts = build.build(work)
         exports = build.export_requirements(work) if build.ok else {}
         tools = build.tools(work) if build.ok else None

@@ -61,6 +61,17 @@ def source(tmp_path_factory: pytest.TempPathFactory) -> Path:
     git(root, "init", "-q", "-b", "main")
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "copy")
+    # The freeze tags of the specifications, which the gate
+    # ``spec-freeze`` compares the frozen versions with (V1-08).
+    git(
+        root,
+        "fetch",
+        "-q",
+        "--no-tags",
+        "--depth=1",
+        str(REPO),
+        "refs/tags/spec/*:refs/tags/spec/*",
+    )
     return root
 
 
@@ -298,3 +309,112 @@ def test_a_version_mismatch_builds_nothing(
     code, target = build.run(clone, tmp_path / "out", "3.12")
     assert code == 1 and target is not None
     assert {"version-consistency", "lock-check"} <= failed_gates(target)
+
+
+@pytest.mark.req("PK-ARCH-013", "PK-REL-001")
+def test_v108_a_frozen_file_edited_with_its_digest_builds_nothing(
+    source: Path, tmp_path: Path
+) -> None:
+    """PK1-P8 verification round 1, V1-08 (``attack.sh``): a
+    requirement is appended to a frozen file and the new digest is
+    written into ``FREEZE.sha256`` in the same commit."""
+    import hashlib
+
+    clone = tmp_path / "clone"
+    git(tmp_path, "clone", "-q", str(source), str(clone))
+    frozen = clone / "spec/cli/v1/requirements.md"
+    with frozen.open("a", encoding="utf-8") as handle:
+        handle.write("\n- **PK-CLI-999:** one more requirement.\n")
+    digest = hashlib.sha256(frozen.read_bytes()).hexdigest()
+    freeze = clone / "spec/cli/v1/FREEZE.sha256"
+    lines = [
+        f"{digest}  requirements.md"
+        if line.endswith("  requirements.md")
+        else line
+        for line in freeze.read_text("utf-8").splitlines()
+    ]
+    freeze.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    git(clone, "commit", "-q", "-am", "edit a frozen specification")
+    run = build.Build(clone, "3.12")
+    assert run.check_source() is False
+    (failed,) = [g for g in run.gates if not g.ok]
+    assert failed.id == "spec-freeze"
+    assert not any("its digest" in problem for problem in failed.problems)
+    assert any("tree of tag spec/cli/v1" in p for p in failed.problems)
+    code, target = build.run(clone, tmp_path / "out", "3.12")
+    assert code == 1 and target is not None
+    assert failed_gates(target) == {"spec-freeze"}
+
+
+@pytest.mark.req("PK-ARCH-013")
+def test_v108_a_checkout_without_the_freeze_tags_builds_nothing(
+    source: Path, tmp_path: Path
+) -> None:
+    clone = tmp_path / "clone"
+    git(tmp_path, "clone", "-q", "--no-tags", str(source), str(clone))
+    code, target = build.run(clone, tmp_path / "out", "3.12")
+    assert code == 1 and target is not None
+    assert failed_gates(target) == {"spec-freeze"}
+    record = json.loads((target / "build-record.json").read_text("utf-8"))
+    (gate,) = [g for g in record["gates"] if g["id"] == "spec-freeze"]
+    assert len(gate["problems"]) == 9
+    assert all("is missing in this repository" in p for p in gate["problems"])
+
+
+@pytest.mark.req("PK-SEC-011", "PK-SEC-031")
+def test_v109_a_false_digest_in_the_lock_builds_nothing(
+    source: Path, tmp_path: Path
+) -> None:
+    """PK1-P8 verification round 1, V1-09: one character of the
+    digest of the source distribution of ``pyyaml``, a file that no
+    environment of the build installs. Every source gate passes; the
+    comparison with the index fails, and nothing is built, so no bill
+    of materials and no export carries the digest."""
+    import tomllib
+
+    lock = tomllib.loads((source / "uv.lock").read_text("utf-8"))
+    (package,) = [p for p in lock["package"] if p["name"] == "pyyaml"]
+    digest = package["sdist"]["hash"].removeprefix("sha256:")
+    false = ("0" if digest[0] != "0" else "1") + digest[1:]
+    clone = variant(source, tmp_path, "uv.lock", digest, false)
+    run = build.Build(clone, "3.12")
+    assert run.check_source() is True
+    code, target = build.run(clone, tmp_path / "out", "3.12")
+    assert code == 1 and target is not None
+    assert failed_gates(target) == {"locked-digests"}
+    record = json.loads((target / "build-record.json").read_text("utf-8"))
+    (gate,) = [g for g in record["gates"] if g["id"] == "locked-digests"]
+    assert gate["problems"] == [
+        f"uv.lock: pyyaml {package['version']}: pyyaml-{package['version']}"
+        f".tar.gz is locked with sha256 {false}; the index has {digest}"
+    ]
+
+
+@pytest.mark.req("PK-SEC-011")
+def test_v109_a_false_digest_of_an_installed_file_stops_the_install(
+    built: tuple[Path, dict], tmp_path: Path
+) -> None:
+    """The artifact environments install with ``--require-hashes`` and
+    the hashed export: a constraint whose digests are all false for a
+    package that is installed creates no environment."""
+    import re
+
+    target, _ = built
+    copy = tmp_path / "artifacts"
+    shutil.copytree(target, copy)
+    found = artifact_env.find_artifacts(copy)
+    text = found["constraints"].read_text("utf-8")
+    block = re.search(r"^attrs==.*?(?=^\S)", text, re.MULTILINE | re.DOTALL)
+    assert block is not None
+    false = re.sub(
+        r"sha256:[0-9a-f]",
+        lambda m: "sha256:" + "f0"[m[0][-1] == "f"],
+        block[0],
+    )
+    constraints = tmp_path / "constraints.txt"
+    constraints.write_text(text.replace(block[0], false), encoding="utf-8")
+    with pytest.raises(artifact_env.ArtifactError) as caught:
+        artifact_env.create(
+            "3.12", "base", tmp_path / "envs", found["wheel"], constraints
+        )
+    assert "attrs" in str(caught.value) and "hash" in str(caught.value).lower()

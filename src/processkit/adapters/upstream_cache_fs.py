@@ -17,6 +17,7 @@ through a link, and every file appears by an atomic replace.
 from __future__ import annotations
 
 import contextlib
+import fcntl
 import hashlib
 import json
 import os
@@ -48,6 +49,10 @@ MAX_MANIFEST_BYTES = 256 << 20
 MAX_REFS_BYTES = 1 << 20
 MAX_REFS = 4096
 STALE_SECONDS = 3600
+# A private directory of ``tmp`` is locked by the run that made it.
+# One that is older than this and whose lock is free belongs to a run
+# that ended without removing it (PK1-P8 verification round 1, V1-07).
+GRACE_SECONDS = 60
 _TYPES = (FILE_ENTRY, EXECUTABLE_ENTRY, SYMLINK_ENTRY)
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 _DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
@@ -166,28 +171,60 @@ _FILE_FLAGS = (
 )
 
 
-def _descend(root: str, relative: str) -> int:
-    """Open (and create) the directory ``relative`` below ``root``
-    component by component without following a link, and return its
-    descriptor. Every cache write is relative to such a descriptor, so
-    a link placed anywhere in the cache is never written through."""
+def _walk(root: str, relative: str, create: bool) -> int:
     current = os.open(root, _DIR_FLAGS)
     try:
         for part in relative.split("/"):
             try:
                 following = os.open(part, _DIR_FLAGS, dir_fd=current)
             except FileNotFoundError:
+                if not create:
+                    raise
                 with contextlib.suppress(FileExistsError):
                     os.mkdir(part, dir_fd=current)
                 following = os.open(part, _DIR_FLAGS, dir_fd=current)
             os.close(current)
             current = following
-    except OSError as error:
+    except BaseException:
         os.close(current)
+        raise
+    return current
+
+
+def _descend(root: str, relative: str) -> int:
+    """Open (and create) the directory ``relative`` below ``root``
+    component by component without following a link, and return its
+    descriptor. Every cache write is relative to such a descriptor, so
+    a link placed anywhere in the cache is never written through."""
+    try:
+        return _walk(root, relative, create=True)
+    except OSError as error:
         raise PermissionError(
             "a cache directory is a link or cannot be opened"
         ) from error
-    return current
+
+
+def lock_private(folder: int) -> None:
+    """Mark an open private directory of ``tmp`` as in use until its
+    descriptor is closed; where the file system has no such lock, the
+    directory is cleaned by its age only."""
+    with contextlib.suppress(OSError):
+        fcntl.flock(folder, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def _abandoned(folder: int, name: str) -> int | None:
+    """The locked descriptor of a private directory whose run is
+    gone; None while a run holds it or when that cannot be told."""
+    try:
+        found = os.open(name, _DIR_FLAGS, dir_fd=folder)
+    except OSError:
+        return None
+    try:
+        fcntl.flock(found, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(found)
+        return None
+    return found
 
 
 def _write(folder: int, name: str, chunks: Iterable[bytes]) -> None:
@@ -230,6 +267,7 @@ class _Staged:
         except OSError:
             os.close(self._tmp)
             raise
+        lock_private(self._folder)
         self._count = 0
         self._open = True
 
@@ -356,23 +394,41 @@ class FsUpstreamCache:
             raise PermissionError("the upstream cache is read-only here")
 
     def clean(self) -> None:
+        """Remove what earlier runs left in ``tmp``: everything older
+        than ``STALE_SECONDS``, and after ``GRACE_SECONDS`` a private
+        directory whose run no longer holds its lock. Entries are
+        removed relative to the opened ``tmp``; no link is followed."""
         self._check()
-        if not os.path.isdir(os.path.join(self._root, LAYOUT, "tmp")):
+        try:
+            folder = _walk(self._root, f"{LAYOUT}/tmp", create=False)
+        except FileNotFoundError:
             return  # nothing to clean, and nothing is created
-        folder = _descend(self._root, f"{LAYOUT}/tmp")
+        except OSError as error:
+            raise PermissionError(
+                "a cache directory is a link or cannot be opened"
+            ) from error
         try:
             for name in os.listdir(folder):
                 try:
                     found = os.stat(name, dir_fd=folder, follow_symlinks=False)
                 except OSError:
                     continue
-                if time.time() - found.st_mtime <= STALE_SECONDS:
+                age = time.time() - found.st_mtime
+                if not stat.S_ISDIR(found.st_mode):
+                    if age > STALE_SECONDS:
+                        with contextlib.suppress(OSError):
+                            os.unlink(name, dir_fd=folder)
                     continue
-                if stat.S_ISDIR(found.st_mode):
+                if age <= GRACE_SECONDS:
+                    continue
+                held = _abandoned(folder, name)
+                if held is None and age <= STALE_SECONDS:
+                    continue
+                try:
                     shutil.rmtree(name, dir_fd=folder, ignore_errors=True)
-                else:
-                    with contextlib.suppress(OSError):
-                        os.unlink(name, dir_fd=folder)
+                finally:
+                    if held is not None:
+                        os.close(held)
         finally:
             os.close(folder)
 

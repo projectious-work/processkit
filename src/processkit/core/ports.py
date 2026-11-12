@@ -100,7 +100,10 @@ class FileSystem(Protocol):
         """Entry names sorted by Unicode code point."""
         ...
 
-    def real_path(self, path: str) -> str: ...
+    def real_path(self, path: str) -> str:
+        """The path with every link resolved. It never raises; a path
+        that cannot be resolved resolves to ``/``."""
+        ...
 
     def make_dirs(self, path: str, *, root: str | None = None) -> None:
         """Create ``path`` and its missing parents.

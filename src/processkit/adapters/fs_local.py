@@ -16,6 +16,8 @@ from processkit.core.ports import (
     FileStat,
 )
 
+_RESOLVE_ATTEMPTS = 8
+
 
 def _convert(result: os.stat_result) -> FileStat:
     mode = result.st_mode
@@ -76,7 +78,22 @@ class LocalFileSystem:
         return sorted(os.listdir(path))
 
     def real_path(self, path: str) -> str:
-        return os.path.realpath(path)
+        """The path with every link resolved; never raises.
+
+        A component that another process replaces while the path is
+        resolved makes the resolution fail (a link that is no link any
+        more, or that is gone). It is then resolved again: the answer
+        is the state of one moment. A path that keeps changing
+        resolves to ``/``, which lies inside no repository, so every
+        caller treats it as outside (PK1-P8 verification round 1,
+        V1-06).
+        """
+        for _ in range(_RESOLVE_ATTEMPTS):
+            try:
+                return os.path.realpath(path)
+            except (OSError, ValueError):
+                continue
+        return "/"
 
     def make_dirs(self, path: str, *, root: str | None = None) -> None:
         if root is None:

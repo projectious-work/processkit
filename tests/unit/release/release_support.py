@@ -153,6 +153,10 @@ def project(git_env: Path) -> Path:
     for name, text in FILES.items():
         write(root, name, text)
     commit(root, "init")
+    # The freeze tag of the one frozen specification version, on an
+    # earlier commit than the one that is built.
+    git(root, "tag", "-a", "spec/cli/v1", "-m", "freeze cli v1")
+    git(root, "commit", "-q", "--allow-empty", "-m", "after the freeze")
     return root
 
 

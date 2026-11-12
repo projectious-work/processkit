@@ -39,10 +39,18 @@ def test_bounds_and_git_settings_of_the_page_are_those_of_the_code() -> None:
     assert upstream_cache_fs.MAX_ENTRIES == fetchplan.MAX_TREE_ENTRIES
     assert tree.MAX_BLOB_BYTES == fetchplan.MAX_BLOB_BYTES
     assert page.GIT_ENVIRONMENT == git_fetch.FIXED_ENVIRONMENT
+    assert page.CLEANING == {
+        "grace": upstream_cache_fs.GRACE_SECONDS,
+        "stale": upstream_cache_fs.STALE_SECONDS,
+    }
     text = (REPO / "docs" / "reference" / "inheritance.md").read_text("utf-8")
     assert lockfile.API_VERSION in text
     for option in git_fetch.FETCH_OPTIONS:
         assert option in text
+    # V1-01, V1-07: no ``git init``; the directory is removed.
+    assert "| private repository |" not in text and "`init " not in text
+    assert "is older than 60 seconds and whose run no longer holds" in text
+    assert "reason `cache-directory`" in text
 
 
 @pytest.mark.req("PK-INH-056")

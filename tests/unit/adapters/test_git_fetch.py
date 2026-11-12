@@ -116,7 +116,9 @@ def recorder(base: Path, body: str | None = None) -> tuple[Path, Path]:
         "import json, os, sys\n"
         f"with open({str(log)!r}, 'a') as handle:\n"
         "    handle.write(json.dumps({'argv': sys.argv[1:],"
-        " 'env': dict(os.environ), 'cwd': os.getcwd()}) + '\\n')\n"
+        " 'env': dict(os.environ), 'cwd': os.getcwd(),"
+        " 'real': {a: os.path.realpath(a.split('=', 1)[1])"
+        " for a in sys.argv[1:] if '=/' in a}}) + '\\n')\n"
         f"{run}\n",
         encoding="utf-8",
     )
@@ -297,14 +299,19 @@ def test_every_argument_vector_is_a_row_of_the_command_table(
         while argv and argv[0] == "-c":
             fixed.append(argv[1])
             argv = argv[2:]
-        assert fixed[0].startswith("core.hooksPath=")
-        hooks = Path(fixed[0].split("=", 1)[1])
+        # Git is given descriptor paths of this process; in the child
+        # they lead to the private directory (V1-01).
+        assert fixed[0].startswith(f"core.hooksPath=/proc/{os.getpid()}/fd/")
+        hooks = Path(call["real"][fixed[0]])
         assert tuple(fixed[1:]) == git_fetch.FIXED_CONFIGURATION
         if argv[0].startswith("--git-dir="):
-            git_dir = Path(argv[0].split("=", 1)[1])
+            assert argv[0].startswith(f"--git-dir=/proc/{os.getpid()}/fd/")
+            git_dir = Path(call["real"][argv[0]])
             assert git_dir.parent == hooks.parent
+            assert git_dir.name == "repo.git"
             argv = argv[1:]
-        assert tmp_dir(serving) in hooks.parents
+        assert hooks.parent.parent == tmp_dir(serving)
+        assert hooks.name == "hooks" and hooks.parent.name.startswith("git-")
         cwd = Path(call["cwd"])
         assert cwd.parent == hooks.parent and cwd.name == "work"
         commands.append(argv)
@@ -331,20 +338,17 @@ def test_every_argument_vector_is_a_row_of_the_command_table(
             "LC_ALL",
         }, added
     names = [argv[0] for argv in commands]
+    # No ``init``: processkit lays out the private repository itself,
+    # by descriptor (V1-01).
     assert names == [
-        "init",
         "version",
-        "init",
         "ls-remote",
-        "init",
         "fetch",
         "rev-parse",
         "ls-tree",
         "cat-file",
     ]
     by_name = dict(zip(names, commands, strict=True))
-    assert by_name["init"][:4] == ["init", "--quiet", "--bare", "--template="]
-    assert by_name["init"][4] == "--object-format=sha1"
     assert by_name["ls-remote"] == [
         "ls-remote",
         "--",
