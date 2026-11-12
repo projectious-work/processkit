@@ -1,0 +1,409 @@
+# PK1-P8 — baseline (complete beta conformance)
+
+Cycle: roadmap phase PK1-P8, branch `feat/pk1-p8-beta` at `aea413e8`
+(2026-11-12). Author: the plan author of this cycle; no product code
+was written and nothing was re-verified. Sources: the cycle records of
+PK1-P2 to PK1-P7, the nine frozen specifications, `docs/v1`, the company
+standards in `.standards/`, and measurements in this development
+container (section 4). Companion files:
+[`conformance-matrix.md`](conformance-matrix.md), [`plan.md`](plan.md).
+
+Bottom line: the beta is not possible yet. Four things stand between
+this branch and a beta candidate, in this order:
+
+1. PK1-P5 is not closed. Its verification round 1 found three blocking
+   findings; the report and one fix exist on other branches and are not
+   merged here (section 6, A8-01).
+2. 61 owner decisions are pending (section 5). OD-19 blocks release
+   journey 5 for validating clients; the signing requirement has its
+   own open decision (A8-02).
+3. The container work of `plan.md` (release build, artifact run,
+   measurements, hardening, documentation).
+4. Host and owner work that the container cannot do (section 4.2).
+
+One measured warning for the owner now: on this host the shared server
+answers 50 concurrent principals with a median of about 0.4 s per
+`get_context` (smoke run, section 4.1). The cached objective of
+PK-PERF-003 is 50 ms. The PK1-P5 dev note attributes the cost to the
+decision records (OD-56); this cycle did not check that cause.
+
+## 1. Frozen specification versions
+
+All nine versions are frozen (#212, tags `spec/<slug>/v1`); each has a
+`FREEZE.sha256`. PK1-P8 lists all nine in `roadmap.yaml`.
+
+| Specification | Requirements |
+|---|---|
+| `ontology@v1` | 57 |
+| `repository-storage@v1` | 38 |
+| `content-kinds@v1` | 71 |
+| `cli@v1` | 75 |
+| `mcp-context-serving@v1` | 81 |
+| `inheritance@v1` | 48 |
+| `access-control@v1` | 45 |
+| `security@v1` | 27 |
+| `v0-migration@v1` | 32 |
+| **Total** | **474** |
+
+The count was extracted by script (a list item that starts with
+`- **PK-<AREA>-<NNN>:**`, HTML comments removed first); every ID is
+unique across the nine files. `docs/v1` adds 19 non-normative IDs that
+this cycle also traces: PK-ARCH-001, -002, -010 to -015 (8), PK-TEST-001
+to -008 (8), PK-REL-001 to -003 (3). The matrix has 493 rows.
+
+## 2. Scope of PK1-P8 against PK1-P9 and PK1-P10
+
+| Phase | Roadmap outcome | In scope | Not in scope |
+|---|---|---|---|
+| PK1-P8 | Pass the contract, ontology, security, access-control, inheritance, platform, and documentation matrices and enter feature freeze | One accepted conformance matrix over all 493 rows; closing every row deferred to PK1-P8; the owned follow-ups; hardening inside the contract; documentation that describes observed behaviour; a release build for the v1 Python package; release notes for `1.0.0-beta.1`; a host handover for the platform rows | Release candidates, signing, tags, publication, merging to `main` |
+| PK1-P9 | Prove every acceptance journey using exact candidate artifacts with no unexplained skips | — | The seven release journeys from candidate artifacts on every target; the measurement on the reference host; `release/v1.0.0-rc.N` |
+| PK1-P10 | Publish the accepted stable commit and verify it independently | — | Tag, signatures, publication, post-publication verification, roadmap `released` |
+
+PK1-P8 writes no feature. A behaviour change that an owner decision
+asks for is a specification change (`<slug>@v2`) and follows the
+small-change path or a full cycle; it is not PK1-P8 work (A8-08).
+
+## 3. Definition of "beta possible"
+
+Derived from `roadmap.yaml` (PK1-P8), the cycle standard §10, the
+roadmap standard (`done`), the verification standard (release
+preparation, candidate artifacts), the Git standard (prereleases use the
+release flow), and `cli@v1` PK-CLI-016, -018, -046.
+
+**Beta candidate ready (what this container can reach).** All of:
+
+1. Every one of the 493 rows has one status and an evidence pointer, and
+   no row is "partially satisfied" or silently open: each is satisfied,
+   satisfied under a named interim reading that the owner has seen,
+   deferred with an owner and a place, a recorded specification
+   inconsistency with a proposed change, or not applicable.
+2. The phases PK1-P1 to PK1-P7 are verified: no blocking or major
+   finding is open, and every verification report is on the branch.
+3. Unit and acceptance suites pass without unexplained skips, from the
+   source tree and from the installed wheel, on CPython 3.12, 3.13, and
+   3.14 on Linux arm64.
+4. The release build runs from a clean tree and fails closed:
+   `uv lock --check`, the dependency record, the stamped `sourceCommit`,
+   wheel and source distribution with reviewed content, `SHA256SUMS`,
+   and a software bill of materials, all unsigned.
+5. PK-PERF-001 to -003 are measured with the method of
+   `performance.method` on the development host and recorded.
+6. README, the documentation, `CHANGELOG.md`, and
+   `release-notes/v1.0.0-beta.1.md` describe observed behaviour; the
+   notes carry `Tested platforms` with only the combinations that were
+   run, `Breaking changes`, and the known limitations.
+7. An independent verification of PK1-P8 accepts the matrix (cycle §8),
+   and the dev note and roadmap evidence links exist.
+8. The feature freeze is declared: from that commit on, `feat/` work for
+   v1.0 needs an owner decision.
+9. A host handover names every check the container could not run.
+
+**Beta publishable (host and owner).** Additionally: the platform matrix
+on x86_64 Linux and on x86_64 and arm64 macOS (PK-CLI-016, -018, -019,
+-020, -045); the owner's decisions of section 5 or his explicit
+acceptance of the interim readings for the beta; the squash merge to
+`main`; `release/v1.0.0-beta.1` with its one release commit; the
+annotated tag; signatures (PK-SEC-010, -030, after A8-02); publication;
+and verification of what was published.
+
+The roadmap item PK1-P8 can become `done` only after the merge to `main`
+and after the platform matrix passes, because the item names the
+platform matrix. So PK1-P8 has a container part and a host part.
+
+## 4. What this container can prove, and what it cannot
+
+### 4.1 Measured on 2026-11-12
+
+| Capability | Result |
+|---|---|
+| Platform | Linux aarch64 (OrbStack kernel 7.2.12), Debian 13, glibc 2.41, 8 CPUs, 9 GiB RAM, overlay filesystem (case-sensitive). No x86_64, no macOS |
+| Tools present | `uv` 0.7.22, Git 2.47.3, OpenSSL 3.5.7 (system), `sha256sum`, `gh` (not used), `cargo` |
+| Tools absent | `ssh`, `sshd`, any web server, `hugo`, `docker`, `podman`, `syft`, `cosign`, `sigstore`, `gpg`, `gitleaks`, `osv-scanner`, `trivy` |
+| CPython 3.12 | 3.12.11, managed by `uv`, present; its `ssl` module uses OpenSSL 3.0.16 |
+| CPython 3.13 | 3.13.5, system; OpenSSL 3.5.7 |
+| CPython 3.14 | `uv` 0.7.22 offers only 3.14.0b4 (a beta interpreter; installed and used below, OpenSSL 3.0.16). `uvx --from uv uv python list 3.14` (uv 0.13.7) offers 3.14.10 for download; not installed in this session (A8-04) |
+| Network | Package index and advisory database reachable (`uv`, `uvx`, `pip-audit`) |
+| `uv lock --check` | passes (39 packages) |
+| `uv build --out-dir <scratch>` | passes in 7 s; wheel `processkit-1.0.0b1.dev0-py3-none-any.whl` (500 638 bytes, 399 entries); source distribution 13 745 865 bytes |
+| Reproducible build | two builds of the same tree give byte-identical wheel and source distribution (SHA-256 `2c235e43…` and `2f9ed4ec…`) |
+| Source distribution content | 9 257 entries, the whole repository: 6 633 under `archive/`, also `docs-site/`, `installer/`, `scripts/`, `dev-notes/`, `.claude/`. Defect for WP8-01 |
+| Wheel metadata | long description is the current `README.md`, which describes the v0 line and `v1.0.0-alpha.5` |
+| Install the wheel with `[server]` in a clean environment | passes on 3.12.11, 3.13.5, 3.14.0b4 |
+| CLI from the installed wheel, outside the source tree | `processkit version -o json` passes on all three; `release` is `1.0.0-beta.1.dev.0`; `sourceCommit` is forty zeros |
+| Runner environment without `processkit` | built from `uv export --no-emit-project --group dev --frozen`; `import processkit` fails there, as intended |
+| Acceptance suite against the installed wheel (`PROCESSKIT_TEST_CMD`, 3.12) | 1827 passed, 0 skipped, 0 failed in 17 min 52 s; the runner had no `processkit`, so every test ran the installed program (A8-15) |
+| Checksums | `sha256sum` writes and verifies `SHA256SUMS` |
+| Bill of materials | no tool installed; `uvx --from cyclonedx-bom cyclonedx-py environment <python>` (8.0.1) writes CycloneDX 1.6 JSON with 13 components for the wheel with `[server]` |
+| Advisory check | `uvx pip-audit` 2.10.1 on the exported runtime requirements with the extra: no known vulnerability |
+| Performance tools | `tools/perf/mcp_smoke.py`, `server_smoke.py`, `corpus.py` exist; the corpus has no upstreams yet. Smoke runs on the source tree, CPython 3.12.11, no upstreams, not the method of the specification: stdio start-up p50 364 ms (objective under 2 s); cached `get_context` p95 5.8 ms (50 ms); uncached p95 9.3 ms (500 ms). Shared server, 50 principals, 60 requests each: 122 requests per second, no failure, `get_context` p50 392 ms and p95 480 ms, 384 decision records per request. The smoke does not separate cached from uncached calls; a p50 of 392 ms means the cached objective of 50 ms is missed under 50 principals on this host (PK-PERF-003, OD-56) |
+
+Nothing was signed, published, tagged, or sent to release
+infrastructure. The worktree stayed unchanged except for this directory
+(`git status` checked after each step; builds and environments are
+under the session scratch directory).
+
+### 4.2 Who can prove what
+
+| Evidence | Container | Human-controlled host | Owner |
+|---|---|---|---|
+| Suites from source and from the wheel, Linux arm64, CPython 3.12 to 3.14 | yes | — | — |
+| Clean-tree build, stamp, checksums, bill of materials (unsigned), advisory and lock gates | yes | revalidates the handover | — |
+| PK-PERF-001 to -003 on the development host | yes | — | — |
+| PK-PERF-004 on the reference host (a GitHub-hosted x86_64 runner) | no | no (A8-03) | decides A8-03 |
+| x86_64 Linux | no | yes | — |
+| macOS x86_64 and arm64, case-insensitive filesystem, signals, terminal (PK-CLI-019, -020) | no | yes | — |
+| Upstream sources over `ssh` and an authenticated source | no (`ssh` absent) | yes | — |
+| Upstream source over `https` | perhaps, with a test server (WP8-05) | yes | — |
+| Documentation site build | not measured (`hugo` absent; the setup script downloads it) | yes | — |
+| Signing (Sigstore bundles), PK-SEC-010, -030 | no, and forbidden here | only after A8-02 | decides A8-02 |
+| Tag, publication, post-publication verification | no | yes | authorizes |
+| Squash merge to `main`, roadmap `done` | no | — | approves |
+| Owner decisions of section 5 | no | — | yes |
+
+The host work follows the human-controlled host-phase execution
+standard: the container prepares an immutable, version-bound handover
+with the built artifacts, checksums, and provenance; the host validates
+without credentials and never compiles. processkit has no such handover
+tooling for the v1 Python package (section 4.3).
+
+### 4.3 Existing release tooling
+
+All of it belongs to the v0 line or to the abandoned v1 alpha (a Rust
+installer, an Ed25519 signed envelope, a tarball of `src/context`). None
+of it builds, checks, or verifies the v1 Python package.
+
+| Path | What it is | Usable for v1 |
+|---|---|---|
+| `scripts/maintain.sh`, `release-local.sh`, `finalize-release-local.sh`, `check-release-version-local.sh` | release driver of the alpha line | no |
+| `scripts/build-release-tarball.sh`, `stamp-provenance.sh`, `build-installer-local.sh`, `build-host-artifact.sh`, `zig-cc-local.sh` | tarball of `src/context`, `src/PROVENANCE.toml`, Rust installer | no |
+| `scripts/sign-release-local.sh`, `verify-release-local.sh`, `write-release-envelope-local.sh`, `test-release-trust-local.sh`, `processkit-keygen-local.sh`, `release/processkit-v1-signing-public.pem` | Ed25519 envelope signing; contradicts `security@v1` `release_signing` (Sigstore) | no |
+| `release/v1-release-facts.json`, `release-notes/v1.0.0-alpha.5.md` | facts and notes of alpha.5 | no; the directory convention `release-notes/vX.Y.Z.md` is kept |
+| `release-deferrals/README.md` | convention for tracked deferrals | yes, as a convention |
+| `scripts/smoke-test-package.py`, `smoke-test-servers.py`, `validate-release-mcp-preauth.py`, `generate-*` | v0 MCP servers and manifests | no |
+| `scripts/generate-v1-docs.py`, `generate-v1-schemas.py` | alpha generators; the name is misleading | no (`tools/generate.py` is the v1 generator) |
+| `scripts/validate-v1-spec.py`, `.standards/standards.py check-specs` | specification checks | yes |
+| `scripts/*docs*`, `docs-site/` | Hugo site of the alpha line, published under `/v1.x/` | the shell yes; the content no (A8-14) |
+| `MAINTENANCE.md`, `CONTRIBUTING.md` "Releasing", `SECURITY.md` "Supported versions", `README.md` | describe v0 and alpha.5 ("Python 3.10+", "Linux ARM64 GNU only", "GitHub Actions are not used") | must be rewritten (WP8-07) |
+| `tools/generate.py`, `tools/perf/*` | v1 generator and measurement tools | yes |
+| `tests/acceptance/conftest.py` `PROCESSKIT_TEST_CMD` | runs the suite against an installed program | yes |
+| `.github/workflows/` | does not exist | — (A8-02) |
+
+## 5. Owner decisions pending across all cycles
+
+This is the single list. Each row has the reading that is implemented
+now and the change the cycle proposes. "Source" names the
+`plan-amendments.md` (PA) of the phase unless stated. Rows OD-54 to
+OD-61 were found outside the plan amendments; that is an evidence gap
+(section 7) and they are listed so that nothing is decided twice or
+lost.
+
+### `ontology@v1` (2)
+
+| ID | Source | Subject | Interim reading in force | Proposed change |
+|---|---|---|---|---|
+| OD-01 | P2 PA, N-03 (F-03) | One file per name, or namespaces as subdirectories | Locations are flat. The same kind and name in any namespace is `ontology.duplicate-name`; `create` and `apply` fail rather than replace an item of another namespace | `ontology@v2`: correct journey 3 steps 2 (second half) and 3 |
+| OD-02 | P2 verification closure | Texts no specification writes: 90 concept descriptions, concept schemas, the kind-to-concept mapping | The agent proposals ship as release data | Owner accepts or edits the texts; no specification change |
+
+### `repository-storage@v1` (3)
+
+| ID | Source | Subject | Interim reading in force | Proposed change |
+|---|---|---|---|---|
+| OD-03 | P2 PA, PK-STORE-062 | Scope of `revision.uncommitted` | Covers the whole item set, because one revision object feeds the generation identifier; per-item truth is `status.uncommitted` | `repository-storage@v2`: align `revision.schema.json` ("served item") |
+| OD-04 | P2 PA, R-04 | Write target inside a nested repository | Refused with `storage.undeclared-path` (category `usage`) | `repository-storage@v2`: name the code and category |
+| OD-05 | P7 PA | Unmerged index entry | Reported as `storage.target-not-committed`; the catalog has no code for a merge conflict | `repository-storage@v2`: a code |
+
+### `content-kinds@v1` (2)
+
+| ID | Source | Subject | Interim reading in force | Proposed change |
+|---|---|---|---|---|
+| OD-06 | P2 PA, IL1-04 (PK-PROC-012) | Which artifacts Gate evidence may name | Any artifact that any state of the process declares; the numbered requirement governs over the "from state" wording | `content-kinds@v2`: align `interfaces.yaml` and the schema description |
+| OD-07 | P2 PA, D-06 (PK-CONT-021, PK-STD-006) | Applicability of an amending Standard | An amending Standard need not declare applicability | `content-kinds@v2`: state the exception |
+
+### `cli@v1` (6)
+
+| ID | Source | Subject | Interim reading in force | Proposed change |
+|---|---|---|---|---|
+| OD-08 | P2 PA, E-01 | `create container NAME` | Fails with `content-kinds.no-template` (PK-CONT-020); Containers, Roles, and Bindings are written by hand | `cli@v2`: journey 13 arranges the Container with a file write (or `content-kinds@v2` adds templates, see OD-59) |
+| OD-09 | P2 PA, E-02 | `data` of `validate` and of writing commands | `validate`: `{"outcome", "items": [{"ref", "status"}]}` ordered by kind, namespace, name; `validate -f -` keeps `validate-result.schema.json`; writing commands return `data: null` | `cli@v2`: add the schema |
+| OD-10 | P3 PA | Instance concept as TYPE | `validate WorkItem -f -` gives `ontology.instance-kind`; concept names match exactly, kinds case-insensitively (PK-CLI-049) | `cli@v2`: state the case rule for concepts |
+| OD-11 | P7 PA | Source changed during a `migrate` run | The run stops with `cli.plan-stale` or `storage.target-not-committed`, outcome `refused`, and reports the files already changed | `cli@v2`: `refused` with non-empty `changes` |
+| OD-12 | P2 PA, PK-OUT-005 | `sourceCommit` | An unstamped source tree reports forty zeros; the release build stamps the commit | None. The owner authorizes the deferral to PK1-P8; WP8-01 closes it |
+| OD-13 | P4 PA, O-1 | `core.fsmonitor` of the serving repository | It runs through the working-copy `git status` of every command | Owner decides whether processkit disables it for its Git calls |
+
+### `security@v1` (2)
+
+| ID | Source | Subject | Interim reading in force | Proposed change |
+|---|---|---|---|---|
+| OD-14 | P2 PA | Hostile values | Numbers outside the representable range, `NaN`, `Infinity`, and unpaired surrogates are `security.malformed-input` | `security@v2`: list them |
+| OD-15 | P3 PA, E-04 (F-01) | Size of a draft over MCP | The JSON-RPC message is bounded by `mcp.max-request-bytes` (-32600 `mcp-context-serving.request-too-large`); the draft then goes to the bounded draft reader. At default limits the 2 MiB and 100 MiB drafts of journey 3 step 2 give `request-too-large` | `security@v2`: journey 3 uses a draft between the two limits |
+
+### `mcp-context-serving@v1` (9)
+
+| ID | Source | Subject | Interim reading in force | Proposed change |
+|---|---|---|---|---|
+| OD-16 | P3 PA, E-01, IL3-04 | Code per invalid argument | One argument check for CLI and MCP; specific codes win over `invalid-argument` (`item-not-found`, `content-kinds.unknown-kind`, `cursor-invalid`, `unknown-profile`); `list` with a `namespace` that fails the name pattern is a successful empty list | `mcp-context-serving@v2`: state the code per argument |
+| OD-17 | P3 PA, E-02 | Failures outside a tool call | rpc-error shape always; -32601 unknown method, -32603 defect outside a tool call; a missing resource or prompt is -32602 `item-not-found` | `mcp-context-serving@v2`: extend the code enum |
+| OD-18 | P3 PA, N-01; P5 PA, E-01 | Limit key in `processkit.toml` | `cli.config-forbidden-key` (PK-SEC-019 outranks the `limits` prose and journey 11 step 3) | `mcp-context-serving@v2` and `access-control@v2`: correct journey 11 and `reused_codes` |
+| OD-19 | P3 PA, V-03 (PK-PROD-004) | Tool `outputSchema` | The frozen schema is published unchanged. A client that validates results offline (the `mcp` SDK client) rejects every tool result, because the absolute `$ref`s cannot be resolved. Release journey 5 cannot pass with such a client | `mcp-context-serving@v2`: a self-contained output schema; or an authorized deferral that names the release gate. **Blocks release journey 5** |
+| OD-20 | P3 PA, V-05 (PK-MCP-011) | Fallback briefing | The mandated fallback form can exceed the budget when the pinned-profiles line is long | `mcp-context-serving@v2`: exempt the fallback form or define how the line is shortened |
+| OD-21 | P3 PA, IL3-06 | `processkit:health` in `resources/list` | Listed and counted; a page holds at most the page size. The PK1-P5 acceptance tests were corrected to this reading (IL5-01) | `mcp-context-serving@v2`: state whether and how health is listed |
+| OD-22 | P3 PA, PK-MCP-042 | Working copy changes during every load attempt | Blocked result with the interim code `mcp-context-serving.working-copy-changing` (`nextAction` `rerun`) | `mcp-context-serving@v2`: add the code |
+| OD-23 | P4 PA, O-4 | Health under an outdated lock | Health is `blocked` while the tools keep serving | `mcp-context-serving@v2`: align health with PK-INH-045 |
+| OD-24 | P5 PA, E-02 | How a journey makes a request slow | No test hook in the product; a request is in progress from the end of its head until its response, so a slow body holds a slot and reaches -32001 | `mcp-context-serving@v2` and `access-control@v2`: define it |
+
+### `inheritance@v1` (11)
+
+| ID | Source | Subject | Interim reading in force | Proposed change |
+|---|---|---|---|---|
+| OD-25 | P4 PA, E-01 | Added item that conflicts | PK-INH-057 governs: an item may be in `added` and in `newlyConflicting` | `inheritance@v2`: correct journey 5 step 3 |
+| OD-26 | P4 PA, E-02 | `lock` on an uncommitted lock | PK-STORE-056 holds; fixtures commit the lock before a later `lock` run | `inheritance@v2`: correct the preconditions of journeys 3, 4, 11 and of `cli` journey 4 |
+| OD-27 | P4 PA, E-03 | Identical candidates, origin of a merged item | Compared in the providing upstream's own frame, before re-framing; the merged item reports the first declared upstream in code-point order, or the winner | `inheritance@v2`: state the comparison |
+| OD-28 | P4 PA, IL4-06, O-3 | Item-scoped upstream findings | An error in `validate` and for the item concerned, a warning on multi-item results, never a failure of a single-item read of another item | `inheritance@v2`: `reported_by` for these codes |
+| OD-29 | P4 PA, F-02 | Store versus follow | `fetch` stores every commit the serving lock names. A source that appears only in an upstream's own lock without a declaration on its path is never contacted, resolved, copied, or served; such an upstream is `inheritance.upstream-lock-invalid` | `inheritance@v2`: state both rules |
+| OD-30 | P4 PA, O-2 | Query and fragment of a source URL | Shown as `[REDACTED]` everywhere except in `processkit.lock`, which keeps the source as declared. A token in a query is committed with the lock | `inheritance@v2`: forbid a query in sources, or store a redacted form |
+| OD-31 | P4 PA, N-09 and the follow-up closure | `lock` after a reported digest mismatch | After a `fetch` that reported a mismatch, `lock` exits 0 with an empty plan. With a transitive digest tampered in the serving lock, plain `lock` fails with `cli.upstream-not-fetched`. Both keep the lock unchanged | `inheritance@v2`: clarify |
+| OD-32 | P4 PA, D-06 | Stale override of an upstream | PK-INH-053 (still applies) governs over the literal PK-INH-048 | `inheritance@v2`: align |
+| OD-33 | P4 PA, D-09 | `lock` without declarations | Creates `{"upstreams": []}` | `inheritance@v2`: state it |
+| OD-34 | P4 PA, O-5, O-7 | Invalid upstream configuration; `fetch --dry-run=server` | Invalid upstream `processkit.toml` values are ignored downstream; the server dry run does not list the commits a real run would fetch | `inheritance@v2` |
+| OD-35 | P4 PA | Git floor | Git 2.47.0, tested with 2.47.3 only | Owner confirms the floor; FU-06 adds evidence |
+
+### `access-control@v1` (5)
+
+| ID | Source | Subject | Interim reading in force | Proposed change |
+|---|---|---|---|---|
+| OD-36 | P3 PA, PK-ACC-046 (N-21) | Access set of the `local` principal | Covers every item, valid or not; the numbered requirement governs over "every valid item" | `access-control@v2`: align the wording |
+| OD-37 | P5 PA, E-03 | Trust for the issuer's HTTPS | The platform trust store, honouring `SSL_CERT_FILE` and `SSL_CERT_DIR` | `access-control@v2`: operator key `auth.oidc.ca-bundle` |
+| OD-38 | P5 PA, decision 1 | Runtime dependencies `h11`, `pyjwt`, `cryptography` | Provisional default: the optional extra `processkit[server]`; without it `mcp serve --http` fails at start and names the extra | Owner confirms the extra or makes them plain dependencies |
+| OD-39 | P5 PA, R-03 | Python 3.12 and client certificates | No private `ssl` call. On 3.12 a configuration that lists `x509` and `trusted-proxy` with different bundles is refused at start; on 3.13 or later it works | Owner confirms, requires 3.13 for that case in the documentation, or chooses the `cryptography` verifier |
+| OD-40 | P5 PA, decision 5 (N-17, N-34) | Residual disclosure | The reference text of a readable item names a forbidden target (N-17); the generation, cursor staleness, and health reveal that something changed (N-34). Recorded in the threat model page | Owner accepts the residuals, or `access-control@v2` masks references and changes the generation formula |
+
+### `v0-migration@v1` (10)
+
+| ID | Source | Subject | Interim reading in force | Proposed change |
+|---|---|---|---|---|
+| OD-41 | P7 PA, E-01 | `SKILL.md` beside a `skill.json` | It is a v1 Skill, not a v0 source | `v0-migration@v2` states it |
+| OD-42 | P7 PA, E-02 | Which files are examined | `v0_directory` is part of the match; files inside a skill directory are never parsed; other candidates follow PK-MIG-011 | `v0-migration@v2` |
+| OD-43 | P7 PA, E-03 | Who writes the golden corpora | The implementation track wrote them; an agent outside it re-derived every expected tree from the specification and the inputs with zero differences; `GOLDEN.sha256` freezes 131 files | Owner accepts, or names another author |
+| OD-44 | P7 PA, E-04 | Entries of `fields` | As completed by plan review finding 9 | `v0-migration@v2` |
+| OD-45 | P7 PA, E-05 | Front matter with YAML anchors | Literal PK-MIG-011: `migration.unreadable-source`. On the retired v0.28.4 install 64 of 103 files in `context/artifacts/` block the migration | `v0-migration@v2`: bounded alias expansion, or a warning outside process definitions |
+| OD-46 | P7 PA, E-06 | Target that collides with a deleted source by case or normalization | `migration.target-conflict` on every platform | `v0-migration@v2` states it |
+| OD-47 | P7 PA, PK-MIG-016 | Numbers that RFC 8785 cannot hold | The item is blocked with `migration.field-not-preservable`; an integer beyond ±2^53 is kept only when its canonical text reads back as the same integer | `v0-migration@v2`: define number preservation (add the reason, or prescribe a string form) |
+| OD-48 | P7 PA | One dry run | Lists what validation lists; rules that need a well-formed item appear after the shape errors are fixed (PK-MIG-018) | `v0-migration@v2`: state it, or require all |
+| OD-49 | P7 PA | Eleven derivation choices of the corpora | Body layout, annotation of `null` and `[]`, framing, five diagnostic pointers, as in the corpus READMEs; both derivations agreed | `v0-migration@v2`: state them |
+| OD-50 | P7 PA | Migration burdens | All or nothing; every real v0 item needs a supplement (about 150 on the retired install); anchors block; moved skill scripts lose the executable bit | Owner decides whether `v0-migration@v2` relaxes any of them |
+
+### Roadmap and process (3)
+
+| ID | Source | Subject | State in force | Proposed change |
+|---|---|---|---|---|
+| OD-51 | P2 PA (F-04), P3 PA, P4 PA, P5 PA (decision 4) | Rows handed to a phase whose roadmap entry does not list the owning specification (7 requirements and 36 remainders from P2; P3 rows to P4 and P5; `inheritance@v1` rows to P5; `cli@v1` rows to P7) | Implemented as the traceability matrices list them | Owner confirms, or extends the `specs` of PK1-P3 to PK1-P7 in `roadmap.yaml` |
+| OD-52 | P7 PA | Deferral of PK-COMPAT-002, -005 and the release-notes half of -004 to PK1-P8; PK1-P7 started from the PK1-P4 code although the roadmap names PK1-P6 | As stated | Owner confirms; WP8-04 closes the three rows |
+| OD-53 | P5 PA, P7 PA | Provisional defaults of the integration owner | Work continued on a local, unpushed branch without the owner's answers. "None of this is an owner approval" | Owner approves or changes each default (OD-18, OD-24, OD-37 to OD-50) |
+
+### Recorded outside the plan amendments (8)
+
+| ID | Specification | Source | Subject | State in force | Proposed change |
+|---|---|---|---|---|---|
+| OD-54 | `access-control@v1`, `security@v1` | P5 dev note "Deviations", implementation log D5-01 to D5-09 | Deviations of the shared server | TLS 1.3 only (resumption cannot be switched off for 1.2); the timing measurement raises the limits; decision records per N-16; idle and header timeouts split; stricter `auth.oidc.audience` check; raised dependency bounds | Owner accepts each; `access-control@v2` and `security@v2` state the protocol version and the timeouts |
+| OD-55 | `access-control@v1` | P5 verification round 1 (`feat/pk1-p5-access`, `8f797c29`) | V-02, V-03 (blocking), V-04: the validation outcome, the kinds, and `revision.uncommitted` of a readable item depend on unreadable items. V-08: a trusted-proxy rejection falls through to `x509`. V-09: a remote principal can assert `system:anonymous` | V-02 to V-04 open; V-08 and V-09 hardened by `62276557` (not merged here) | For V-02 to V-04 the owner chooses a correction or accepts each as a residual next to N-17 and N-34. `access-control@v2`: chain semantics of a proxy rejection; reserve `system:*` |
+| OD-56 | `access-control@v1` | P5 dev note "Open for the owner" | Cost of decision records | One record per item and verb (384 records per request on the corpus) dominates; about 110 requests per second with 50 principals | A reduction needs `access-control@v2` |
+| OD-57 | `inheritance@v1` | P5 dev note; implementation log D5-07 | Direct lock entry that the served repository does not declare | Still served under `inheritance.lock-outdated`; never a rule source | `inheritance@v2`: state whether it is served |
+| OD-58 | — (roadmap PK1-P6) | P6 dev note "Dogfooding: not done" | Converting this repository and the standards repository | Not done; four open questions (unreleased build as governance server; F-01 and F-02; order of the two conversions; OD-19) | Owner gives the go-ahead, or splits the dogfooding part out of PK1-P6 (A8-11) |
+| OD-59 | `mcp-context-serving@v1`, `content-kinds@v1`, `ontology@v1`, `repository-storage@v1` | P6 dev note, findings F-01, F-02, F-04 to F-07 | Product behaviour the proof questions | As implemented (plan section 5 separates what WP8-06 improves inside the contract) | F-01: report an invalid item to a session (readings N-09 and N-24 of P3). F-02: a warning for triggers that cannot match, new template text, or stemming. F-04: a command that prints a schema or template. F-05: templates for Role, Container, Binding. F-06: `status.references` per level. F-07: a warning for files outside declared locations |
+| OD-60 | `cli@v1` | P2 verification round 2, R-03 | `plan.inputs[].path` of an `apply -f` source outside the repository | An absolute path, against "Repository-relative path" of the plan schema | Correction (FU-02), or `cli@v2` states how outside sources are bound |
+| OD-61 | `inheritance@v1` | P4 dev note "What remains" | ADR 0003 (the upstream cache stores exported trees) and the contract defects D-01 to D-11 of the P4 implementation log | As implemented | Owner accepts the ADR; `inheritance@v2` for the defects not already in OD-25 to OD-35 |
+
+Totals: 53 decisions from the plan amendments and the P2 closure
+(ontology 2, repository-storage 3, content-kinds 2, cli 6, security 2,
+mcp-context-serving 9, inheritance 11, access-control 5, v0-migration
+10, roadmap and process 3) and 8 recorded elsewhere: 61. PK1-P8 adds its
+own in section 6.
+
+## 6. Unresolved ambiguities for PK1-P8 itself
+
+"Reading" is the default this plan uses until the owner decides. A8-01,
+A8-02, and A8-11 are stop conditions for the parts they name.
+
+| ID | Ambiguity | Reading used by the plan | Who decides |
+|---|---|---|---|
+| A8-01 | PK1-P5 is not closed. `feat/pk1-p5-access` has `8f797c29` (verification round 1: three blocking findings V-01 to V-03, eight minor) and `feat/pk1-p5-access-impl` has `62276557` (fix for V-01, V-06 to V-09); neither is an ancestor of `feat/pk1-p8-beta`. Round 2 has not run. The cycle directory of PK1-P5 here has no verification report | WP8-00 closes PK1-P5 first. The matrix uses round 1 for the PK1-P5 rows and marks them | Integration owner; owner for V-02 to V-04 (OD-55) |
+| A8-02 | Signing. `security@v1` `release_signing` requires Sigstore keyless bundles signed by `.github/workflows/release.yml@refs/tags/v<version>`. The repository has no workflow; `MAINTENANCE.md` says GitHub Actions are not used; the existing material is a local Ed25519 key; the host standard puts signing on the human-controlled host | PK1-P8 signs nothing. PK-SEC-010 and -030 stay open until the owner introduces the workflow or changes `security@v2`. No signed beta before that | Owner |
+| A8-03 | Reference host. `performance.method.host` is a GitHub-hosted runner (ubuntu-24.04, x86_64, 4 vCPU, 16 GiB, CPython 3.12). Same conflict as A8-02; this container is aarch64 with 8 CPUs and 9 GiB | WP8-03 measures here and records the host; PK-PERF-004 stays open for PK1-P9 | Owner |
+| A8-04 | CPython 3.14. The pinned `uv` 0.7.22 offers only 3.14.0b4 | Evidence for PK-CLI-045 needs a final 3.14.x. WP8-02 obtains it with a newer `uv` used only to install the interpreter, and records both versions; a run on 3.14.0b4 is not evidence | Integration owner |
+| A8-05 | PK-CLI-047 and a pure wheel. `py3-none-any` installs on Windows | "No release artifacts for Windows" means no Windows-specific artifact, no Windows test, and no support claim; the notes say so. The build gate checks that only the wheel and the source distribution exist | Owner, if he wants the program to refuse to start on Windows (a behaviour change) |
+| A8-06 | Is a beta "a release" for PK-CLI-018 and PK-SEC-030? Both say "every release" | Yes. A published beta needs the full platform matrix and signatures. The container reaches "beta candidate ready" only (section 3) | Owner may accept a beta with a stated partial matrix; that needs a recorded exception |
+| A8-07 | Where the version changes. The package is `1.0.0b1.dev0`; the Git standard puts the version and the final changelog entry into the one commit of `release/v1.0.0-beta.1` | PK1-P8 keeps `1.0.0b1.dev0`, writes `release-notes/v1.0.0-beta.1.md` and the `Unreleased` changelog section as drafts; the release commit finalizes both | Integration owner |
+| A8-08 | Feature freeze against 61 open decisions, many of which propose `@v2` | The freeze covers features. A decision that changes behaviour after the freeze creates a `@v2` version through the small-change path or a cycle and a new beta number | Owner |
+| A8-09 | "Previous release" for PK-COMPAT-002, -004, -005. The last published prerelease, `v1.0.0-alpha.5` (per `CHANGELOG.md`; this clone has tags up to alpha.4), is another product (entity API v2, installer, gateway) | The notes declare the five contracts new at version 1, state under `Breaking changes` that nothing of the alpha line carries over, and name `processkit migrate --from v0` as the only migration. Whether alpha installs can be migrated is not specified | Owner |
+| A8-10 | Message texts. WP8-06 changes message and fix texts of diagnostics. The specifications fix codes and conditions, not texts (`ontology/source/diagnostics.json` is release data); the acceptance track may still pin a text | Texts are not contract. The integration owner runs the acceptance suite after WP8-06 and classifies failures (cycle §6) | Integration owner |
+| A8-11 | PK1-P6 cannot become `done`: its dogfooding half is not done, and PK1-P7 and PK1-P8 depend on it in `roadmap.yaml` | The owner splits the dogfooding into its own roadmap item, or gives the go-ahead (OD-58). PK1-P8 does not convert any repository | Owner |
+| A8-12 | Roadmap state. Every item PK1-P1 to PK1-P10 is `planned`; nothing of v1 is merged to `main` (`ee2efce4`, 135 commits behind this branch); PK1-P5 and PK1-P6 have no `devNote` link | WP8-08 adds the links. Statuses change in separate `chore/` pull requests after the merge, by the owner's approval | Owner |
+| A8-13 | Remnants of v0 and the alpha line in the repository of the v1 package: `src/context/`, `installer/`, most of `scripts/`, the old `tests/` directories, `archive/` | WP8-01 limits the source distribution to what builds and tests the package. Removing the remnants from `main` is a separate `chore/` decision; `lts/v0` keeps the v0 line | Owner |
+| A8-14 | `docs-site/` describes the alpha product and is published under `/v1.x/` | WP8-07 writes the v1 user documentation under `docs/` (Markdown, from observed behaviour) and marks the site content as not describing this release; moving the pages into the site and deploying it is host and owner work | Owner |
+| A8-15 | Does every acceptance test use the harness command? One file below `tests/acceptance/inheritance/` matches `-m processkit` or an import (not read, information barrier) | Settled by measurement for this commit: the whole suite passed against the installed wheel from a runner environment without `processkit` (section 4.1). WP8-09 keeps the check | Acceptance track |
+
+## 7. Evidence gaps in the cycle records
+
+1. PK1-P5: no verification report on this branch (A8-01); its plan
+   amendments have no section "Readings and decisions added during
+   integration and verification", so OD-54 to OD-56 are only in the dev
+   note, the implementation log, and the unmerged report.
+2. PK1-P6 has no cycle directory. Its dev note is the only record; the
+   phase was a proof without a plan review or an independent
+   verification.
+3. PK1-P2: the second half of R-03 (OD-60) has no closure entry. The
+   two major findings of round 2 were re-checked by the integration
+   owner, not by the verifier (the two rounds were used).
+4. PK1-P4: R-01 was corrected after round 2 (`942e3d11`) and not
+   re-verified by the verifier. Sources over `https`, `ssh`, and an
+   authenticated source were never exercised. No measurement with
+   upstreams exists.
+5. PK1-P3 and PK1-P5: the traceability matrices name test files that do
+   not exist (P3 V-08 was closed; P5 V-10 names 27). The PK1-P8 matrix
+   therefore cites only directories that exist.
+6. The dev notes of PK1-P4 and PK1-P5 still say that they await runs
+   that have happened.
+7. The 19 `docs/v1` rows were never rows of a traceability matrix. No
+   verifier classified them; their evidence is a statement in a cycle
+   record or an architecture test, and the three PK-REL rows have none
+   yet.
+8. The texts of the two supported MCP revisions were not compared
+   method by method (PK1-P3 dev note).
+
+## 8. Governing standards and decisions
+
+- `.standards/spec-driven-development-cycle.md` §0 to §3 and §10.
+- `.standards/software-verification-and-release-engineering.md`
+  (release identity, gates, candidate artifacts, provenance).
+- `.standards/human-controlled-host-phase-execution.md` and
+  `host-gated-release-conformance.md` (handover, no signing or
+  publication in the container).
+- `.standards/product-roadmap-and-development-evidence.md` (`done`,
+  dev note, separate status change).
+- `.standards/git-branching-and-releases.md` (prereleases:
+  `release/v1.0.0-beta.1`, one commit, tag on the squash commit).
+- `.standards/security-and-software-supply-chain.md` (dependency
+  policy, bill of materials, scanning of built artifacts).
+- `.standards/open-source-documentation-strategy.md` (README order,
+  release notes sections, minimum release documentation gate).
+- `docs/v1/verification-and-release.md` (PK-TEST, the seven journeys,
+  PK-REL), `docs/v1/architecture.md` (PK-ARCH).
+- Memory of this repository: no new skill; no pull request per
+  dispatch; verify subagent output before merging.
+
+## 9. Evidence required for completion of the container part
+
+- `conformance-matrix.md` regenerated at the end with no row
+  "partially satisfied" and every deferred row owned.
+- `dist/release-evidence/1.0.0-beta.1/<commit>/` (not committed) with
+  the build record, `SHA256SUMS`, the bill of materials, the advisory
+  result, the matrix record of WP8-02, and the measurement of WP8-03;
+  a summary of each in the dev note.
+- Unit and acceptance results per Python version, from source and from
+  the wheel, with skips named.
+- `release-notes/v1.0.0-beta.1.md`, `CHANGELOG.md`, README, and the
+  user documentation, each checked against observed output.
+- `dev-notes/PK1-P8-beta-conformance.md`, the roadmap `devNote` links,
+  and the host handover list.
+- Plan review (one round), verification of PK1-P8 (two rounds at most),
+  and the owner's acceptance of the matrix.
