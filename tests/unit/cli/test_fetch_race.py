@@ -1,5 +1,6 @@
-"""Real ``processkit fetch`` processes against a racing writer
-(PK-STORE-013; PK1-P8 verification round 1, V1-01)."""
+"""Real ``processkit fetch`` processes against a racing writer and
+against real signals (PK-STORE-013, PK-INH-036; PK1-P8 verification
+round 1, V1-01 and V1-07)."""
 
 from __future__ import annotations
 
@@ -7,6 +8,7 @@ import io
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import textwrap
@@ -155,3 +157,74 @@ def test_v101_fetch_raced_by_a_swapping_process(
     assert not any("cli.internal-error" in codes for _, _, codes in seen), seen
     assert any(code == 3 for code, _, _ in seen), seen
     assert left == [], seen
+
+
+SLOW_GIT = """#!{python}
+import os, sys, time
+if "ls-remote" in sys.argv:
+    open({started!r}, "w").close()
+    time.sleep(60)
+os.execv({git!r}, [{git!r}, *sys.argv[1:]])
+"""
+
+
+@pytest.mark.req("PK-INH-036", "PK-CLI-029")
+@pytest.mark.parametrize(
+    ("number", "code"), [(signal.SIGINT, 130), (signal.SIGTERM, 143)]
+)
+def test_v107_a_real_signal_during_fetch_leaves_no_private_directory(
+    git_env: Path, number: int, code: int
+) -> None:
+    """The operating system delivers the signal while Git lists the
+    references of the upstream: the Git process group is killed and
+    the private directory, with the cache directories that the run
+    created, is removed before the command ends."""
+    root = git_env / "work"
+    upstream(root, git_env)
+    bin_dir = git_env / "bin"
+    bin_dir.mkdir()
+    started = git_env / "started"
+    script = bin_dir / "git"
+    script.write_text(
+        SLOW_GIT.format(
+            python=sys.executable, started=str(started), git=shutil.which("git")
+        ),
+        encoding="utf-8",
+    )
+    script.chmod(0o755)
+    path = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
+    process = subprocess.Popen(
+        [sys.executable, "-m", "processkit", "fetch", "-o", "json"],
+        cwd=root,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=environment({"PATH": path}),
+    )
+    tmp = root / ".processkit/upstreams/v1/tmp"
+    try:
+        end = time.monotonic() + 30
+        while not started.exists():
+            assert process.poll() is None, process.communicate()
+            assert time.monotonic() < end, "Git was never started"
+            time.sleep(0.01)
+        assert [p.name[:4] for p in tmp.iterdir()] == ["git-"]
+        os.kill(process.pid, number)
+        out, err = process.communicate(timeout=60)
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.communicate()
+    # The process ends by itself. Which code it ends with is not the
+    # subject here: today the interrupted listing is reported as
+    # ``inheritance.upstream-unreachable`` (reason ``interrupted``,
+    # exit 3) when no commit is left to fetch; see the PK1-P8
+    # implementation log, "Observed, not changed".
+    assert process.returncode in (3, code), err
+    assert "Traceback" not in out + err
+    document = json.loads(out)
+    ENVELOPE.validate(document)
+    codes = [d["code"] for d in document["diagnostics"]]
+    assert "cli.internal-error" not in codes
+    assert not (root / ".processkit").exists()

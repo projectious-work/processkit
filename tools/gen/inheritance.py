@@ -28,6 +28,10 @@ GIT_ENVIRONMENT = {
     "GIT_DISCOVERY_ACROSS_FILESYSTEM": "0",
     "LC_ALL": "C",
 }
+# Ages, in seconds, after which ``fetch`` removes what earlier runs
+# left under ``tmp/``: a private directory without a live run, and
+# any entry.
+CLEANING = {"grace": 60, "stale": 3600}
 COMMANDS = (
     ("version probe", "`version`"),
     ("list references", "`ls-remote -- <source> <name>... <name>^{}...`"),
@@ -202,8 +206,13 @@ cases the path from the root to the private directory is walked again
 before and after every Git process, and a run whose directory is no
 longer the one below the root fails with reason `cache-directory`.
 
-The private directory is removed afterwards, relative to the
-descriptor of its parent.
+The private directory is removed when the run ends: after success, a
+failure, a time limit, and an interrupt, relative to the descriptor of
+its parent. A run that is killed leaves its directory. The next
+`processkit fetch` removes every private directory under `tmp/` that
+is older than {CLEANING["grace"]} seconds and whose run no longer holds
+its lock, and every entry older than {CLEANING["stale"]} seconds.
+
 
 Variables set for every Git process (the caller's environment is
 forwarded otherwise, without the variables that redirect Git to another

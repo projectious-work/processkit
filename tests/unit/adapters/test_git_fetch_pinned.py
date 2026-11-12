@@ -8,7 +8,10 @@ before each single file-system call and each start of Git in turn."""
 from __future__ import annotations
 
 import os
+import signal
 import subprocess
+import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -17,6 +20,7 @@ from fakes.gitrepo import git
 from fakes.swap import GONE, LINK, Swapper, snapshot
 from processkit.adapters import git_fetch
 from processkit.adapters.git_fetch import GitFetcher
+from processkit.adapters.upstream_cache_fs import FsUpstreamCache
 from processkit.core.inheritance.digest import HashedStream
 from processkit.core.ports import UNREACHABLE, FetchFailure
 
@@ -270,3 +274,117 @@ def test_v106_a_failing_scratch_file_is_a_cache_failure(
             call()
         assert (caught.value.kind, caught.value.reason) == (UNREACHABLE, CACHE)
     assert private(repo) == []
+
+
+@pytest.mark.req("PK-INH-036")
+def test_v107_the_private_directory_is_removed_on_every_exit(
+    repo: Path, git_env: Path, monkeypatch
+) -> None:
+    """Success, failure, time limit, interruption, and an error of the
+    consumer: nothing is left, also when the path changed meanwhile."""
+    source = make_source(git_env)
+    commit = head(source)
+    fetcher = GitFetcher(str(repo))
+    export(fetcher, source, commit)
+    assert private(repo) == []
+    with pytest.raises(FetchFailure):
+        export(fetcher, git_env / "absent", commit)
+    assert private(repo) == []
+    with pytest.raises(FetchFailure):
+        export(fetcher, source, "0" * 40)
+    assert private(repo) == []
+    stopped = GitFetcher(str(repo), interrupted=lambda: True)
+    with pytest.raises(FetchFailure) as caught:
+        export(stopped, source, commit)
+    assert caught.value.reason == "interrupted" and private(repo) == []
+    slow = GitFetcher(str(repo), seconds={"fetch": 0.0, "local": 0.0})
+    with pytest.raises(FetchFailure) as caught:
+        export(slow, source, commit)
+    assert caught.value.reason == "timeout" and private(repo) == []
+    with pytest.raises(RuntimeError):
+        with fetcher.export(str(source), commit) as blobs:
+            next(iter(blobs))
+            assert len(private(repo)) == 1
+            raise RuntimeError("the consumer failed")
+    assert private(repo) == []
+    with pytest.raises(KeyboardInterrupt):
+        with fetcher.export(str(source), commit):
+            # The whole cache moves away while the directory is open.
+            (repo / ".processkit").rename(repo / "moved")
+            raise KeyboardInterrupt
+    assert private(repo) == []
+    assert not (repo / ".processkit").exists()
+
+
+@pytest.mark.req("PK-INH-036")
+def test_v107_a_link_in_place_of_the_private_directory_is_not_followed(
+    repo: Path, git_env: Path
+) -> None:
+    source = make_source(git_env)
+    outside = git_env / "outside"
+    outside.mkdir()
+    (outside / "keep").write_text("k\n", encoding="utf-8")
+    fetcher = GitFetcher(str(repo))
+    with fetcher.export(str(source), head(source)) as blobs:
+        list(blobs)
+        (name,) = os.listdir(tmp_dir(repo))
+        (tmp_dir(repo) / name).rename(repo / "taken")
+        (tmp_dir(repo) / name).symlink_to(outside)
+    # The link is not the run's and stays; what the run wrote is gone.
+    assert (outside / "keep").read_text() == "k\n"
+    assert sorted(p.name for p in outside.iterdir()) == ["keep"]
+    assert list((repo / "taken").iterdir()) == []
+
+
+CHILD = """
+import os, sys, time
+from processkit.adapters.git_fetch import GitFetcher
+run = GitFetcher(sys.argv[1])._open()
+print(os.getpid(), flush=True)
+time.sleep(60)
+"""
+
+
+@pytest.mark.req("PK-INH-036")
+def test_v107_fetch_removes_what_a_dead_run_left(
+    repo: Path, git_env: Path
+) -> None:
+    """The directory of a run that was killed is removed at the start
+    of the next ``fetch``; the one of a live run stays."""
+    cache = FsUpstreamCache(None, str(repo), writable=True)
+    children = [
+        subprocess.Popen(
+            [sys.executable, "-c", CHILD, str(repo)],
+            stdout=subprocess.PIPE,
+            env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+        )
+        for _ in range(2)
+    ]
+    try:
+        for child in children:
+            assert child.stdout.readline().strip()
+        assert len(private(repo)) == 2
+        cache.clean()
+        assert len(private(repo)) == 2  # both runs are alive
+        children[0].send_signal(signal.SIGKILL)
+        children[0].wait()
+        cache.clean()
+        assert len(private(repo)) == 2  # dead, but younger than the grace
+        old = time.time() - 2 * git_fetch_grace()
+        for name in os.listdir(tmp_dir(repo)):
+            os.utime(tmp_dir(repo) / name, (old, old))
+        cache.clean()
+        assert len(private(repo)) == 1  # the live run keeps its directory
+    finally:
+        for child in children:
+            child.kill()
+            child.wait()
+            child.stdout.close()
+    cache.clean()
+    assert private(repo) == []
+
+
+def git_fetch_grace() -> float:
+    from processkit.adapters import upstream_cache_fs
+
+    return upstream_cache_fs.GRACE_SECONDS

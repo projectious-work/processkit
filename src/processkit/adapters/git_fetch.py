@@ -34,6 +34,7 @@ The only code that starts a process for upstream content. Rules:
 from __future__ import annotations
 
 import contextlib
+import fcntl
 import os
 import re
 import secrets
@@ -204,6 +205,26 @@ def _tree_size(folder: int) -> int:
     return total
 
 
+def _empty(folder: int) -> None:
+    """Remove every entry of an open directory; no link is followed.
+    The listing uses a descriptor of its own: the read position of
+    ``folder`` is shared with whoever else lists it."""
+    try:
+        fresh = os.open(".", _ROOT, dir_fd=folder)
+    except OSError:
+        return
+    try:
+        for name in os.listdir(fresh):
+            try:
+                os.unlink(name, dir_fd=fresh)
+            except OSError:
+                shutil.rmtree(name, dir_fd=fresh, ignore_errors=True)
+    except OSError:
+        pass
+    finally:
+        os.close(fresh)
+
+
 def _close(descriptors: Iterable[int]) -> None:
     for descriptor in descriptors:
         with contextlib.suppress(OSError):
@@ -269,7 +290,8 @@ class _Run:
     Every directory and file is created and opened relative to the
     descriptor of its parent, starting at the repository root, and no
     component is followed as a link. The directory is private to the
-    user (mode 0700).
+    user (mode 0700) and locked while the run lives, so that a later
+    ``fetch`` can tell the directory of a dead run from a live one.
 
     Git needs paths. Two ways to give it some that a replaced
     component cannot redirect:
@@ -305,6 +327,10 @@ class _Run:
             os.mkdir(self.name, 0o700, dir_fd=self.tmp_fd)
             self._made = True
             self.run_fd = self._inner(self.tmp_fd, self.name, make=False)
+            # In use until the descriptor is closed; the cache adapter
+            # removes a directory whose lock is free (``clean``).
+            with contextlib.suppress(OSError):
+                fcntl.flock(self.run_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             self.hooks_fd = self._inner(self.run_fd, "hooks")
             self.work_fd = self._inner(self.run_fd, "work")
             self.git_fd = self._inner(self.run_fd, "repo.git")
@@ -493,6 +519,10 @@ class _Run:
         self._children.clear()
         if self._made:
             self._made = False
+            if self._open:
+                # By descriptor first: what the run wrote is removed
+                # also when the directory was renamed meanwhile.
+                _empty(self._open[0])
             shutil.rmtree(self.name, dir_fd=self.tmp_fd, ignore_errors=True)
         _close(self._open)
         self._open = []
