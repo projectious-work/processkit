@@ -70,6 +70,7 @@ class Pipeline:
         log: ServerLog,
         messages: Mapping[str, str],
         versions: Sequence[str],
+        proxy_authenticator: chain.Authenticator | None = None,
     ) -> None:
         self._settings = settings
         self._endpoint = endpoint
@@ -81,6 +82,7 @@ class Pipeline:
         self._log = log
         self._messages = messages
         self._versions = tuple(versions)
+        self._proxy = proxy_authenticator
 
     # -- rejections of the transport (called by the connection) -------
     def _reject(
@@ -132,13 +134,21 @@ class Pipeline:
             uuid.uuid4().hex,
         )
 
-    def certificate_rejected(self, reason: str) -> None:
+    def certificate_rejected(
+        self, reason: str, cause: str | None = None
+    ) -> None:
+        """``reason`` is one of the five of the contract; ``cause``
+        tells the operator why a certificate is untrusted when the
+        configuration is the cause (V-07)."""
+        fields = {"reason": reason}
+        if cause is not None:
+            fields["cause"] = cause
         self._log.emit(
             WARNING,
             CERTIFICATE_REJECTED,
             self._messages[CERTIFICATE_REJECTED],
             uuid.uuid4().hex,
-            {"reason": reason},
+            fields,
         )
 
     # -- answers of the endpoint's protocol ---------------------------
@@ -271,8 +281,17 @@ class Pipeline:
             return responses.finish(Response(200, (), body))
         # 5. and 6. Authentication, with the request time.
         facts = proxy.strip(head.headers, peer, settings)
+        authenticators = self._authenticators
+        if self._proxy is not None and proxy.is_proxy(peer, settings):
+            # A connection of a configured proxy carries the identity
+            # the proxy asserts and no other: invalid identity headers
+            # reject the request, and neither the certificate's own
+            # subject nor another credential on the connection is an
+            # identity (interim reading of verification round 1,
+            # V-08; stricter than the chain of PK-ACC-035).
+            authenticators = (self._proxy,)
         outcome = chain.authenticate(
-            self._authenticators, facts, request_time, settings.anonymous
+            authenticators, facts, request_time, settings.anonymous
         )
         if isinstance(outcome, chain.Rejected):
             challenge = responses.challenge(

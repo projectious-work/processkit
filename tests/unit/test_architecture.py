@@ -185,6 +185,7 @@ THREADING_ADAPTERS = {
     "adapters/log_sinks.py",
     "adapters/oidc_http.py",
     "adapters/access_rules.py",
+    "adapters/x509_leaf.py",
 }
 ACCESS_ADAPTER = "adapters/access_rules.py"
 EXTRA_PACKAGES = {

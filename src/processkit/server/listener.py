@@ -29,7 +29,9 @@ BACKLOG = 128
 class ConnectionHandler(http11.Handler, Protocol):
     def connection_limit(self) -> Response: ...
 
-    def certificate_rejected(self, reason: str) -> None: ...
+    def certificate_rejected(
+        self, reason: str, cause: str | None = None
+    ) -> None: ...
 
 
 class ThreadRunner:

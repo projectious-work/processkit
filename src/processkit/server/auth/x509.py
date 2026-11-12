@@ -22,7 +22,9 @@ def authenticator():
 
     def run(facts: RequestFacts, request_time: float) -> Outcome:
         peer = facts.peer
-        if peer is None or not peer.in_x509_bundle:
+        if peer is None or not peer.in_x509_bundle or facts.proxied:
+            # A configured proxy's certificate is never an x509
+            # identity (verification round 1, V-08).
             return None
         if not peer.not_before <= request_time <= peer.not_after:
             # The listener closes such a connection (review F-02);

@@ -43,15 +43,12 @@ def test_python_runtime_manifest_is_current_and_valid() -> None:
     generated = _runtime_module().build_manifest(REPO_ROOT / "src")
     tracked = json.loads(
         (
-            REPO_ROOT
-            / "src/.processkit/installer/runtime/python-uv.json"
+            REPO_ROOT / "src/.processkit/installer/runtime/python-uv.json"
         ).read_text(encoding="utf-8")
     )
     assert generated == tracked
     shipped_servers = list(
-        (
-            REPO_ROOT / "src/context/skills"
-        ).glob("*/*/mcp/server.py")
+        (REPO_ROOT / "src/context/skills").glob("*/*/mcp/server.py")
     )
     assert len(tracked["servers"]) == len(shipped_servers)
     assert all(
@@ -60,8 +57,7 @@ def test_python_runtime_manifest_is_current_and_valid() -> None:
     )
     schema = json.loads(
         (
-            REPO_ROOT
-            / "src/.processkit/installer/schemas/"
+            REPO_ROOT / "src/.processkit/installer/schemas/"
             "python-runtime-policy.schema.json"
         ).read_text(encoding="utf-8")
     )
@@ -71,10 +67,7 @@ def test_python_runtime_manifest_is_current_and_valid() -> None:
 def test_python_runtime_manifest_ignores_dogfood_tree(
     tmp_path: Path,
 ) -> None:
-    server = (
-        tmp_path
-        / "context/skills/processkit/example/mcp/server.py"
-    )
+    server = tmp_path / "context/skills/processkit/example/mcp/server.py"
     server.parent.mkdir(parents=True)
     server.write_text(
         "# /// script\n"
@@ -84,19 +77,14 @@ def test_python_runtime_manifest_ignores_dogfood_tree(
         encoding="utf-8",
     )
     dogfood = (
-        tmp_path
-        / "dogfood/context/skills/processkit/ignored/mcp/server.py"
+        tmp_path / "dogfood/context/skills/processkit/ignored/mcp/server.py"
     )
     dogfood.parent.mkdir(parents=True)
     dogfood.write_text(server.read_text(encoding="utf-8"), encoding="utf-8")
-    lock = (
-        tmp_path
-        / ".processkit/installer/runtime/python-requirements.lock"
-    )
+    lock = tmp_path / ".processkit/installer/runtime/python-requirements.lock"
     lock.parent.mkdir(parents=True)
     lock.write_text(
-        "mcp==1.0.0 \\\n"
-        "    --hash=sha256:" + "0" * 64 + "\n",
+        "mcp==1.0.0 \\\n    --hash=sha256:" + "0" * 64 + "\n",
         encoding="utf-8",
     )
     manifest = _runtime_module().build_manifest(tmp_path)
@@ -109,8 +97,7 @@ def test_runtime_policy_header_drift_is_rejected(tmp_path: Path) -> None:
     target = tmp_path / "release"
     shutil.copytree(REPO_ROOT / "src", target)
     gateway = (
-        target
-        / "context/skills/processkit/processkit-gateway/mcp/server.py"
+        target / "context/skills/processkit/processkit-gateway/mcp/server.py"
     )
     gateway.write_text(
         gateway.read_text(encoding="utf-8").replace(
@@ -131,9 +118,7 @@ def test_runtime_policy_profile_tampering_is_rejected(
 ) -> None:
     target = tmp_path / "release"
     shutil.copytree(REPO_ROOT / "src", target)
-    policy_path = (
-        target / ".processkit/installer/runtime/python-uv.json"
-    )
+    policy_path = target / ".processkit/installer/runtime/python-uv.json"
     policy = json.loads(policy_path.read_text(encoding="utf-8"))
     policy["dependencyProfiles"][0]["serverPaths"].append(
         "context/skills/processkit/not-shipped/mcp/server.py"
@@ -264,9 +249,9 @@ def test_installer_request_requires_mutation_acknowledgement(
 
 def test_mcp_catalog_projects_the_gateway() -> None:
     catalog = yaml.safe_load(
-        (
-            REPO_ROOT / "src/.processkit/installer/catalogs/mcp.yaml"
-        ).read_text(encoding="utf-8")
+        (REPO_ROOT / "src/.processkit/installer/catalogs/mcp.yaml").read_text(
+            encoding="utf-8"
+        )
     )
     servers = {server["id"]: server for server in catalog["servers"]}
     gateway = servers["processkit-gateway"]
@@ -303,7 +288,9 @@ def test_ambiguous_and_missing_sources_are_rejected(tmp_path: Path) -> None:
     assert any("exactly one source form" in failure for failure in failures)
 
 
-def test_descriptor_digest_and_adapter_destination_are_checked(tmp_path: Path) -> None:
+def test_descriptor_digest_and_adapter_destination_are_checked(
+    tmp_path: Path,
+) -> None:
     target = tmp_path / "release"
     shutil.copytree(REPO_ROOT / "src", target)
     adapter = target / ".processkit/installer/adapters/codex.yaml"
@@ -321,5 +308,7 @@ def test_descriptor_digest_and_adapter_destination_are_checked(tmp_path: Path) -
         encoding="utf-8",
     )
     failures = _module().validate(target)
-    assert any("manifest digest does not match" in failure for failure in failures)
+    assert any(
+        "manifest digest does not match" in failure for failure in failures
+    )
     assert any("unsafe adapter destination" in failure for failure in failures)

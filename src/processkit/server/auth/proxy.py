@@ -37,7 +37,7 @@ def strip(
     peer is a configured proxy. Header names compare without regard
     to case; every line of a repeated header goes."""
     if is_proxy(peer, settings):
-        return RequestFacts(headers, peer, False)
+        return RequestFacts(headers, peer, False, True)
     identity = {
         settings.proxy_user_header.lower(),
         settings.proxy_group_header.lower(),

@@ -10,9 +10,7 @@ import yaml
 
 
 ROOT = Path(__file__).resolve().parents[2]
-MODULE_PATH = (
-    ROOT / "src/context/skills/_lib/processkit/schema_generation.py"
-)
+MODULE_PATH = ROOT / "src/context/skills/_lib/processkit/schema_generation.py"
 SCHEMAS_ROOT = ROOT / "src/context/schemas"
 
 
@@ -40,9 +38,9 @@ def test_committed_generation_is_current() -> None:
 
 
 def test_source_level_jinja_include_is_rendered() -> None:
-    source = (
-        SCHEMAS_ROOT / "src/fragments/entity.yaml"
-    ).read_text(encoding="utf-8")
+    source = (SCHEMAS_ROOT / "src/fragments/entity.yaml").read_text(
+        encoding="utf-8"
+    )
     assert "{% include" in source
     document = yaml.safe_load(
         (SCHEMAS_ROOT / "_generated/workitem.yaml").read_text()
@@ -73,9 +71,7 @@ def test_partial_generation_does_not_touch_other_kinds(tmp_path: Path) -> None:
         output_dir=tmp_path,
     )
     assert result["rebuilt"] == ["decisionrecord"]
-    assert [path.name for path in tmp_path.iterdir()] == [
-        "decisionrecord.yaml"
-    ]
+    assert [path.name for path in tmp_path.iterdir()] == ["decisionrecord.yaml"]
 
     risk = generation.regenerate_schemas(
         SCHEMAS_ROOT,
@@ -213,9 +209,7 @@ def test_discriminator_registry_contracts_are_rejected(
     )
     assert "risk" in result["errors"]
 
-    registry = yaml.safe_load(
-        (SCHEMAS_ROOT / "src/registry.yaml").read_text()
-    )
+    registry = yaml.safe_load((SCHEMAS_ROOT / "src/registry.yaml").read_text())
     duplicate = dict(registry["kinds"]["risk"])
     duplicate["output"] = "proposition-risk-copy.yaml"
     registry["kinds"]["risk-copy"] = duplicate
@@ -235,6 +229,7 @@ def test_discriminator_registry_contracts_are_rejected(
         schemas, output_dir=tmp_path / "mismatch"
     )
     assert "risk" in result["errors"]
+
 
 def test_generated_schema_precedes_flat_fallback(tmp_path: Path) -> None:
     library = ROOT / "src/context/skills/_lib"

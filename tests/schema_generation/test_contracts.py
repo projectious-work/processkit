@@ -58,6 +58,8 @@ def test_all_alpha3_generated_outputs_are_draft_2020_12_contracts() -> None:
             field = discriminator["field"]
             value = discriminator["value"]
             assert schema["properties"][field]["const"] == value, name
+
+
 FIXTURE = ROOT / "tests/fixtures/alpha-project"
 
 
@@ -215,15 +217,18 @@ def test_required_fields_and_closed_vocabularies_reject_invalid_data() -> None:
             "Versioned",
         ]
         assert schema.validation_mode("Artifact") == "tolerant"
-        assert schema.validate_spec(
-            "Proposition",
-            {
-                "kind": "risk",
-                "statement": "Valid risk",
-                "likelihood": "possible",
-                "impact": "major",
-            },
-        ) == []
+        assert (
+            schema.validate_spec(
+                "Proposition",
+                {
+                    "kind": "risk",
+                    "statement": "Valid risk",
+                    "likelihood": "possible",
+                    "impact": "major",
+                },
+            )
+            == []
+        )
         assert schema.validate_spec(
             "Proposition",
             {"kind": "risk", "statement": "Incomplete risk"},
@@ -279,8 +284,7 @@ def test_skill_package_manifest_projects_to_generated_contract() -> None:
         from processkit import schema
 
         manifest = _frontmatter(
-            ROOT
-            / "src/context/skills/processkit/schema-management/SKILL.md"
+            ROOT / "src/context/skills/processkit/schema-management/SKILL.md"
         )
         projected = schema.skill_spec_from_manifest(manifest)
         assert projected["name"] == "schema-management"

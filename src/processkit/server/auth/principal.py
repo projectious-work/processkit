@@ -15,6 +15,7 @@ from processkit.core.ports import Principal
 
 MAX_IDENTIFIER = 256
 MAX_GROUPS = 1024
+RESERVED_PREFIX = "system:"
 ANONYMOUS = Principal(
     "system:anonymous", ("system:unauthenticated",), "anonymous"
 )
@@ -45,6 +46,10 @@ class PeerFacts:
 def _checked(value: object) -> str:
     if not isinstance(value, str) or not 1 <= len(value) <= MAX_IDENTIFIER:
         raise InvalidIdentifier("length")
+    if value.startswith(RESERVED_PREFIX):
+        # Names of the server itself: no credential may assert one
+        # (interim reading of verification round 1, V-09).
+        raise InvalidIdentifier("reserved")
     for character in value:
         category = unicodedata.category(character)
         # Control characters, surrogates, and unassigned code points.

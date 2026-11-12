@@ -9,12 +9,21 @@ facts of material that was verified or that the operator supplied."""
 from __future__ import annotations
 
 import re
+import threading
+import warnings
 
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 from processkit.core.ports import CaFacts, CrlFacts, LeafFacts
+
+# The library reports a subject attribute outside its length rules
+# as a warning with a source path. The warning is caught here, so
+# that the leaf is refused as unreadable and nothing is printed
+# (verification round 1, V-06). The warning filters are process
+# state: one leaf is read at a time.
+_WARNINGS = threading.Lock()
 
 _CRL = re.compile(
     rb"-----BEGIN X509 CRL-----.*?-----END X509 CRL-----", re.DOTALL
@@ -33,6 +42,15 @@ class CryptographyCertificates:
     """The ``CertificateReader`` port."""
 
     def leaf(self, der: bytes) -> LeafFacts | None:
+        with _WARNINGS, warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            facts = self._leaf(der)
+        if any(made.filename == __file__ for made in caught):
+            return None
+        return facts
+
+    @staticmethod
+    def _leaf(der: bytes) -> LeafFacts | None:
         try:
             certificate = x509.load_der_x509_certificate(der)
             try:

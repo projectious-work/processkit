@@ -326,3 +326,80 @@ def test_dr_07_defaults_fail_closed() -> None:
     for authenticator in ("oidc", "x509", "trusted-proxy", "anonymous"):
         with pytest.raises(ValueError):
             policy.access_set(Principal("alice", (), authenticator), [])
+
+
+@pytest.mark.req("PK-ACC-015", "PK-ACC-039", "PK-ACC-035")
+@pytest.mark.parametrize(
+    "order", [("x509", "trusted-proxy"), ("trusted-proxy", "x509")]
+)
+def test_v_08_a_proxy_connection_is_never_its_own_x509_identity(order) -> None:
+    """Verification round 1, V-08 (interim, restrictive): one CA in
+    both bundles. A configured proxy's connection carries the identity
+    its headers assert and no other, in either chain order."""
+    settings = ServerSettings(authenticators=order, proxy_names=("proxy-p",))
+    both = peer(("proxy-p",), ("ops",), True, True)
+    by_name = {
+        "x509": x509.authenticator(),
+        "trusted-proxy": proxy.authenticator(settings),
+    }
+    authenticators = [by_name[name] for name in order]
+
+    def outcome(*headers, anonymous=False):
+        facts = proxy.strip(headers, both, settings)
+        assert facts.proxied is True
+        return chain.authenticate(authenticators, facts, NOW, anonymous)
+
+    assert outcome(*HEADERS) == Accepted(
+        Principal("ci-bot", ("ops",), "trusted-proxy")
+    )
+    invalid = [
+        (),
+        (("x-remote-user", ""),),
+        (("x-remote-user", "a"), ("x-remote-user", "b")),
+        (("x-remote-user", "u" * 257),),
+        (("x-remote-user", "caf\xe9"),),
+        (("x-remote-user", "a"), ("x-remote-group", "")),
+    ]
+    for headers in invalid:
+        for anonymous in (False, True):
+            found = outcome(*headers, anonymous=anonymous)
+            assert isinstance(found, Rejected), headers
+            assert found.reason in ("missing-user", "invalid-token")
+    # Another certificate of the same CA is an ordinary x509 client.
+    other = peer(("other",), ("ops",), True, True)
+    facts = proxy.strip(HEADERS, other, settings)
+    assert facts.proxied is False and facts.stripped is True
+    assert chain.authenticate(authenticators, facts, NOW, False) == Accepted(
+        Principal("other", ("ops",), "x509")
+    )
+
+
+@pytest.mark.req("PK-ACC-012", "PK-ACC-037")
+def test_v_09_reserved_names_cannot_be_asserted() -> None:
+    """Verification round 1, V-09 (interim): a user or group with the
+    prefix ``system:`` comes from the server only."""
+    for user, groups in (
+        ("system:anonymous", []),
+        ("system:admin", []),
+        ("alice", ["system:unauthenticated"]),
+        ("alice", ["ops", "system:masters"]),
+    ):
+        with pytest.raises(principals.InvalidIdentifier):
+            principals.make("oidc", user, groups)
+    assert principals.make("oidc", "System:x", ["systems:y"]).user == "System:x"
+    assert ANONYMOUS.user.startswith(principals.RESERVED_PREFIX)
+    cert = peer(("system:anonymous",), ("ops",), True, False)
+    assert x509.authenticator()(RequestFacts(peer=cert), NOW) == Rejected(
+        "invalid-token"
+    )
+    group = peer(("ci-bot",), ("system:unauthenticated",), True, False)
+    assert x509.authenticator()(RequestFacts(peer=group), NOW) == Rejected(
+        "invalid-token"
+    )
+    run = proxy.authenticator(SETTINGS)
+    for headers in (
+        (("x-remote-user", "system:anonymous"),),
+        (("x-remote-user", "a"), ("x-remote-group", "system:unauthenticated")),
+    ):
+        facts = proxy.strip(headers, PROXY_PEER, SETTINGS)
+        assert run(facts, NOW) == Rejected("invalid-token")

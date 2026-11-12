@@ -257,16 +257,16 @@ def check(
                 )
             )
     if both and x509_set & proxy_set:
-        order = settings.authenticators
-        if order.index(X509) < order.index(PROXY):
-            # Review F-28: every proxied request would be accepted as
-            # the proxy's own certificate identity.
-            warnings.append(
-                (
-                    SHARED_CA,
-                    "a CA is in both bundles and x509 precedes "
-                    "trusted-proxy: a proxy certificate is accepted by "
-                    "x509 first",
-                )
+        # One CA in both bundles: a proxy's certificate could also be
+        # an x509 identity. The server never serves a configured
+        # proxy's connection as that identity, in either chain order
+        # (verification round 1, V-08); the operator is told all the
+        # same.
+        warnings.append(
+            (
+                SHARED_CA,
+                "a CA is in both bundles: a certificate of a configured "
+                "proxy is never accepted by x509; use separate CAs",
             )
+        )
     return Prepared(resolved, context, x509_set, proxy_set, tuple(warnings))

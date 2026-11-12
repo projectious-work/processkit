@@ -5,9 +5,7 @@ from pathlib import Path
 
 
 SCRIPT = (
-    Path(__file__).resolve().parents[1]
-    / "scripts"
-    / "generate-mcp-preauth.py"
+    Path(__file__).resolve().parents[1] / "scripts" / "generate-mcp-preauth.py"
 )
 
 
@@ -52,8 +50,7 @@ def test_server_names_exclude_gateway(tmp_path: Path) -> None:
     )
     config.parent.mkdir(parents=True)
     config.write_text(
-        '{"mcpServers":{"processkit-example":{},'
-        '"processkit-gateway":{}}}',
+        '{"mcpServers":{"processkit-example":{},"processkit-gateway":{}}}',
         encoding="utf-8",
     )
 

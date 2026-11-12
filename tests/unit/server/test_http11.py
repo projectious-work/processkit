@@ -79,7 +79,7 @@ class Handler:
             )
         )
 
-    def certificate_rejected(self, reason):
+    def certificate_rejected(self, reason, cause=None):
         self.events.append(f"certificate:{reason}")
 
 

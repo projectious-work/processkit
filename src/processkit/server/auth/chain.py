@@ -47,6 +47,7 @@ class RequestFacts:
     headers: Headers = ()
     peer: PeerFacts | None = None
     stripped: bool = False
+    proxied: bool = False
 
     def values(self, name: str) -> list[str]:
         wanted = name.lower()
@@ -65,6 +66,12 @@ class Rejected:
 
 Outcome = Accepted | Rejected | None
 Authenticator = Callable[[RequestFacts, float], Outcome]
+
+
+def exclusive(facts: RequestFacts) -> bool:
+    """Whether the connection is one of a configured proxy: then the
+    proxy's assertion is the only identity, also not anonymous."""
+    return facts.proxied
 
 
 def authenticate(
@@ -91,7 +98,7 @@ def authenticate(
             first = first or Rejected(INVALID_TOKEN)
     if first is not None:
         return first
-    if anonymous:
+    if anonymous and not exclusive(facts):
         return Accepted(ANONYMOUS)
     # Removed identity headers were never a credential; the reason
     # tells the operator why the request had none.

@@ -292,7 +292,11 @@ def test_two_bundles() -> None:
         "proxy_names": ("p",),
     }
     same, _ = check(**both, proxy_bundle="/etc/tls/ca-a.pem")
-    assert isinstance(same, startup.Prepared) and same.warnings == ()
+    assert isinstance(same, startup.Prepared)
+    # A shared CA is reported in both chain orders (V-08).
+    assert [event for event, _ in same.warnings] == [
+        "access.proxy-bundle-shared"
+    ]
     assert same.x509 == same.proxy == frozenset({b"der-a"})
     # ``x509`` before ``trusted-proxy`` with a shared CA: a warning
     # (review F-28).
