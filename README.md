@@ -469,6 +469,15 @@ rules `final`. Upstream content is untrusted data: nothing of it is
 executed, and processkit passes no credential to Git. Reference:
 [`docs/reference/inheritance.md`](docs/reference/inheritance.md).
 
+### Worked example: ticket handling (pre-release)
+
+[`examples/ticket-handling/`](examples/ticket-handling/) is a complete
+governing repository written from a natural-language description: a
+process with states, Roles, and Gates, the Standards and the Skill it
+uses, a decision record, and an issue-tracker catalog entry. Its README
+maps each sentence to the ontology and shows how to validate, inspect,
+and serve it. processkit stores the definition and never a ticket.
+
 ## Contributing
 
 Issues and pull requests are welcome. Start with
