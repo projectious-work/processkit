@@ -1,9 +1,11 @@
 # PK1-P4 — Inherit content across governing repositories (development note)
 
-Status: implemented on `feat/pk1-p4-inheritance-impl`; awaiting the
-integration owner's acceptance run and the independent conformance
-review. The roadmap status is unchanged. Details per work package, the
-landing check, and the contract defects:
+Status: implemented on `feat/pk1-p4-inheritance-impl`; integration
+loop 1 and verification round 1 are closed on the implementation side
+(see "Integration and verification"); the phase awaits the integration
+owner's repeated acceptance run and the second verification round. The
+roadmap status and its evidence links are the integration owner's.
+Details per work package, the landing check, and the contract defects:
 `dev-notes/cycles/PK1-P4/implementation-log.md`.
 
 ## What exists
@@ -64,6 +66,40 @@ processkit lock --update --dry-run        # change summary, nothing written
   `inheritance.override-target-not-found`; `lock` and `fetch` left the
   stub list.
 
+## Integration and verification
+
+- Integration loop 1 (four findings, all fixed): `lock` fails with
+  `inheritance.digest-mismatch` when a cached commit does not match its
+  locked digest; a commit-ID ref that the source lacks resolves to null
+  in `fetch` data; `validate` reports an outdated lock as an error also
+  in a blocked state; and the IL4-06 rule for findings that concern one
+  item.
+- IL4-06 rule, as built: findings an item carries (conflict, rejected
+  or stale override) are in that item's status and are result
+  diagnostics only in `validate`. `inheritance.winner-missing` and an
+  `inheritance.upstream-invalid` that names an item are errors in
+  `validate`; a single-item read reports them only for the identity it
+  addresses; results with many items carry them as warnings.
+  Repository-scoped findings (lock invalid or outdated, upstream not
+  fetched, upstream errors without an item) are reported by every
+  command.
+- Verification round 1 (three major, four minor findings, three
+  decided observations, all fixed): the serving lock's digests are
+  never replaced by those of an upstream's lock; lock entries that no
+  upstream on their path declares are never fetched, copied, or served,
+  and such an upstream lock is `inheritance.upstream-lock-invalid`
+  (reason `outdated`); a damaged stored blob is replaced by `fetch`;
+  schemes are classified in any letter case; a dry run leaves no cache
+  directory; a linked cache directory is an environment failure; a
+  query or fragment of a source is never shown; URL components that
+  start with `-` are rejected.
+- The health check `lock` passes only for a lock that is valid for the
+  declarations, or for no lock and no declaration (unit tests).
+- The stdio shutdown defect of PK1-P3 (D-11) is closed by the merged
+  PK1-P3 fixes.
+- Unit tests at this state: 722 passed. The acceptance suite is run by
+  the integration owner only.
+
 ## Security notes
 
 - Untrusted input: upstream trees, upstream locks and configuration,
@@ -83,7 +119,9 @@ processkit lock --update --dry-run        # change summary, nothing written
 
 ## What remains
 
-- Acceptance loop and conformance review (integration owner).
+- Repeated acceptance run and verification round 2 (integration
+  owner); the `devNote` evidence link in `roadmap.yaml`.
+- Owner items O-1, O-4, O-5, O-7 of the verification report.
 - Owner decisions: E-01 to E-03, the hand-off table, ADR 0003, the Git
   floor, and the defects D-01 to D-11 of the implementation log.
 - Corpus generator with two locked upstreams and the smoke measurement

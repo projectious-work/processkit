@@ -106,13 +106,18 @@ def repository_diagnostics(
     out silently and one unresolved identity does not fail the
     command."""
     wanted = typed_name(addressed) if addressed else None
+    served = addressed is not None and snapshot.find(*addressed) is not None
     out = []
     for made in snapshot.diagnostics:
-        if made.scope != "item" or command == "validate":
+        concerns = (made.evidence or {}).get("item")
+        if command == "validate" or not _item_scoped(made):
             out.append(made)
         elif command in SINGLE_ITEM_COMMANDS:
-            if (made.evidence or {}).get("item") == wanted:
-                out.append(made)
+            if concerns != wanted:
+                continue
+            # The addressed identity: an error when the finding leaves
+            # it unserved, a warning when another upstream provides it.
+            out.append(replace(made, severity="warning") if served else made)
         else:
             out.append(replace(made, severity="warning"))
     return out
@@ -279,6 +284,16 @@ def item_status(ctx: Context, snapshot: Snapshot, item: Item) -> dict[str, Any]:
             shown.append(made.to_json())
     status["validation"]["diagnostics"] = shown
     return status
+
+
+def _item_scoped(made: Diagnostic) -> bool:
+    """A finding that concerns one item identity: scope ``item``, or
+    ``inheritance.upstream-invalid`` that names the item an upstream
+    error concerns (verification round 1, O-3)."""
+    if made.scope == "item":
+        return True
+    named = (made.evidence or {}).get("item")
+    return made.code == "inheritance.upstream-invalid" and bool(named)
 
 
 def access_of(ctx: Context, snapshot: Snapshot) -> AccessSet:

@@ -185,10 +185,9 @@ def test_journey_6_missing_unreachable_and_tampered() -> None:
         "expected": wrong,
         "actual": good[0].digest,
     }
-    assert results(done) == {
-        "platform": "failed",
-        "platform/company": "fetched",
-    }
+    # What the failed commit declares is not known, so nothing below
+    # it is fetched (verification round 1, F-02).
+    assert results(done) == {"platform": "failed"}
     assert project.cache.record(good[0].source, good[0].commit) is None
     assert project.cache.resolution(middle.source, "main") is None
     assert project.resolution().blocking[0].evidence == {"upstream": "platform"}

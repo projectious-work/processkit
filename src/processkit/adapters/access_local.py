@@ -44,6 +44,7 @@ class LocalAccess:
         principal: Principal,
         items: Sequence[ItemIdentity],
         request_time: float | None = None,
+        declared: Sequence[str] | None = None,
     ) -> AccessSet:
         rows = [
             [verb, item.kind or "", item.namespace, item.name or ""]

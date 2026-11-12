@@ -220,3 +220,43 @@ key and never the value.
 
 Gate after wave 1: `uv run pytest -q` 864 passed; ruff and the
 generator check clean.
+
+## Wave 2 — WP5-07 to WP5-11 (summary; details per package below)
+
+Commits `9127e65b` (WP5-07, WP5-08) and `d0e86397` (WP5-09 to
+WP5-11). Gate after wave 2: 970 passed; ruff and generator clean.
+
+## Merge of `feat/pk1-p4-inheritance-impl` (`f16fe67d`)
+
+Merged at the wave 2 boundary as instructed (no rebase). One conflict
+in `core/operations/common.py` (both sides added code after
+`repository_diagnostics`; both kept). 982 tests passed after the merge.
+
+Consequences for this cycle:
+
+- Rule sources are built from served items only, and the resolver
+  serves nothing of a lock entry below an upstream that the upstream
+  does not declare, so such an entry is no rule source by
+  construction.
+- Found while writing the negative test: a *direct* entry of the
+  serving lock that the served repository's own `processkit.toml`
+  does not declare is still read under an outdated lock (PK1-P4
+  reading D-05), so its items, Roles, and Bindings are served items.
+  New rule in this cycle (`core/access/sources.py` `importable`): an
+  import name counts only when its first segment is an upstream the
+  served repository declares (`Snapshot.upstreams`, passed to the
+  policy as `declared`); without the declared names nothing is
+  imported. `AccessPolicy.access_set` gained the optional argument
+  `declared`.
+- Negative test:
+  `test_an_undeclared_lock_entry_never_contributes_an_access_rule`
+  (`tests/unit/access/test_sources.py`): an undeclared entry below a
+  declared upstream and an undeclared direct entry, both named by the
+  operator's import list, grant nothing through the evaluator, the
+  policy, and the serving session.
+- Open for the owner (PK1-P4 area, not changed here): reads for the
+  local principal still serve the items of an undeclared direct lock
+  entry under `inheritance.lock-outdated`.
+- The item-scoped findings of the merge (`_item_scoped`) are never
+  shown to a non-local principal: `names_item` drops every finding of
+  the resolution that has an `item` member in its evidence.

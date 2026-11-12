@@ -166,8 +166,11 @@ class _Run:
     """One private directory: a bare repository, an empty hooks
     directory, and an empty working directory."""
 
-    def __init__(self, fetcher: GitFetcher, object_format: str) -> None:
+    def __init__(
+        self, fetcher: GitFetcher, object_format: str, created: list[str]
+    ) -> None:
         self._fetcher = fetcher
+        self.created = created
         self.directory = os.path.join(
             fetcher.tmp_root, "git-" + secrets.token_hex(8)
         )
@@ -310,6 +313,12 @@ class _Run:
             self._kill(child)
         self._children.clear()
         shutil.rmtree(self.directory, ignore_errors=True)
+        # Leave no trace: a cache directory that this run created and
+        # that is still empty is removed again, so a dry run leaves
+        # the cache byte-identical (verification round 1, F-05).
+        for path in reversed(self.created):
+            with contextlib.suppress(OSError):
+                os.rmdir(path)
 
 
 class GitFetcher:
@@ -363,8 +372,14 @@ class GitFetcher:
             if os.path.islink(current):
                 raise FetchFailure(UNREACHABLE, "cache-directory")
         try:
-            os.makedirs(self.tmp_root, exist_ok=True)
-            return _Run(self, object_format)
+            created = []
+            current = self._root
+            for part in _LAYOUT:
+                current = os.path.join(current, part)
+                if not os.path.isdir(current):
+                    os.mkdir(current)
+                    created.append(current)
+            return _Run(self, object_format, created)
         except OSError:
             raise FetchFailure(UNREACHABLE, "cache-directory") from None
         except _Stopped as stopped:

@@ -218,5 +218,10 @@ def open_snapshot(
         containers=validated.containers,
         diagnostics=notices,
         profiles=profiles,
+        upstreams=tuple(
+            entry["name"]
+            for entry in ctx.project.upstreams
+            if isinstance(entry.get("name"), str)
+        ),
     )
     return Opened(snapshot, [], lock_check, fetched_check)

@@ -296,7 +296,11 @@ class FakeAccess:
         self.principals: list[Any] = []
 
     def access_set(
-        self, principal: Any, items: Any, request_time: Any = None
+        self,
+        principal: Any,
+        items: Any,
+        request_time: Any = None,
+        declared: Any = None,
     ) -> FakeAccessSet:
         self.calls += 1
         self.times.append(request_time)

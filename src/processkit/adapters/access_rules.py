@@ -8,7 +8,7 @@ import threading
 from collections.abc import Sequence
 from typing import Any
 
-from processkit.core.access import evaluate, model
+from processkit.core.access import evaluate, model, sources
 from processkit.core.ports import AccessSet, ItemIdentity, Principal
 
 LOCAL = "local"
@@ -47,6 +47,7 @@ class RuleAccess:
         principal: Principal,
         items: Sequence[ItemIdentity],
         request_time: float | None = None,
+        declared: Sequence[str] | None = None,
     ) -> AccessSet:
         if principal.authenticator == LOCAL:
             # The local principal never reaches the evaluator
@@ -55,6 +56,8 @@ class RuleAccess:
         if request_time is None:
             raise ValueError("the rule policy needs the request time")
         base = self.rule_base(items)
+        # Only entries below a declared upstream are rule sources.
+        imports = sources.importable(self._imports, declared)
         return evaluate.access_set(
-            base, principal, request_time, items, self._imports
+            base, principal, request_time, items, imports
         )

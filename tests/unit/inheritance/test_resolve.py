@@ -533,10 +533,8 @@ def test_lock_states_for_reads() -> None:
     assert found.fetched_check.code == "cli.upstream-not-fetched"
     project.cache.wipe()
     found = project.resolution()
-    assert [d.evidence["upstream"] for d in found.blocking] == [
-        "platform",
-        "platform/company",
-    ]
+    # what lies below a missing entry is not known to be needed
+    assert [d.evidence["upstream"] for d in found.blocking] == ["platform"]
     # a recorded digest that differs from the entry is not fetched
     project.store(base, middle)
     entries = [

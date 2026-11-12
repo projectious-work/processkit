@@ -351,7 +351,11 @@ class AccessPolicy(Protocol):
         principal: Principal,
         items: Sequence[ItemIdentity],
         request_time: float | None = None,
-    ) -> AccessSet: ...
+        declared: Sequence[str] | None = None,
+    ) -> AccessSet:
+        """``declared`` are the upstream names the served repository
+        declares; only rules of entries below them can be imported."""
+        ...
 
 
 class AuditLog(Protocol):

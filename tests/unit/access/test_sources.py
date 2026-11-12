@@ -11,7 +11,8 @@ from fakes.access import NOW, grant, rule
 from fakes.context import make_context
 from fakes.inheritance import Project, Repo, override, standard
 from fakes.inheritance import rule as std_rule
-from processkit.core.access import evaluate, model
+from processkit.adapters.access_rules import RuleAccess
+from processkit.core.access import evaluate, model, sources
 from processkit.core.operations.repository import open_snapshot
 from processkit.core.ports import Principal
 
@@ -173,3 +174,66 @@ def test_transitive_entry_names() -> None:
         "code-review",
     }
     assert names(project, CAROL, ("company",)) == set()
+
+
+@pytest.mark.req("PK-INH-030", "PK-INH-046", "PK-INH-059", "PK-SEC-001")
+def test_an_undeclared_lock_entry_never_contributes_an_access_rule() -> None:
+    """Negative test (PK1-P4 verification round 1, F-02): a lock entry
+    that no repository on its path declares is never served, so its
+    Roles and Bindings are no rule source, also when the operator
+    imports its entry name and its commit is in the cache."""
+    evil = Repo("evil")
+    evil.add(
+        standard("backdoor", rules=[std_rule("EVL-001")]),
+        fixture.access_role("evil-reader", rule()),
+        grant("mallory-reads", ("User", "mallory"), "evil-reader", "root"),
+    )
+    evil.commit()
+    base = company()
+    project = Project().store(base, evil)
+    project.use(("company", base, "v1.0.0"))
+    project.add(standard("api-design", rules=[std_rule("API-001")]))
+    # The serving lock carries entries that nobody declares.
+    project.lock(
+        *project.entries,
+        evil.entry("company/evil", "main"),
+        evil.entry("evil", "main"),
+    )
+    mallory = Principal("mallory", (), "oidc")
+    opened = open_snapshot(make_context(project.fs))
+    assert opened.snapshot is not None, opened.diagnostics
+    snapshot = opened.snapshot
+    items = snapshot.served()
+    assert snapshot.upstreams == ("company",)
+    # The resolver never follows the entry below ``company`` that
+    # ``company`` does not declare: nothing of it is served.
+    assert "company/evil" not in {item.upstream for item in items}
+    wanted = ("evil", "company/evil", "company", "evil/company")
+    assert sources.importable(wanted, snapshot.upstreams) == (
+        "company",
+        "company/evil",
+    )
+    assert sources.importable(wanted, None) == ()
+    assert sources.importable(wanted, ()) == ()
+    policy = RuleAccess(wanted)
+    found = policy.access_set(mallory, items, NOW, snapshot.upstreams)
+    assert len(found) == 0
+    # Without the declared names nothing is imported at all.
+    assert len(policy.access_set(CAROL, items, NOW)) == 0
+    carol = policy.access_set(CAROL, items, NOW, snapshot.upstreams)
+    assert {row[3] for row in carol.rows()} == {"secure-coding", "code-review"}
+    # Through the serving session, as the shared server wires it.
+    shared = fixture.Shared(project.fs, imports=wanted)
+    for tool, arguments in (
+        ("list", {"kind": "Standard"}),
+        ("get", {"kind": "Standard", "name": "backdoor"}),
+        ("get_context", {}),
+    ):
+        done = shared.call(mallory, tool, **arguments)
+        assert not (done.data or {}).get("items"), tool
+        assert "backdoor" not in str(done.data), tool
+    listed = shared.call(CAROL, "list", kind="Standard")
+    assert [row["ref"]["name"] for row in listed.data["items"]] == [
+        "code-review",
+        "secure-coding",
+    ]

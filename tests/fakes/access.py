@@ -177,6 +177,7 @@ class Shared:
         self.fs = fs
         self.serving = Serving(fs, operator=operator)
         self.policy = RuleAccess(imports)
+        self.imports = imports
         self.audit = ListAudit()
         self.clock = FakeClock()
         self._interrupt = FakeInterrupt

@@ -120,7 +120,10 @@ class ServingSession:
             self.cache.retain(state.generation, state.source_digest)
         snapshot = state.snapshot
         items = snapshot.served() if snapshot is not None else ()
-        access = self._access.access_set(principal, items, request_time)
+        declared = snapshot.upstreams if snapshot is not None else ()
+        access = self._access.access_set(
+            principal, items, request_time, declared
+        )
         pinned = tuple(sorted(set(self._pins.pinned_profiles(principal))))
         decisions = None
         if principal.authenticator != LOCAL and self._audit is not None:
