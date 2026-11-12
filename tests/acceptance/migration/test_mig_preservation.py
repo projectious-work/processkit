@@ -315,6 +315,7 @@ def test_state_that_is_not_a_v1_status_blocks(cli, git, repo, state):
 @pytest.mark.req("PK-MIG-015", "PK-MIG-014", "PK-MIG-016")
 def test_supplement_value_replaces_the_derived_value(cli, git, repo):
     supplement = {"spec": {"triggers": ["Reading it"],
+                           "applicability": m.EVERYWHERE,
                            "status": "rejected",
                            "summary": "A shorter summary."}}
     path = _one(cli, git, repo, _dec("DEC-20260601_0000-One",
@@ -338,7 +339,8 @@ def test_supplement_value_replaces_the_derived_value(cli, git, repo):
 @pytest.mark.req("PK-MIG-015", "PK-MIG-014")
 def test_supplement_name_replaces_the_derived_name(cli, git, repo):
     supplement = {"name": "one-decision",
-                  "spec": {"triggers": ["Reading it"]}}
+                  "spec": {"triggers": ["Reading it"],
+                           "applicability": m.EVERYWHERE}}
     path = _one(cli, git, repo, _dec("DEC-20260601_0000-One",
                                      supplement=supplement))
     env = m.result(m.migrate(cli, repo, "--yes"), rc=0)
