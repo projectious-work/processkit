@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from processkit.core.inheritance.lockfile import MAX_SEGMENTS
+from processkit.core.kernel.sources import display
 
 # Release constants (baseline N-22); see docs/reference/inheritance.md.
 MAX_TREE_ENTRIES = 200_000
@@ -21,26 +22,41 @@ FAILED = "failed"
 @dataclass
 class Need:
     """One source and commit: the entry names that need it and the
-    digest each lock names for it (None: no lock names one)."""
+    digest named for each. ``digests`` are those of the serving lock;
+    ``hints`` are named by an upstream's own lock for an entry the
+    serving lock does not have yet. A hint never replaces a digest of
+    the serving lock (PK-INH-004, PK-INH-037)."""
 
     source: str
     commit: str
     names: set[str] = field(default_factory=set)
     digests: dict[str, str] = field(default_factory=dict)
+    hints: dict[str, str] = field(default_factory=dict)
     result: str | None = None
+    actual: str | None = None  # the digest computed for the commit
+
+    def named(self) -> dict[str, str]:
+        """The digest named for each entry name; the serving lock wins."""
+        return {**self.hints, **self.digests}
 
     def mismatched(self, actual: str) -> list[str]:
-        """Entry names whose lock names another digest (N-08)."""
-        return sorted(n for n, d in self.digests.items() if d != actual)
+        """Entry names for which another digest is named (N-08)."""
+        return sorted(n for n, d in self.named().items() if d != actual)
 
     def keeps(self, actual: str) -> bool:
         """A commit is kept when no digest is named for it, or when
         the computed digest equals at least one named digest."""
-        return not self.digests or actual in self.digests.values()
+        named = self.named()
+        return not named or actual in named.values()
+
+    def fails(self, actual: str) -> bool:
+        """Whether the commit is reported as failed: an entry of the
+        serving lock names another digest."""
+        return any(d != actual for d in self.digests.values())
 
     def row(self) -> dict[str, object]:
         return {
-            "source": self.source,
+            "source": display(self.source),
             "commit": self.commit,
             "for": sorted(self.names),
             "result": self.result,
@@ -54,7 +70,12 @@ class Needs:
         self._needs: dict[tuple[str, str], Need] = {}
 
     def add(
-        self, source: str, commit: str, name: str, digest: str | None = None
+        self,
+        source: str,
+        commit: str,
+        name: str,
+        digest: str | None = None,
+        hint: str | None = None,
     ) -> Need | None:
         if name.count("/") >= MAX_SEGMENTS:
             return None
@@ -62,7 +83,12 @@ class Needs:
         need.names.add(name)
         if digest is not None:
             need.digests[name] = digest
+        if hint is not None:
+            need.hints[name] = hint
         return need
+
+    def all(self) -> list[Need]:
+        return [need for _, need in sorted(self._needs.items())]
 
     def pending(self) -> list[Need]:
         """Needs without a result, sorted by source, then commit."""

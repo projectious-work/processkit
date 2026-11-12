@@ -255,17 +255,17 @@ class Trees:
 
 def inspect(
     env: Env, cache: UpstreamCache, record: CommitRecord
-) -> tuple[Lock | None, str | None, str | None]:
-    """The own lock of a stored commit of a declared upstream, or the
-    reason it cannot be used, with the parser code if any. Used by
-    ``fetch`` and ``lock``; it loads no item."""
+) -> tuple[ProjectConfig, Lock | None, str | None, str | None]:
+    """The configuration and the own lock of a stored commit, or the
+    reason the lock cannot be used, with the parser code if any. Used
+    by ``fetch`` and ``lock``; it loads no item."""
     trees = Trees(env, cache)
     tree = TreeReader(record, cache)
     data = trees.read(tree, FILE_NAME, env.keys.max_bytes)
     project = ProjectConfig()
     if data is not None:
         project, _ = load_project(data, env.keys, env.schemas, env.catalog)
-    return trees.own_lock(tree, project)
+    return (project, *trees.own_lock(tree, project))
 
 
 def not_fetched(catalog: DiagnosticCatalog, name: str) -> Diagnostic:
@@ -297,11 +297,10 @@ def effective_set(
     missing: set[str] = set()
     for entry in [*trees.missing, *trees.damaged()]:
         missing.update(names[(entry.source, entry.commit, entry.digest)])
-    # An entry below a missing one was never asked for; it is missing
-    # too when its own commit is not usable.
-    for entry in lock.entries:
-        if entry.name not in missing and usable(cache, entry) is None:
-            missing.add(entry.name)
+    # Only entries that the resolution asked for can be missing: an
+    # entry that no upstream on its path declares is never read
+    # (verification round 1, F-02), and what lies below a missing
+    # entry is not known to be needed.
     return made, sorted(missing)
 
 

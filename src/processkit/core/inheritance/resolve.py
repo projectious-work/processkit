@@ -160,7 +160,39 @@ class _Resolver:
                 own, key=lambda e: e.name
             ):
                 out.lock_mismatch = True
+            # PK-INH-046: an upstream provides its local items and the
+            # effective sets of the upstreams it declares, and nothing
+            # else. An entry that the upstream does not declare, with
+            # everything below it, is never read.
+            declared = {
+                decl.name: (decl.source, decl.ref)
+                for decl in declarations.upstreams(found.repo.project)
+            }
+            allowed = {
+                e.name
+                for e in below
+                if "/" not in e.name
+                and declared.get(e.name) == (e.source, e.ref)
+            }
+            below = [e for e in below if e.name.split("/")[0] in allowed]
         sub = self.resolve(found.repo, below)
+        if sub.lock_mismatch:
+            # The entries below this upstream do not match the locks of
+            # its own upstreams: by the rule of the serving lock
+            # (PK-INH-045) its lock is outdated, at any depth. It
+            # contributes its own items only (PK-INH-041).
+            out.diagnostics.append(
+                self.catalog.make(
+                    "inheritance.upstream-lock-invalid",
+                    evidence={"upstream": name, "reason": "outdated"},
+                    upstream=name,
+                    reason="outdated",
+                )
+            )
+            again = self.load(entry)
+            if again is None or again.repo is None:
+                return
+            sub = self.resolve(again.repo, [])
         out.profiles |= sub.profiles
         for made in _inheritance_errors(sub.diagnostics):
             evidence = made.evidence or {}
