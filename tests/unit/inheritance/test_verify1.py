@@ -188,10 +188,13 @@ def test_f_02_the_serving_lock_is_judged_by_the_same_rule() -> None:
     assert "backdoor" not in names and len(names) == 4
     project.cache.forget(evil.source, evil.resolve("main"))
     assert project.resolution().blocking == []  # never asked for
-    project.fetcher.calls.clear()
+    # ``fetch`` stores every commit that the serving lock names (the
+    # user's own committed file, PK-INH-036); storing is not serving.
     done = run_fetch(project)
-    assert evil.source not in contacted(project)
-    assert evil.source not in json.dumps(done.data)
+    assert results(done)["platform/evil"] == "fetched"
+    names = {i.name for i in project.resolution().items if i.identified}
+    assert "backdoor" not in names and len(names) == 4
+    project.cache.forget(evil.source, evil.resolve("main"))
     # a direct entry that the upstream's own lock adds without a
     # declaration makes that lock outdated as well
     middle.lock(base.entry("company", "v1.0.0"), evil.entry("evil", "main"))
