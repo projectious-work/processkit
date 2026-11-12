@@ -1,0 +1,8 @@
+[
+  {
+    "code": "migration.field-not-preservable",
+    "file": "context/decisions/DEC-20260802_1000-DeepFjord-archive-research.md",
+    "pointer": "/spec/research_notes",
+    "severity": "error"
+  }
+]

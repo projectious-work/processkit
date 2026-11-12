@@ -1,0 +1,43 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "ProcessSpecification",
+  "metadata": {
+    "annotations": {
+      "v0.processkit.projectious.work/apiVersion": "\"processkit.projectious.work/v2\"",
+      "v0.processkit.projectious.work/body": "\n# Release process\n\n1. Freeze the branch.\n2. Run the release checks.\n3. Publish.\n",
+      "v0.processkit.projectious.work/metadata/created": "\"2026-07-02T10:00:00+00:00\"",
+      "v0.processkit.projectious.work/metadata/id": "\"ART-20260702_1000-CalmRiver-release-process\"",
+      "v0.processkit.projectious.work/metadata/updated": "\"2026-07-05T08:30:00+00:00\"",
+      "v0.processkit.projectious.work/spec/format": "\"markdown\"",
+      "v0.processkit.projectious.work/spec/produced_at": "\"2026-07-02T10:00:00+00:00\"",
+      "v0.processkit.projectious.work/spec/produced_by": "\"ACTOR-codex\"",
+      "v0.processkit.projectious.work/spec/tags": "[\"release\",\"process\"]"
+    },
+    "labels": {
+      "area": "delivery"
+    },
+    "name": "release-process"
+  },
+  "spec": {
+    "owner": "TEAMMEMBER-thrifty-otter",
+    "stateMachine": {
+      "initial": "published",
+      "states": [
+        {
+          "id": "published",
+          "terminal": true,
+          "title": "Published"
+        }
+      ],
+      "transitions": []
+    },
+    "status": "active",
+    "summary": "How a release is prepared, checked, and published.",
+    "title": "Release process",
+    "triggers": [
+      "Preparing a release"
+    ],
+    "version": "1.2.0",
+    "workItemType": "release"
+  }
+}

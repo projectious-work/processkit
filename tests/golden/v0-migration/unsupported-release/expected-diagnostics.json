@@ -1,0 +1,7 @@
+[
+  {
+    "code": "migration.unsupported-v0-release",
+    "file": "context/.processkit-provenance.toml",
+    "severity": "error"
+  }
+]

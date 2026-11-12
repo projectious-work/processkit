@@ -1,0 +1,32 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Skill",
+  "metadata": {
+    "name": "changelog"
+  },
+  "spec": {
+    "applicability": {
+      "profiles": [
+        "*"
+      ]
+    },
+    "dependencies": [],
+    "inputs": [],
+    "outputs": [],
+    "parts": [
+      {
+        "path": "SKILL.md",
+        "role": "normative"
+      }
+    ],
+    "requiredMcpServers": [],
+    "safetyConstraints": [],
+    "sideEffects": "project-mutating",
+    "summary": "Keep the changelog current with one entry per change.",
+    "title": "Changelog",
+    "triggers": [
+      "Finishing a change"
+    ],
+    "version": "1.0.0"
+  }
+}

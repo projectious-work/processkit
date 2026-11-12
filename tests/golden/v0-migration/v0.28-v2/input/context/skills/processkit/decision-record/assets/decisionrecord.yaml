@@ -1,0 +1,9 @@
+---
+apiVersion: processkit.projectious.work/v2
+kind: DecisionRecord
+metadata:
+  id: DEC-replace-with-id
+spec:
+  title: Replace with the decision
+  state: proposed
+  decision: Replace with what was decided.

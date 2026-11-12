@@ -1,0 +1,42 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "ProcessSpecification",
+  "metadata": {
+    "annotations": {
+      "v0.processkit.projectious.work/apiVersion": "\"processkit.projectious.work/v1\"",
+      "v0.processkit.projectious.work/body": "\n# Release\n\nThe release manager freezes the branch, then publishes.\n",
+      "v0.processkit.projectious.work/metadata/created": "\"2026-04-07T00:00:00Z\"",
+      "v0.processkit.projectious.work/metadata/id": "\"PROC-release\"",
+      "v0.processkit.projectious.work/spec/cadence": "\"weekly\"",
+      "v0.processkit.projectious.work/spec/definition_of_done": "\"The version is tagged and the notes are published.\"",
+      "v0.processkit.projectious.work/spec/roles": "[\"release-manager\"]",
+      "v0.processkit.projectious.work/spec/steps": "[{\"description\":\"Stop merging to the main branch.\",\"name\":\"freeze\",\"role\":\"release-manager\"},{\"description\":\"Tag the version and publish the notes.\",\"name\":\"publish\",\"on_failure\":\"halt\",\"role\":\"release-manager\",\"uses_skill\":\"release-notes\"}]"
+    },
+    "labels": {
+      "area": "delivery"
+    },
+    "name": "release"
+  },
+  "spec": {
+    "owner": "Release managers",
+    "stateMachine": {
+      "initial": "published",
+      "states": [
+        {
+          "id": "published",
+          "terminal": true,
+          "title": "Published"
+        }
+      ],
+      "transitions": []
+    },
+    "status": "active",
+    "summary": "Prepare, check, and publish a version.",
+    "title": "Release",
+    "triggers": [
+      "Publishing a version"
+    ],
+    "version": "1.3.0",
+    "workItemType": "release"
+  }
+}

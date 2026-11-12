@@ -1,0 +1,4 @@
+# skills/
+
+- changelog
+- release-notes
