@@ -410,6 +410,15 @@ class _Fetch:
             first.append((entry.name, need))
         for name, need in sorted(first, key=lambda pair: pair[0]):
             self.expand(name, need, serving)
+        # PK-INH-036: every commit that the serving lock names is
+        # stored, each verified against the serving lock's digest for
+        # its entry, also below an entry that failed. Storing is not
+        # following: such a commit is not expanded, and reads use it
+        # only where the repository on its path declares it.
+        for entry in serving.entries:
+            self.needs.add(entry.source, entry.commit, entry.name, entry.digest)
+        for need in self.needs.pending():
+            self.obtain(need)
         self.finish()
         if self.writes and self.unusable is None:
             for decl in declared:
