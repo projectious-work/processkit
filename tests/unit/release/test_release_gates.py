@@ -309,6 +309,162 @@ def test_v108_a_frozen_version_without_a_digest_file_is_refused(
     assert "spec/cli/v1/FREEZE.sha256 of tag spec/cli/v1 is missing" in found
 
 
+AB, CD = "ab" * 32, "cd" * 32
+INDEX = {
+    "attrs": {"attrs-26.1.0.tar.gz": AB, "attrs-26.1.0-py3-none-any.whl": CD},
+    "h11": {"h11-0.16.0.tar.gz": AB},
+    "jsonschema": {"jsonschema-4.26.0.tar.gz": AB},
+    "hatchling": {"hatchling-1.33.0-py3-none-any.whl": CD},
+    "bandit": {"bandit-1.9.4-py3-none-any.whl": CD},
+}
+
+
+def fake_index(files: dict = INDEX):
+    asked = []
+
+    def index(registry: str, name: str) -> dict[str, str]:
+        asked.append((registry, name))
+        return files[name]
+
+    index.asked = asked
+    return index
+
+
+@pytest.mark.req("PK-SEC-011", "PK-SEC-031")
+def test_v109_locked_digests_that_the_index_has_pass(project: Path) -> None:
+    index = fake_index()
+    result = gates.locked_digests(project, index)
+    assert result.outcome == gates.PASS, result.problems
+    assert result.id == "locked-digests"
+    assert result.evidence == {
+        "registry": "https://pypi.org/simple",
+        "lockedFiles": 3,
+        "requirementDigests": 2,
+        "projects": ["attrs", "bandit", "h11", "hatchling", "jsonschema"],
+    }
+    assert sorted(index.asked) == [
+        ("https://pypi.org/simple", name)
+        for name in result.evidence["projects"]
+    ]
+
+
+@pytest.mark.req("PK-SEC-011", "PK-SEC-031")
+def test_v109_a_false_digest_in_a_lock_copy_is_refused(project: Path) -> None:
+    """PK1-P8 verification round 1, V1-09: one character of one digest
+    of ``uv.lock``, of a file that this platform never installs."""
+    text = (project / "uv.lock").read_text("utf-8")
+    locked = f'h11-0.16.0.tar.gz", hash = "sha256:{AB}"'
+    assert text.count(locked) == 1
+    false = "0" + AB[1:]
+    write(project, "uv.lock", text.replace(locked, locked.replace(AB, false)))
+    commit(project, "a false digest")
+    # Every gate that existed passes: the digest is well-formed.
+    assert gates.immutable_inputs(project).outcome == gates.PASS
+    found = problems(gates.locked_digests(project, fake_index()))
+    assert found == (
+        f"uv.lock: h11 0.16.0: h11-0.16.0.tar.gz is locked with sha256 "
+        f"{false}; the index has {AB}"
+    )
+
+
+@pytest.mark.req("PK-SEC-011")
+def test_v109_a_locked_file_that_the_index_lacks_is_refused(
+    project: Path,
+) -> None:
+    files = {**INDEX, "attrs": {"attrs-26.1.0-py3-none-any.whl": CD}}
+    found = problems(gates.locked_digests(project, fake_index(files)))
+    assert found == (
+        "uv.lock: attrs 26.1.0: the index does not list attrs-26.1.0.tar.gz"
+    )
+
+
+@pytest.mark.req("PK-SEC-011")
+@pytest.mark.parametrize(
+    "name",
+    [
+        "tools/release/build-constraints.txt",
+        "tools/release/tools-requirements.txt",
+    ],
+)
+def test_v109_a_false_digest_in_a_requirements_file_is_refused(
+    project: Path, name: str
+) -> None:
+    text = (project / name).read_text("utf-8")
+    write(project, name, text.replace(CD, "ef" * 32))
+    found = problems(gates.locked_digests(project, fake_index()))
+    assert (
+        f"{name}: " in found and "is a digest of no file of the index" in found
+    )
+    assert "ef" * 32 in found
+
+
+@pytest.mark.req("PK-SEC-011")
+@pytest.mark.parametrize(
+    "error", [OSError("no route"), ValueError("no JSON"), KeyError("files")]
+)
+def test_v109_an_index_that_cannot_be_read_fails_closed(
+    project: Path, error: Exception
+) -> None:
+    def index(registry: str, name: str) -> dict[str, str]:
+        if name == "h11":
+            raise error
+        return INDEX[name]
+
+    found = problems(gates.locked_digests(project, index))
+    assert "h11: the index https://pypi.org/simple cannot be read" in found
+    assert "the locked digests of h11 are not verified" in found
+
+
+@pytest.mark.req("PK-SEC-011")
+def test_v109_an_unreadable_lock_fails_closed(project: Path) -> None:
+    write(project, "uv.lock", "version = \n")
+    run = build.Build(project, "3.12")
+    run.check_lock_digests(fake_index())
+    assert [(g.id, g.outcome) for g in run.gates] == [
+        ("locked-digests", gates.FAIL)
+    ]
+    (project / "uv.lock").unlink()
+    run = build.Build(project, "3.12")
+    run.check_lock_digests(fake_index())
+    assert run.ok is False
+
+
+@pytest.mark.req("PK-SEC-011")
+def test_v109_the_index_reader_asks_for_digests_over_https(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import io
+    import urllib.request
+
+    seen = []
+    body = {
+        "files": [
+            {"filename": "a-1.tar.gz", "hashes": {"sha256": AB}},
+            {"filename": "a-1-py3-none-any.whl", "hashes": {"md5": "x"}},
+        ]
+    }
+
+    def opened(request, timeout):
+        seen.append((request.full_url, request.get_header("Accept"), timeout))
+        return io.BytesIO(json.dumps(body).encode())
+
+    monkeypatch.setattr(urllib.request, "urlopen", opened)
+    assert gates.index_files("https://pypi.org/simple", "a") == {
+        "a-1.tar.gz": AB
+    }
+    assert seen == [
+        (
+            "https://pypi.org/simple/a/",
+            "application/vnd.pypi.simple.v1+json",
+            gates.INDEX_SECONDS,
+        )
+    ]
+    with pytest.raises(ValueError):
+        gates.index_files("http://pypi.org/simple", "a")
+    with pytest.raises(ValueError):
+        gates.index_files("https://pypi.org/simple", "../a")
+
+
 @pytest.mark.req("PK-OUT-005")
 def test_a_version_mismatch_is_refused(project: Path) -> None:
     assert gates.version_consistency(project).outcome == gates.PASS

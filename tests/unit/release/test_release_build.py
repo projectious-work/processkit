@@ -359,3 +359,62 @@ def test_v108_a_checkout_without_the_freeze_tags_builds_nothing(
     (gate,) = [g for g in record["gates"] if g["id"] == "spec-freeze"]
     assert len(gate["problems"]) == 9
     assert all("is missing in this repository" in p for p in gate["problems"])
+
+
+@pytest.mark.req("PK-SEC-011", "PK-SEC-031")
+def test_v109_a_false_digest_in_the_lock_builds_nothing(
+    source: Path, tmp_path: Path
+) -> None:
+    """PK1-P8 verification round 1, V1-09: one character of the
+    digest of the source distribution of ``pyyaml``, a file that no
+    environment of the build installs. Every source gate passes; the
+    comparison with the index fails, and nothing is built, so no bill
+    of materials and no export carries the digest."""
+    import tomllib
+
+    lock = tomllib.loads((source / "uv.lock").read_text("utf-8"))
+    (package,) = [p for p in lock["package"] if p["name"] == "pyyaml"]
+    digest = package["sdist"]["hash"].removeprefix("sha256:")
+    false = ("0" if digest[0] != "0" else "1") + digest[1:]
+    clone = variant(source, tmp_path, "uv.lock", digest, false)
+    run = build.Build(clone, "3.12")
+    assert run.check_source() is True
+    code, target = build.run(clone, tmp_path / "out", "3.12")
+    assert code == 1 and target is not None
+    assert failed_gates(target) == {"locked-digests"}
+    record = json.loads((target / "build-record.json").read_text("utf-8"))
+    (gate,) = [g for g in record["gates"] if g["id"] == "locked-digests"]
+    assert gate["problems"] == [
+        f"uv.lock: pyyaml {package['version']}: pyyaml-{package['version']}"
+        f".tar.gz is locked with sha256 {false}; the index has {digest}"
+    ]
+
+
+@pytest.mark.req("PK-SEC-011")
+def test_v109_a_false_digest_of_an_installed_file_stops_the_install(
+    built: tuple[Path, dict], tmp_path: Path
+) -> None:
+    """The artifact environments install with ``--require-hashes`` and
+    the hashed export: a constraint whose digests are all false for a
+    package that is installed creates no environment."""
+    import re
+
+    target, _ = built
+    copy = tmp_path / "artifacts"
+    shutil.copytree(target, copy)
+    found = artifact_env.find_artifacts(copy)
+    text = found["constraints"].read_text("utf-8")
+    block = re.search(r"^attrs==.*?(?=^\S)", text, re.MULTILINE | re.DOTALL)
+    assert block is not None
+    false = re.sub(
+        r"sha256:[0-9a-f]",
+        lambda m: "sha256:" + "f0"[m[0][-1] == "f"],
+        block[0],
+    )
+    constraints = tmp_path / "constraints.txt"
+    constraints.write_text(text.replace(block[0], false), encoding="utf-8")
+    with pytest.raises(artifact_env.ArtifactError) as caught:
+        artifact_env.create(
+            "3.12", "base", tmp_path / "envs", found["wheel"], constraints
+        )
+    assert "attrs" in str(caught.value) and "hash" in str(caught.value).lower()

@@ -17,8 +17,11 @@ import subprocess
 import sys
 import tarfile
 import tomllib
+import urllib.parse
+import urllib.request
 import zipfile
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePosixPath
 
@@ -119,6 +122,8 @@ _PIN = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]*)==([A-Za-z0-9.!+_-]+)")
 _PEP440 = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:(a|b|rc)(\d+))?(?:\.dev(\d+))?")
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _HEX40 = re.compile(r"[0-9a-f]{40}")
+_PROJECT = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+INDEX_SECONDS = 60
 _FREEZE_TAG = re.compile(r"spec/[a-z0-9][a-z0-9-]*/v[0-9]+")
 
 
@@ -369,6 +374,135 @@ def immutable_inputs(repo: Path) -> Gate:
         "toolRequirementsSha256": _digest_or_none(repo / TOOLS_REQUIREMENTS),
     }
     return gate("immutable-inputs", "PK-SEC-011", problems, evidence)
+
+
+def index_files(registry: str, name: str) -> dict[str, str]:
+    """File name and SHA-256 of every file that a package index lists
+    for a project (the JSON form of the simple repository API, PEP
+    691). Raises ``OSError`` or ``ValueError`` when it cannot."""
+    if not registry.startswith("https://"):
+        raise ValueError(f"the index {registry} is not an https URL")
+    if not _PROJECT.fullmatch(name):
+        raise ValueError(f"{name!r} is no normalized project name")
+    request = urllib.request.Request(  # noqa: S310 - https only, see above
+        f"{registry.rstrip('/')}/{name}/",
+        headers={
+            "Accept": "application/vnd.pypi.simple.v1+json",
+            "User-Agent": "processkit-release-build",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=INDEX_SECONDS) as answer:  # noqa: S310
+        listing = json.load(answer)
+    return {
+        item["filename"]: item["hashes"]["sha256"]
+        for item in listing["files"]
+        if "sha256" in item.get("hashes", {})
+    }
+
+
+def _wanted_digests(repo: Path) -> tuple[dict, dict, list[str]]:
+    """What the committed inputs claim: per project the files of
+    ``uv.lock`` with their digests, and the digests of the hashed
+    requirement files."""
+    problems: list[str] = []
+    project = normalize(_toml(repo / "pyproject.toml")["project"]["name"])
+    locked: dict[str, list[tuple[str, str, str]]] = {}
+    for package in _toml(repo / "uv.lock").get("package", []):
+        name = normalize(package["name"])
+        if name == project:
+            continue
+        label = f"{package['name']} {package.get('version', '')}".strip()
+        files = list(package.get("wheels", []))
+        if "sdist" in package:
+            files.append(package["sdist"])
+        for item in files:
+            digest = str(item.get("hash", ""))
+            file_name = PurePosixPath(
+                urllib.parse.urlsplit(str(item.get("url", ""))).path
+            ).name
+            if not digest.startswith("sha256:") or not file_name:
+                problems.append(
+                    f"uv.lock: {label}: a file has no URL or no sha256 hash"
+                )
+                continue
+            locked.setdefault(name, []).append(
+                (label, file_name, digest.removeprefix("sha256:"))
+            )
+    required: dict[str, list[tuple[str, str]]] = {}
+    for file in (BUILD_CONSTRAINTS, TOOLS_REQUIREMENTS):
+        path = repo / file
+        if not path.is_file():
+            problems.append(f"{file} is missing")
+            continue
+        entries, _ = parse_requirements(path.read_text("utf-8"))
+        for name, entry in sorted(entries.items()):
+            for digest in entry["hashes"]:
+                label = f"{file}: {name} {entry['version']}"
+                required.setdefault(name, []).append((label, digest))
+    return locked, required, problems
+
+
+def locked_digests(
+    repo: Path,
+    index: Callable[[str, str], Mapping[str, str]] = index_files,
+) -> Gate:
+    """Every locked digest is the digest the index has for that file.
+
+    ``immutable-inputs`` proves that digests exist. An installer
+    checks the digest of each file it downloads, so a false digest of
+    an installed file fails the build and the artifact environments
+    (``--require-hashes``). The digests of the files that this
+    platform never installs (source distributions, wheels of other
+    platforms) would pass unchecked into the bill of materials and
+    the hashed exports (PK1-P8 verification round 1, V1-09). Here
+    every file of ``uv.lock`` and every digest of the hashed
+    requirement files is compared with the index. An index that
+    cannot be read proves nothing: the gate fails.
+    """
+    locked, required, problems = _wanted_digests(repo)
+    (registry,) = sorted(REGISTRIES)
+    names = sorted(set(locked) | set(required))
+
+    def ask(name: str) -> Mapping[str, str] | str:
+        try:
+            return dict(index(registry, name))
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            return f"{type(error).__name__}: {error}"[:200]
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        answers = dict(zip(names, pool.map(ask, names), strict=True))
+    for name in names:
+        listed = answers[name]
+        if isinstance(listed, str):
+            problems.append(
+                f"{name}: the index {registry} cannot be read ({listed}); "
+                f"the locked digests of {name} are not verified"
+            )
+            continue
+        for label, file_name, digest in locked.get(name, []):
+            if file_name not in listed:
+                problems.append(
+                    f"uv.lock: {label}: the index does not list {file_name}"
+                )
+            elif listed[file_name] != digest:
+                problems.append(
+                    f"uv.lock: {label}: {file_name} is locked with sha256 "
+                    f"{digest}; the index has {listed[file_name]}"
+                )
+        known = set(listed.values())
+        for label, digest in required.get(name, []):
+            if digest not in known:
+                problems.append(
+                    f"{label}: sha256 {digest} is a digest of no file of "
+                    "the index"
+                )
+    evidence = {
+        "registry": registry,
+        "lockedFiles": sum(len(files) for files in locked.values()),
+        "requirementDigests": sum(len(found) for found in required.values()),
+        "projects": names,
+    }
+    return gate("locked-digests", "PK-SEC-011", problems, evidence)
 
 
 def _digest_or_none(path: Path) -> str | None:
