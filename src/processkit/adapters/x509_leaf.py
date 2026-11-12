@@ -18,11 +18,15 @@ from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 from processkit.core.ports import CaFacts, CrlFacts, LeafFacts
 
-# The library reports a subject attribute outside its length rules
-# as a warning with a source path. The warning is caught here, so
-# that the leaf is refused as unreadable and nothing is printed
-# (verification round 1, V-06). The warning filters are process
-# state: one leaf is read at a time.
+# The library reports what it finds unusual in a certificate (a
+# subject attribute outside its own length rules, a serial number
+# that is not positive) as a warning with a source path. A warning
+# decides nothing here: the certificate was verified by the TLS
+# library, and the bounds of an identifier are those of the contract,
+# applied by the authenticator. The warnings are discarded, so that
+# no library text reaches the log (verification round 1, V-06; round
+# 2, V-06a). The warning filters are process state: one leaf is read
+# at a time.
 _WARNINGS = threading.Lock()
 
 _CRL = re.compile(
@@ -42,12 +46,9 @@ class CryptographyCertificates:
     """The ``CertificateReader`` port."""
 
     def leaf(self, der: bytes) -> LeafFacts | None:
-        with _WARNINGS, warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            facts = self._leaf(der)
-        if any(made.filename == __file__ for made in caught):
-            return None
-        return facts
+        with _WARNINGS, warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            return self._leaf(der)
 
     @staticmethod
     def _leaf(der: bytes) -> LeafFacts | None:
@@ -102,10 +103,18 @@ class CryptographyCertificates:
             except Exception:  # noqa: BLE001 - one typed failure
                 raise ValueError("no revocation list") from None
             update = made.next_update_utc
+            try:
+                made.extensions.get_extension_for_class(x509.DeltaCRLIndicator)
+                delta = True
+            except x509.ExtensionNotFound:
+                delta = False
+            except Exception:  # noqa: BLE001 - one typed failure
+                raise ValueError("no revocation list") from None
             out.append(
                 CrlFacts(
                     issuer=made.issuer.public_bytes(),
                     next_update=update.timestamp() if update else None,
+                    delta=delta,
                 )
             )
         return tuple(out)

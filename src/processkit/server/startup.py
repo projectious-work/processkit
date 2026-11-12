@@ -235,7 +235,26 @@ def check(
     warnings: list[tuple[str, str]] = []
     lists = parsed.get("auth.x509.revocation-list")
     if lists is not None:
+        # The TLS library applies one full list per issuer: with a
+        # delta list, or with two lists of one issuer, a certificate
+        # that one of them revokes could pass. Such a file is refused,
+        # so that every list of the file is one that is applied
+        # (verification round 2, W-03 and W-03a).
+        if any(made.delta for made in lists):
+            return _unusable(
+                "auth.x509.revocation-list",
+                settings.revocation_list or "",
+                "it holds a delta revocation list; give one full list "
+                "for each CA",
+            )
         issuers = {made.issuer for made in lists}
+        if len(issuers) != len(lists):
+            return _unusable(
+                "auth.x509.revocation-list",
+                settings.revocation_list or "",
+                "it holds more than one revocation list for one CA; "
+                "give one full list for each CA",
+            )
         for fact in (*x509, *proxy):
             # A CA without a list would make every one of its
             # certificates fail the handshake (review F-09).

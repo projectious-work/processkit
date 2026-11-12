@@ -448,10 +448,12 @@ class CaFacts:
 
 @dataclass(frozen=True)
 class CrlFacts:
-    """One revocation list: the issuer name and the next update."""
+    """One revocation list: the issuer name, the next update, and
+    whether it is a delta list (it carries a delta indicator)."""
 
     issuer: bytes
     next_update: float | None
+    delta: bool = False
 
 
 class CertificateReader(Protocol):

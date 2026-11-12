@@ -767,38 +767,101 @@ def test_v_01_two_levels_of_intermediates(server, tmp_path) -> None:
     assert missing.causes == ["revocation-list-missing"]
 
 
+@pytest.mark.req("PK-ACC-014", "PK-ACC-038")
+def test_w_03a_one_full_list_per_ca_revokes_at_every_level(
+    server, tmp_path
+) -> None:
+    """Verification round 2, W-03a, the positive case: root,
+    two intermediates, leaf; one full list for each CA. A revoked
+    leaf and an intermediate revoked by the root's list fail the
+    handshake with reason ``revoked``; nothing revoked is served."""
+    first = identity.Authority("processkit policy CA 3", parent=CA)
+    second = identity.Authority("processkit issuing CA 3", parent=first)
+    leaf = second.chain(second.client("ci-bot", "ops"), first)
+    other = second.chain(second.client("build-bot", "ops"), first)
+    cases = {
+        "leaf": (
+            CA.revocation_list(),
+            first.revocation_list(),
+            second.revocation_list(leaf),
+        ),
+        "intermediate": (
+            CA.revocation_list(first),
+            first.revocation_list(),
+            second.revocation_list(),
+        ),
+    }
+    for label, lists in cases.items():
+        loop = server(revocation_list=_lists(tmp_path, f"w3-{label}", *lists))
+        assert talk(loop.port, client_context(leaf, tmp_path))[0] is None
+        loop.wait(1)
+        assert loop.results[0] == tls.Refused("revoked"), label
+        assert loop.reasons == ["revoked"], label
+    served = server(
+        revocation_list=_lists(tmp_path, "w3-leaf-2", *cases["leaf"])
+    )
+    assert talk(served.port, client_context(other, tmp_path))[0] == b"ok"
+
+
 @pytest.mark.req("PK-ACC-016", "PK-SEC-022")
-def test_v_06_an_odd_subject_is_refused_without_a_library_warning(
+def test_v_06_no_library_warning_decides_or_is_printed(
     server, tmp_path, recwarn
 ) -> None:
-    """A subject attribute outside the library's length rules: the
-    leaf is refused as untrusted with a cause, and no warning text or
-    source path is produced."""
+    """Verification round 1, V-06, and round 2, V-06a: a certificate
+    that makes the library warn (a subject attribute outside the
+    library's length rules, a serial number that is not positive) is
+    read like any other. The bounds of an identifier are the
+    contract's (1 to 256 characters), applied by the authenticator;
+    no warning text or source path is produced."""
     from cryptography import x509 as crypto
     from cryptography.x509.oid import NameOID
 
-    long_name = crypto.Name(
-        [
-            crypto.NameAttribute(
-                NameOID.COMMON_NAME, "u" * 100, _validate=False
-            ),
-            crypto.NameAttribute(NameOID.ORGANIZATION_NAME, "ops"),
-        ]
-    )
-    odd = CA.issue(long_name)
+    def named(*parts) -> identity.Issued:
+        return CA.issue(
+            crypto.Name(
+                [
+                    crypto.NameAttribute(oid, value, _validate=False)
+                    for oid, value in parts
+                ]
+            )
+        )
+
     recwarn.clear()
-    assert READER.leaf(odd.der) is None
+    for length in (0, 1, 64, 65, 100, 256, 300):
+        odd = named(
+            (NameOID.COMMON_NAME, "u" * length),
+            (NameOID.ORGANIZATION_NAME, "ops"),
+        )
+        facts = READER.leaf(odd.der)
+        assert facts is not None, length
+        assert facts.common_names == ("u" * length,)
+        assert facts.organizations == ("ops",)
+    country = named(
+        (NameOID.COUNTRY_NAME, "USA"), (NameOID.COMMON_NAME, "ci-bot")
+    )
+    assert READER.leaf(country.der).common_names == ("ci-bot",)
+    # A negative serial number (the bytes of a certificate, changed:
+    # the reader verifies nothing).
+    plain = CA.client("ci-bot", "ops")
+    width = (plain.serial.bit_length() + 8) // 8
+    encoded = plain.serial.to_bytes(width, "big")
+    at = plain.der.index(encoded)
+    first = 0x80 if encoded[0] == 0 else encoded[0] | 0x80
+    negative = plain.der[:at] + bytes([first]) + plain.der[at + 1 :]
+    assert READER.leaf(negative).common_names == ("ci-bot",)
+    # Over TLS: a 100-character CN and a three-letter country pass
+    # the handshake like any trusted certificate.
     loop = server()
-    assert talk(loop.port, client_context(odd, tmp_path))[0] is None
-    loop.wait(1)
-    assert loop.results[0] == tls.Refused("untrusted")
-    assert loop.causes == ["subject-not-readable"]
+    long_name = named(
+        (NameOID.COMMON_NAME, "u" * 100), (NameOID.ORGANIZATION_NAME, "ops")
+    )
+    for issued in (long_name, country):
+        assert talk(loop.port, client_context(issued, tmp_path))[0] == b"ok"
+    assert loop.causes == []
+    # The test's own subjects warn when they are built; nothing comes
+    # from the reader or the server.
     assert not [
         made
         for made in recwarn.list
-        if "Attribute" in str(made.message) or "x509_leaf" in made.filename
+        if "processkit" in made.filename and "/tests/" not in made.filename
     ]
-    # An ordinary certificate is unaffected.
-    assert READER.leaf(CA.client("ci-bot", "ops").der).common_names == (
-        "ci-bot",
-    )
