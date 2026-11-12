@@ -121,6 +121,7 @@ def run(
         build,
         ctx.clock.now(),
         tls.HAS_VERIFIED_CHAIN,
+        tls.trusted_certificates,
     )
     if isinstance(prepared, startup.Failure):
         return _refuse(

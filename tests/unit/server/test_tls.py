@@ -265,13 +265,18 @@ def test_bundle_membership(server, tmp_path) -> None:
     same.wait(1)
     peer = same.results[0].peer
     assert (peer.in_x509_bundle, peer.in_proxy_bundle) == (True, True)
-    # With neither listed every presented certificate fails.
+    # With neither listed no certificate is requested: a client that
+    # has one configured connects and is no certificate principal
+    # (delta review DR-09).
     none = server(authenticators=("oidc",))
+    assert none.context.verify_mode == ssl.CERT_NONE
     reply, _ = talk(none.port, client_context(CA.client("ci-bot"), tmp_path))
-    assert reply is None
-    none.wait(1)
-    assert none.results[0].reason == "untrusted"
-    assert talk(none.port, client_context())[0] == b"ok"
+    assert reply == b"ok"
+    stranger = OTHER.client("anyone")
+    assert talk(none.port, client_context(stranger, tmp_path))[0] == b"ok"
+    none.wait(2)
+    assert [found.peer for found in none.results] == [None, None]
+    assert none.reasons == []
 
 
 @pytest.mark.req("PK-ACC-038", "PK-ACC-039")
@@ -533,3 +538,96 @@ def test_the_rule_follows_links_and_ignores_the_directory(tmp_path) -> None:
     assert fs.lstat(str(link)).kind == LINK
     assert credfile.refused(None) is None
     assert credfile.refused(fs.stat(str(tmp_path))) is None
+
+
+@pytest.mark.req("PK-ACC-014", "PK-ACC-038", "PK-ACC-039")
+def test_dr_01_a_ca_in_the_revocation_file_never_authenticates(
+    server, tmp_path
+) -> None:
+    """Delta review DR-01. The TLS library trusts a certificate that
+    sits in the revocation-list file; the start-up checks refuse such
+    a file, and the count of trusted certificates catches any loader
+    that adds an anchor."""
+    from fakes import MemoryFS
+    from processkit.adapters.fs_local import LocalFileSystem
+    from processkit.server import startup
+
+    clean = tmp_path / "clean-crl.pem"
+    clean.write_bytes(CA.revocation_list())
+    mixed = tmp_path / "mixed-crl.pem"
+    mixed.write_bytes(
+        CA.revocation_list() + OTHER.revocation_list() + OTHER.pem
+    )
+    good = tls.build_context(material(tmp_path, revocation_list=str(clean)))
+    assert tls.trusted_certificates(good) == 1
+    assert tls.trusted_certificates(tls.build_context(material(tmp_path))) == 1
+    oidc_only = material(tmp_path, authenticators=("oidc",))
+    assert tls.trusted_certificates(tls.build_context(oidc_only)) == 0
+    # The hazard itself: the library would trust the extra CA.
+    poisoned = tls.build_context(material(tmp_path, revocation_list=str(mixed)))
+    assert tls.trusted_certificates(poisoned) == 2
+
+    def check(settings, **more):
+        def build(given):
+            try:
+                return tls.build_context(given)
+            except tls.TlsSetupError as failure:
+                raise startup.Unusable(
+                    failure.key, failure.path, failure.reason
+                ) from None
+
+        return startup.check(
+            settings,
+            more.get("fs") or LocalFileSystem(),
+            READER,
+            build,
+            time.time(),
+            tls.HAS_VERIFIED_CHAIN,
+            tls.trusted_certificates,
+        )
+
+    for names in (("x509",), ("trusted-proxy",)):
+        settings = material(
+            tmp_path,
+            authenticators=names,
+            revocation_list=str(mixed),
+            proxy_bundle=str(tmp_path / "ca.pem"),
+            proxy_names=("proxy-p",),
+        )
+        refused = check(settings)
+        assert isinstance(refused, startup.Failure)
+        assert refused.code == "access.file-unusable"
+        assert refused.evidence["key"] == "auth.x509.revocation-list"
+        assert refused.facts["reason"] == startup.NOT_ONLY_LISTS
+    accepted = check(material(tmp_path, revocation_list=str(clean)))
+    assert isinstance(accepted, startup.Prepared)
+    # A file that changes between the check and the load (the checks
+    # read the clean bytes, the library the mixed file) is caught by
+    # the count of trusted certificates.
+    stale_view = MemoryFS("/")
+    real = LocalFileSystem()
+    settings = material(tmp_path, revocation_list=str(mixed))
+    for path in (
+        settings.certificate,
+        settings.private_key,
+        settings.x509_bundle,
+    ):
+        stale_view.put(path, real.read_bytes(path, 1 << 20))
+    stale_view.modes[settings.private_key] = 0o100600
+    stale_view.put(str(mixed), clean.read_bytes())
+    raced = check(settings, fs=stale_view)
+    assert isinstance(raced, startup.Failure)
+    assert raced.facts["reason"] == startup.ANCHORS
+    assert raced.evidence["key"] == "auth.x509.revocation-list"
+    # The same for a bundle the library reads differently.
+    bundle_view = MemoryFS("/")
+    two = tmp_path / "two.pem"
+    two.write_bytes(CA.pem + OTHER.pem)
+    settings = material(tmp_path, x509_bundle=str(two))
+    for path in (settings.certificate, settings.private_key):
+        bundle_view.put(path, real.read_bytes(path, 1 << 20))
+    bundle_view.modes[settings.private_key] = 0o100600
+    bundle_view.put(str(two), CA.pem)
+    raced = check(settings, fs=bundle_view)
+    assert isinstance(raced, startup.Failure)
+    assert raced.evidence["key"] == "auth.x509.ca-bundle"

@@ -86,7 +86,11 @@ def build_context(settings: ServerSettings) -> ssl.SSLContext:
         context.load_cert_chain(certificate, key, password=_no_password)
     except (ssl.SSLError, OSError, ValueError):
         raise TlsSetupError("tls.private-key", key, "unusable") from None
-    context.verify_mode = ssl.CERT_OPTIONAL
+    # A certificate is requested only when a certificate
+    # authenticator is listed; otherwise none is an authentication
+    # input and none is asked for (delta review DR-09).
+    wanted = settings.has(X509) or settings.has(PROXY)
+    context.verify_mode = ssl.CERT_OPTIONAL if wanted else ssl.CERT_NONE
     flags = ssl.VERIFY_X509_TRUSTED_FIRST
     bundles = []
     if settings.has(X509):
@@ -101,7 +105,10 @@ def build_context(settings: ServerSettings) -> ssl.SSLContext:
         except (ssl.SSLError, OSError, ValueError):
             raise TlsSetupError(name, path, "unusable") from None
     if settings.revocation_list:
-        # Applies to every presented certificate (review F-09).
+        # Applies to every presented certificate (review F-09). The
+        # library would also trust a certificate found in this file:
+        # start-up refuses a file that holds anything but lists and
+        # counts the trusted certificates afterwards (DR-01).
         try:
             context.load_verify_locations(cafile=settings.revocation_list)
         except (ssl.SSLError, OSError, ValueError):
@@ -114,6 +121,13 @@ def build_context(settings: ServerSettings) -> ssl.SSLContext:
     # Set as a whole, so that every Python version verifies alike.
     context.verify_flags = flags
     return context
+
+
+def trusted_certificates(context: ssl.SSLContext) -> int:
+    """How many certificates the context trusts for the verification
+    of client certificates. Start-up compares it with the CA bundles:
+    no other file may add a trust anchor (delta review DR-01)."""
+    return int(context.cert_store_stats()["x509"])
 
 
 @dataclass(frozen=True)
