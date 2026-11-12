@@ -23,6 +23,7 @@ from fakes.mcpclient import REPO, Client
 from processkit.cli.main import main
 
 GUIDE = REPO / "docs" / "guide"
+README = REPO / "README.md"
 EXAMPLE = REPO / "examples" / "ticket-handling"
 PROCESS = "context/processes/ticket-handling.json"
 TASK = "write a commit message"
@@ -812,3 +813,72 @@ def test_install_page_matches_the_program(empty: Path) -> None:
     listed = re.search(r"It holds (.*?)\.\n", where, re.S).group(1)
     for name in re.findall(r"`([^`]+)`", listed):
         assert (data / name.rstrip("/")).exists(), name
+
+
+# --- repository landing page ------------------------------------------------
+
+
+def test_readme_states_the_support_status_before_anything_else() -> None:
+    text = README.read_text("utf-8")
+    note = text.index("**Status and support**")
+    assert note < text.index("## What it is") < text.index("## Install")
+    status = text[note : text.index("## What it is")]
+    for fact in (
+        "**v0.x is the supported, stable release line.**",
+        "`lts/v0`",
+        "**v1 is a prerelease under development**",
+        "**Nothing of v1 is published**",
+    ):
+        assert fact in " ".join(status.replace(">", " ").split()), fact
+    order = [
+        "## What it is",
+        "## Install",
+        "## Quick start",
+        "## Workflows",
+        "## Compatibility and limitations",
+        "## Version lines",
+        "## Documentation map",
+        "## Development",
+        "## Support and security",
+    ]
+    positions = [text.index(heading) for heading in order]
+    assert positions == sorted(positions)
+    for name in ("SECURITY.md", "MAINTENANCE.md"):
+        policy = (REPO / name).read_text("utf-8")
+        assert "`lts/v0`" in policy and "upported" in policy
+        assert "nothing is published" in policy.lower().replace("\n", " ")
+
+
+def test_readme_quick_start_and_transcript_are_real(empty: Path) -> None:
+    text = README.read_text("utf-8")
+    quick = section(text, "## Quick start")
+    commands = [
+        line.split()[1:]
+        for line in fences(quick, "sh")[0].splitlines()
+        if line.startswith("processkit ")
+    ]
+    assert [argv[0] for argv in commands] == [
+        "init",
+        "create",
+        "validate",
+        "get",
+    ]
+    output = ""
+    for argv in commands:
+        done = run(*argv, cwd=empty)
+        assert done.code == 0, done.err
+        output += done.out
+    expected = fences(quick, "text")[0]
+    assert output.endswith(expected)
+    version = run("version", cwd=empty)
+    install = section(text, "## Install")
+    for key in ("release: ", "sourceCommit: "):
+        assert key in version.out and key in install
+    # The transcript under "What it looks like" is the quick start page.
+    transcript = fences(section(text, "## What it looks like"), "text")[0]
+    guide = page("quick-start.md")
+    for line in transcript.splitlines():
+        if line and not line.startswith("$ "):
+            assert line in guide, line
+        elif line:
+            assert line[2:] in guide, line

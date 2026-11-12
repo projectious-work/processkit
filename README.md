@@ -4,9 +4,10 @@
 
 # processkit
 
-**A provider-neutral process and project-memory layer for agentic software projects.**
+**Governance content for AI agents: written as files in Git, validated, and served over MCP.**
 
-[![Status: alpha project](https://img.shields.io/badge/status-alpha%20project-1d3352)](MAINTENANCE.md)
+[![v0.x: supported](https://img.shields.io/badge/v0.x-supported-1d3352)](MAINTENANCE.md)
+[![v1: prerelease, not published](https://img.shields.io/badge/v1-prerelease%2C%20not%20published-E05232)](docs/guide/README.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1d3352)](LICENSE)
 [![Docs](https://img.shields.io/badge/docs-projectious--work.github.io-1d3352)](https://projectious-work.github.io/processkit/)
 
@@ -14,532 +15,275 @@
 
 ---
 
-> [!NOTE]
-> **Maturity:** alpha project — active development.
+> [!IMPORTANT]
+> **Status and support**
 >
-> The maintained v0.x line is the supported/default release. The independent
-> The agent-native context and workflow layer for durable, governed project
-> operations.
-> as an exact-pin preview, but contracts may change between prereleases.
-> Linux ARM64 GNU is the only native v1 target currently published. See
-> [MAINTENANCE.md](MAINTENANCE.md) and [SECURITY.md](SECURITY.md).
+> - **v0.x is the supported, stable release line.** It lives on the
+>   branch [`lts/v0`](https://github.com/projectious-work/processkit/tree/lts/v0)
+>   and is documented at
+>   <https://projectious-work.github.io/processkit/>. Use v0.x for real
+>   work.
+> - **v1 is a prerelease under development** on the `1.0.0-beta.1`
+>   line. **Nothing of v1 is published**: no package, no release
+>   artifact, no signature. It is a new product with new contracts, not
+>   an update of v0.
+> - This README describes v1 as it is built on this branch, so that
+>   people can try it and review it. Every v1 section is prerelease
+>   documentation. It does not replace the v0 documentation.
+> - v1 was run on Linux arm64 only. macOS and Linux on x86_64 are not
+>   verified; Windows is not supported.
 >
-> The released line is `v0.x`. Documentation for the two lines is published
-> separately: the [v0.x docs](https://projectious-work.github.io/processkit/)
-> are the default, and the
-> [v1.x preview](https://projectious-work.github.io/processkit/v1.x/) tracks
-> this branch.
->
-> The current v1 release is `v1.0.0-alpha.5`. Its published native executable
-> supports Linux ARM64 GNU only.
->
-> The [v1 specifications](docs/v1/README.md) under [`spec/`](spec/) are
-> frozen (#212). A new implementation against them is in development in
-> `src/processkit` (roadmap phases PK1-P1 and PK1-P2; see "v1 command-line
-> interface (pre-release)" below). Until it is released, the alpha.5
-> contracts documented below remain those of the published preview.
+> Details: [MAINTENANCE.md](MAINTENANCE.md), [SECURITY.md](SECURITY.md).
 
 ---
 
-## What this is
+## What it is
 
-AI coding agents are good at writing code and bad at remembering why. Ask one to
-resume work after a context reset and it re-derives decisions that were already
-made, re-opens questions that were already settled, and writes its findings into
-whatever scratch file it invented that session.
+An organization has rules, procedures, and tools that its AI agents
+must know. Today they live in instruction files, one set per harness
+and per repository, and they drift apart. Nobody can say which rule an
+agent actually received, or why.
 
-processkit gives coding agents a shared, versioned project state they can read
-and change through validated tools. Work, decisions, migrations, and audit
-events remain explicit instead of disappearing into prompts, scratch files,
-or provider-specific conventions.
+processkit v1 is a provider-neutral context framework for the people
+who own that content: platform and engineering leads, and the agents
+that work for them. You write standards, skills, process
+specifications, MCP server entries, and decision records as files in a
+Git repository. processkit validates them against a published ontology
+and schemas, composes them across company, team, and project
+repositories, and serves the part that applies to a task to any agent
+over the Model Context Protocol (MCP).
 
-## What this is not
+processkit ships the ontology, the schemas, the templates, validation,
+composition, and serving. It ships no organization's content. It does
+not run models, does not store tickets or other instances, does not
+execute skills, and does not manage identities.
 
-- Not a harness, and not a replacement for one. processkit gives any harness the
-  same process surface; it does not run models or manage conversations.
-- Not stable yet. Pre-1.0 means contracts can change between prereleases.
-- Not a dependency on aibox. aibox can install and wire processkit for you, but
-  processkit is the standalone source of the schemas, skills, packages, and MCP
-  runtime.
-
-## See the process, not just the prompt
-
-A minimal processkit workflow creates a typed WorkItem, moves it through a
-validated state transition, and reads back the resulting state and event:
+## What it looks like
 
 ```text
-create_workitem(
-  title="Add release verification",
-  type="story",
-  priority="high"
-)
-transition_workitem(id="<returned-id>", to_state="in-progress")
-get_workitem(id="<returned-id>")
-events_for_subject(subject="<returned-id>")
+$ processkit validate
+valid Standard/root/commit-messages
+outcome: valid
+
+$ processkit get context --task "write a commit message"
+NAME             NAMESPACE  KIND      TRUST        BASIS
+commit-messages  root       Standard  instruction  trigger commit, trigger commit message
 ```
 
-These are MCP tool calls, so the same workflow is available to any configured
-MCP client. Invalid transitions are rejected before the entity changes, while
-successful transitions write both the new state and an auditable LogEntry.
-The extracted-package smoke test executes this workflow in a disposable
-project and verifies the resulting entities and events:
-[`scripts/smoke-test-package.py`](scripts/smoke-test-package.py).
+*Observed output of the v1 prerelease, from the
+[quick start](docs/guide/quick-start.md). It shows the two halves of
+the product: content is checked before it is used, and an agent gets
+the rules that apply to its task together with the reason for each
+match. The MCP tool `get_context` returns the same result.*
 
-## Capability status
+## Why
 
-| Surface | Implemented now | Compatibility | Planned or stabilizing |
-| --- | --- | --- | --- |
-| MCP runtime | Native preparation/verification/supervision, one-process gateway, and per-skill servers | Aggregate server retained for older integrations | Additional harness-specific transport validation |
-| Project memory | Validated entities, state transitions, indexing, events, migrations | Explicit v0-to-v1 compatibility manifests | Further v1 vocabulary stabilization |
-| Installer | Local `plan`, `install`, `update`, `verify`, read-only `doctor`, recovery, and conservative `uninstall` | Selected v0 layouts detected from explicit evidence | More platform release assets and successive prerelease upgrade coverage |
-| Harness projections | Canonical MCP catalog with Codex and Claude adapters | Existing user-owned configuration is preserved or reported as a conflict | Broader first-class harness acceptance |
-| Packages and profiles | Release-owned distribution manifest and managed profile | Manual archive copying remains documented for older releases | Profile contract stabilization before v1 GA |
+- **One source for every harness.** Content is served over MCP; the
+  harness needs no instruction file and no skill file for it.
+- **Checked before use.** Every item is validated against a schema and
+  against the items it refers to, with a stable diagnostic code, the
+  file, and a fix.
+- **Deterministic, explainable context.** Matching uses declared
+  triggers, profiles, labels, and paths. There is no score and no
+  model; equal input gives equal bytes.
+- **Small by default.** A short briefing at connection, then levels of
+  detail on request, down to one state of a process.
+- **Inheritance with provenance.** A project inherits from pinned
+  governing repositories and overrides in declared ways; every served
+  item says where it comes from.
+- **Read-only serving.** The servers never write. Changes go through
+  Git review.
 
-For the complete requirement review, see the
-[issue #135 implementation status][issue-135-status].
+## Install
 
-## Why processkit?
+**v0.x (supported):** follow the
+[v0 documentation](https://projectious-work.github.io/processkit/) and
+the README on [`lts/v0`](https://github.com/projectious-work/processkit/tree/lts/v0).
 
-Most agent setups start with prompts and loose files. That works until a
-project needs durable decisions, repeatable migrations, stable handovers,
-auditable release checks, or multiple agents working from the same
-context.
-
-processkit provides the missing process layer:
-
-- Schemas define the shape of project memory.
-- Skills describe repeatable workflows.
-- MCP tools enforce validation and state transitions.
-- Indexes make the context searchable without raw filesystem scraping.
-- Release packaging keeps the shipped `src/context/` deliverable
-  separate from this repository's local dogfooding `context/`.
-
-The goal is not to replace your harness. The goal is to give any harness
-the same reliable process surface.
-
-## What Ships
-
-| Area | Includes |
-| --- | --- |
-| Process primitives | WorkItems, DecisionRecords, Artifacts, Notes, Logs, Migrations, Actors, Roles, Bindings, Scopes, Gates, Discussions |
-| Skills | Engineering, product, research, design, data, documents, devops, release, team, and processkit workflows |
-| MCP runtime | Per-skill servers, legacy aggregate MCP, and the current `processkit-gateway` |
-| Packaging | Minimal, managed, product, research, and software context packages |
-| Docs and checks | Documentation source, smoke tests, release audit helpers, drift checks, and tarball packaging scripts |
-
-## Standalone installation
-
-The v1 prerelease includes a local standalone installer. Download and extract
-the release archive, download its matching installer asset, and verify the
-published checksums and trust material. The current alpha requires the
-extracted release directory through `--distribution`:
+**v1 (prerelease):** no artifact is published, so you build the wheel
+from a clone. You need CPython 3.12 to 3.14, Git 2.47.0 or later, and
+`uv`.
 
 ```sh
-processkit plan \
-  --root . \
-  --distribution /path/to/processkit-v1.0.0-alpha.5 \
-  --profile managed \
-  --harness codex
-processkit install \
-  --root . \
-  --distribution /path/to/processkit-v1.0.0-alpha.5 \
-  --profile managed \
-  --harness codex \
-  --yes
-processkit verify --root .
+git clone https://github.com/projectious-work/processkit.git
+cd processkit
+git switch <the v1 branch you want to try>
+uv run python -m tools.release.build     # prints the evidence directory
+uv tool install "processkit @ /abs/path/to/processkit-1.0.0b1.dev0-py3-none-any.whl"
+processkit version
 ```
 
-Updates are three-way reconciled against target-side provenance; user changes
-are preserved or surfaced as conflicts. Uninstall removes only unchanged paths
-whose ownership processkit can prove. See the
-[installer contract](docs-site/content/en/docs/installer/contract.md),
-[local release and verification workflow](docs-site/content/en/docs/installer/local-release.md),
-and [threat model](docs-site/content/en/docs/installer/threat-model.md).
+```text
+release: 1.0.0-beta.1.dev.0
+sourceCommit: 7c54ca3440dd191467f3d51d4777ec61b9611b92
+...
+```
 
-For exact downloads, signature verification, local CLI installation, project
-creation, MCP startup, first use, update, recovery, and uninstall, follow the
-[step-by-step v1 alpha tutorial][v1-alpha-tutorial].
+`sourceCommit` is the commit the wheel was built from. Nothing is
+signed yet: `SHA256SUMS` in the evidence directory proves integrity,
+not authenticity. Full steps, the extra for the shared server, and the
+signature check that will apply to signed releases:
+[docs/guide/install.md](docs/guide/install.md).
 
-For releases that publish your native target, the exact-version non-root
-bootstrap verifies the checksum, signed release envelope, and an independently
-trusted Ed25519 key fingerprint before installing:
+## Quick start (v1 prerelease)
 
 ```sh
-scripts/install-processkit.sh v1.0.0-alpha.5 \
-  --key-sha256 <trusted-public-key-fingerprint>
+mkdir demo && cd demo
+git init -b main
+processkit init --governing --yes
+processkit create standard commit-messages
+processkit validate
+processkit get standards
 ```
 
-`--distribution` is intentionally explicit for the alpha's offline and
-machine-facing contract. A future human-facing command will resolve an exact
-canonical release version, while `processkit execute --request <path>` remains
-the opaque, versioned integration boundary for aibox and other automation.
-
-## Quick Start
-
-After installing and verifying an exact v1 distribution:
-
-```sh
-mkdir processkit-demo && cd processkit-demo
-git init
-
-processkit plan \
-  --root . \
-  --distribution /path/to/processkit-v1.0.0-alpha.5 \
-  --profile managed \
-  --harness codex \
-  --format human
-
-processkit install \
-  --root . \
-  --distribution /path/to/processkit-v1.0.0-alpha.5 \
-  --profile managed \
-  --harness codex \
-  --yes
-
-processkit verify --root .
+```text
+valid Standard/root/commit-messages
+outcome: valid
+NAME             NAMESPACE  KIND      VALID  TITLE
+commit-messages  root       Standard  valid  Example standard
 ```
 
-Restart the selected harness, then ask it to create and read a WorkItem
-through processkit. The
-[v1 tutorial][v1-alpha-tutorial] covers signature verification, trust-store
-creation, first MCP use, updates, recovery, and uninstall.
+The Standard holds placeholder text. Replace it, commit, and serve the
+repository to a harness with `processkit mcp serve --stdio`. The
+[quick start](docs/guide/quick-start.md) does this step by step in
+about ten minutes.
 
-### Manual compatibility path
+## Workflows (v1 prerelease)
 
-Older v0 releases do not contain the standalone installer. Their manual,
-version-pinned archive path remains:
+| Goal | Commands | Guide |
+|---|---|---|
+| Write and check content | `processkit create TYPE NAME`, `processkit validate`, `processkit validate -f - < draft.json` | [Authoring](docs/guide/authoring.md) |
+| See what an agent would get | `processkit get context --task "..."`, `processkit describe TYPE NAME` | [Concepts](docs/guide/concepts.md) |
+| Connect a harness | `processkit mcp serve --stdio` | [MCP setup](docs/guide/mcp-setup.md) |
+| Inherit from governing repositories | `processkit fetch`, `processkit lock` | [Journey 4](docs/guide/journeys.md#4-inherit-from-two-governing-levels) |
+| Serve many callers with access control | `processkit mcp serve --http --listen ADDRESS --config FILE` | [Shared server](docs/guide/shared-server.md) |
+| Convert v0 content | `processkit migrate --from v0 --dry-run` | [Migration](docs/guide/migration.md) |
 
-```sh
-curl -L \
-  https://github.com/projectious-work/processkit/releases/download/v0.27.1/processkit-v0.27.1.tar.gz \
-  -o processkit-v0.27.1.tar.gz
-tar -xzf processkit-v0.27.1.tar.gz
+A complete governing repository, written from a natural-language
+description of a ticket process:
+[`examples/ticket-handling/`](examples/ticket-handling/README.md).
 
-cp -a processkit-v0.27.1/context ./context
-cp -a processkit-v0.27.1/.processkit ./.processkit
-cp processkit-v0.27.1/AGENTS.md ./AGENTS.md
+## Compatibility and limitations (v1 prerelease)
+
+| Topic | State |
+|---|---|
+| Platforms | Linux arm64 was run. Linux on x86_64 and macOS (x86_64, arm64): not verified in this release. Windows: no artifact, no test, no support |
+| Python | CPython 3.12, 3.13, 3.14 |
+| Git | 2.47.0 or later; tested with 2.47.3 |
+| MCP | protocol versions `2025-06-18` and `2025-11-25`; stdio, and stateless Streamable HTTP on the shared server |
+| Shared server | needs the optional extra `processkit[server]`; TLS 1.3 only; with different CA bundles for `x509` and `trusted-proxy` it needs Python 3.13 or later |
+| Release integrity | nothing is signed; no artifact is published |
+
+Known limitations a user meets first. Several are open decisions of the
+product owner; none is a settled fact.
+
+- **Clients that validate tool results reject them.** The published
+  output schema refers to other schemas by URL. The `mcp` Python SDK
+  client fails every tool call for this reason
+  ([details](docs/guide/mcp-setup.md#known-limitation-clients-that-validate-tool-results)).
+- **An invalid item disappears from the served context** without a
+  message to the agent; only the health report shows it. Run
+  `processkit validate` before every commit.
+- **Triggers match as word sets.** A trigger in sentence form validates
+  and never matches
+  ([details](docs/guide/authoring.md#triggers-are-word-sets)).
+- **Roles, Containers, and Bindings have no template**; write them by
+  hand.
+- **Migration from v0 is all or nothing, and every v0 item needs a
+  supplement.** On one real v0 installation, 149 of 149 items were
+  blocked before supplements were written
+  ([numbers](docs/guide/migration.md#the-burdens-with-measured-numbers)).
+- **Shared server:** a proxy rejection falls through to the next
+  authenticator, and `system:` names are not reserved. Use separate
+  CAs for proxy and client certificates, and grant nothing to
+  `system:` names that you do not control
+  ([details](docs/guide/shared-server.md#known-limitations-and-open-decisions)).
+
+The full list with mitigations: [Security](docs/guide/security.md#residual-risks)
+and [Troubleshooting](docs/guide/troubleshooting.md).
+
+## Version lines
+
+| Line | Status | Branch | Where to read |
+|---|---|---|---|
+| v0.x | **Supported and default.** Receives maintenance releases, compatibility fixes, and security fixes | `lts/v0` | <https://projectious-work.github.io/processkit/> |
+| v1 (`1.0.0-beta.1` development) | Prerelease under development. Nothing is published. New contracts; breaking against v0 and against the alpha line | `main` (feature branches until merged) | [docs/guide/](docs/guide/README.md) |
+| v1 alpha (`v1.0.0-alpha.1` to `alpha.5`) | Ended. It was another product (installer, gateway, entity tools). Nothing of it carries over, and no migration from it exists | — | [CHANGELOG.md](CHANGELOG.md) |
+
+The `/v1.x/` section of the documentation site describes the ended
+alpha line, not this prerelease. The only migration into v1 is
+`processkit migrate --from v0`.
+
+## How it fits
+
+```text
+governing repositories (Git)            your machine or a server
+  company  ─┐                              ┌──────────────────────┐
+  team     ─┼─ fetch + lock ──▶ project ──▶│ processkit           │──▶ CLI
+  project  ─┘   (pinned, digests)          │ validate · compose   │──▶ MCP over stdio  ──▶ one harness
+                                            │ serve (read-only)    │──▶ MCP over HTTPS  ──▶ many callers
+                                            └──────────────────────┘
 ```
 
-Then point your harness at the gateway MCP server. The commands in the
-rest of this section belong to v0 releases only; the v1 server is
-`processkit mcp serve --stdio`, described under
-[MCP server over stdio](#mcp-server-over-stdio-pre-release). For
-stdio-based MCP with v0:
+The harness, the model provider, the issue tracker, and the identity
+provider stay what they are. processkit is the layer that holds the
+rules and hands them out. [aibox](https://github.com/projectious-work/aibox)
+integrates the v0 line; it is not needed for v1.
 
-```json
-{
-  "mcpServers": {
-    "processkit-gateway": {
-      "command": "uv",
-      "args": [
-        "run",
-        "context/skills/processkit/processkit-gateway/mcp/server.py",
-        "serve",
-        "--transport",
-        "stdio"
-      ]
-    }
-  }
-}
-```
+## Documentation map
 
-For a long-running local daemon (v0 only; v1 has no daemon, no
-`--transport`, `--host`, `--port`, or `--path` option, and no `mcp
-proxy` command):
-
-```sh
-processkit mcp serve --root . \
-  --transport streamable-http \
-  --host 127.0.0.1 \
-  --port 8000 \
-  --path /mcp
-```
-
-Harnesses that only support stdio can connect to that v0 daemon through
-the proxy of v0:
-
-```sh
-processkit mcp proxy --root . --url http://127.0.0.1:8000/mcp
-```
-
-With v0 you can also run individual MCP servers when you want a
-smaller, explicit tool surface:
-
-```sh
-uv run context/skills/processkit/workitem-management/mcp/server.py
-uv run context/skills/processkit/decision-record/mcp/server.py
-uv run context/skills/processkit/index-management/mcp/server.py
-```
-
-## MCP Layouts
-
-processkit supports three MCP layouts:
-
-- **Gateway**: the preferred provider-neutral entry point. It exposes
-  processkit tools through stdio or streamable HTTP and can reduce idle
-  memory by replacing many Python server processes with one runtime.
-- **Per-skill servers**: one MCP server per capability area. This is
-  useful for harnesses with strict allowlists or incremental adoption.
-- **Aggregate MCP**: the legacy compatibility bridge retained for older
-  integrations.
-
-The gateway does not call model-provider APIs, store provider-specific
-state, or know model names. Harness-specific concerns stay outside
-processkit in thin config adapters.
-
-## Optional aibox Integration
-
-[aibox](https://github.com/projectious-work/aibox) can install and wire
-processkit automatically for devcontainers:
-
-```toml
-[processkit]
-source = "https://github.com/projectious-work/processkit.git"
-version = "v0.27.1"
-
-[context]
-packages = ["managed"]
-```
-
-That integration is convenient, but not required. processkit remains the
-standalone source of the schemas, skills, packages, and MCP runtime.
-
-## Documentation
-
-Full documentation lives at
-**[projectious-work.github.io/processkit](https://projectious-work.github.io/processkit/)**
-— the v0.x line at the root, this v1.0 preview line under
-[`/v1.x/`](https://projectious-work.github.io/processkit/v1.x/).
-
-| Section | Contents |
-|---------|----------|
-| [Getting Started](https://projectious-work.github.io/processkit/v1.x/docs/getting-started/) | Manual and managed install paths, first entity |
-| [Installer](https://projectious-work.github.io/processkit/v1.x/docs/installer/) | Contract, local release, threat model, v0 compatibility |
-| [Primitives](https://projectious-work.github.io/processkit/v1.x/docs/primitives/) | The entity model, formats, state machines, relationships |
-| [Skills](https://projectious-work.github.io/processkit/v1.x/docs/skills/) | Skill package format, hierarchy, and the full catalog |
-| [Packages](https://projectious-work.github.io/processkit/v1.x/docs/packages/) | The five tiers, from minimal bootstrap to managed workspace |
-| [MCP Servers](https://projectious-work.github.io/processkit/v1.x/docs/mcp-servers/) | Gateway, daemon, stdio-proxy, aggregate, per-skill layouts |
-| [Reference](https://projectious-work.github.io/processkit/v1.x/docs/reference/) | apiVersion policy, ID formats, migration, privacy, v2 contracts |
-| [Development](https://projectious-work.github.io/processkit/v1.x/docs/development/) | The v0 prototype line and the v1.0 rebuild, planned in the open |
-
-Build and preview locally with `./scripts/serve-docs-local.sh` (Hugo + Docsy,
-port 1315); validate with `./scripts/check-docs-local.sh`.
-
-- [Changelog](CHANGELOG.md)
-- [Contributing](CONTRIBUTING.md)
-- [License](LICENSE)
-
-## Current release facts
-
-The repository is on the v1 prerelease line. Counts such as skill, schema, and
-tool totals are generated release facts rather than maturity claims; run the
-package smoke test to print the current extracted-release tool count. Exact
-support and compatibility changes are recorded in the
-[changelog](CHANGELOG.md) and each GitHub release.
-
-processkit's operating-model direction and architectural boundaries are owned
-by the project maintainer. AI agents assist with research, implementation,
-testing, and documentation under the repository's review, decision-record,
-and local release gates.
+| You want to | Go to |
+|---|---|
+| Use the supported release | [v0 documentation](https://projectious-work.github.io/processkit/) |
+| Get started with v1 | [Install](docs/guide/install.md), [Quick start](docs/guide/quick-start.md) |
+| Understand v1 | [Concepts](docs/guide/concepts.md) |
+| Do a task | [Journeys](docs/guide/journeys.md), [Authoring](docs/guide/authoring.md), [MCP setup](docs/guide/mcp-setup.md), [Shared server](docs/guide/shared-server.md) |
+| Look something up | [Commands](docs/reference/cli.md), [Diagnostics](docs/reference/diagnostics.md), [Exit codes](docs/reference/exit-codes.md), [Configuration](docs/reference/configuration.md), [all reference pages](docs/guide/README.md#pages) |
+| Fix a problem | [Troubleshooting](docs/guide/troubleshooting.md) |
+| Migrate from v0 | [Migration guide](docs/guide/migration.md), [field mapping](docs/reference/migration.md) |
+| See what is planned | [roadmap.yaml](roadmap.yaml) |
+| See what changed | [CHANGELOG.md](CHANGELOG.md), [release notes](release-notes/) |
+| Read the contract | [docs/v1/](docs/v1/README.md) and the nine specifications under [`spec/`](spec/) |
 
 ## Development
 
-Common local checks:
+v1 is developed with `uv`. From a clone:
 
 ```sh
-scripts/check-docs-local.sh
-uv run scripts/generate-v1-schemas.py --check
-uv run scripts/smoke-test-servers.py
-uv run scripts/smoke-test-package.py
-uv run --with pytest --with jinja2 --with pyyaml --with jsonschema \
-  pytest -p no:cacheprovider tests/schema_generation \
-  scripts/test_processkit_diff.py
+uv sync
+uv run pytest -q                              # unit tests
+uv run python tools/generate.py --check       # generated data and reference pages
+uv run ruff check src tools tests/unit tests/fakes
+uv run ruff format --check src tools tests/unit tests/fakes
+uv run python -m tools.release.build --check-only
 ```
 
-The smoke tests create provider-neutral temporary projects and do not install
-or invoke aibox. `smoke-test-package.py` stages and extracts `src/` before
-running the MCP workflow, so repository imports cannot hide missing package
-content.
-All validation, native artifact production, generated-document checks, and
-documentation deployment run from repository scripts on maintainer-controlled
-machines. This repository deliberately has no GitHub Actions workflows.
+All checks run locally; this repository has no hosted CI. Branching is
+GitHub Flow with Conventional Commits. Start with
+[CONTRIBUTING.md](CONTRIBUTING.md); agents start with
+[AGENTS.md](AGENTS.md). The release build is described in
+[docs/release-build.md](docs/release-build.md).
 
-Release packaging is guarded by:
+## Support and security
 
-```sh
-scripts/check-src-context-drift.sh --release-deliverable
-scripts/test-installer-local.sh
-scripts/release-local.sh vX.Y.Z <private-key.pem> <public-key.pem>
-```
+- Questions and bugs: [SUPPORT.md](SUPPORT.md) and
+  [GitHub Issues](https://github.com/projectious-work/processkit/issues).
+  For v1, state the `release` and the `sourceCommit` of
+  `processkit version`.
+- Vulnerabilities: report privately as [SECURITY.md](SECURITY.md)
+  describes. Do not open a public issue.
+- Supported lines and the maintenance policy:
+  [MAINTENANCE.md](MAINTENANCE.md).
+- Community: [Code of Conduct](CODE_OF_CONDUCT.md).
 
-See [Local release operation](docs-site/content/en/docs/installer/local-release.md)
-for the agent-first, human-operable signing and verification workflow.
+## License and credits
 
-## v1 command-line interface (pre-release)
+[MIT](LICENSE). Unless a file states otherwise, the project maintainers
+intend the MIT License in this repository to apply retroactively to all
+historical commits, tags, and release artifacts for this repository.
+Third-party runtime dependencies and their licenses:
+[docs/dependencies.md](docs/dependencies.md).
 
-The v1 implementation lives in `src/processkit` and is developed against
-the frozen specifications in [`spec/`](spec/). It runs as `processkit` or
-`python -m processkit`; nothing in it needs a harness, a server, or the
-network.
-
-```sh
-uv run processkit init --governing --dry-run   # show the plan
-uv run processkit init --governing --yes       # write it
-uv run processkit create standard git-branching
-uv run processkit validate -o json
-uv run processkit get standards -o name
-uv run processkit get standard git-branching --section details
-uv run processkit describe standard git-branching -o json
-uv run processkit validate -f - < draft.json   # validates, writes nothing
-uv run processkit format --dry-run
-uv run processkit apply -f drafts/
-uv run processkit explain Container
-uv run processkit config view -o json
-```
-
-- Results go to standard output, diagnostics and logs to standard error.
-  `-o json` and `-o yaml` write exactly one result envelope.
-- Exit codes: [`docs/reference/exit-codes.md`](docs/reference/exit-codes.md).
-  Diagnostic codes, kinds, configuration keys, and the ontology are in
-  [`docs/reference/`](docs/reference/), generated by
-  `uv run python tools/generate.py` and checked with `--check`.
-- Writing commands print a plan, replace only committed files, and need
-  `--yes` when the run is not interactive.
-- `processkit migrate --from v0` converts the decision records, skills,
-  and process definitions of a processkit v0 repository to v1 content
-  from a reviewed plan and leaves v0 history untouched; see
-  [`docs/reference/migration.md`](docs/reference/migration.md).
-
-### MCP server over stdio (pre-release)
-
-`processkit mcp serve --stdio` serves the repository of the current
-directory to one harness over standard input and output. It is
-read-only, opens no network connection, and needs no instruction or
-skill files in the harness.
-
-```sh
-uv run processkit mcp serve --stdio                    # one working copy
-uv run processkit mcp serve --stdio --profile service  # pinned profiles
-uv run processkit get context --task "triage a new ticket" -o json
-```
-
-- At connection the server sends the level-0 briefing as MCP server
-  instructions: always-on rules, an index, and the instruction to call
-  `get_context`. `briefing.budget-bytes` in `processkit.toml` bounds it.
-- Six tools, fixed by the release: `get_context`, `list`, `get`,
-  `explain`, `validate`, `ontology`
-  ([`docs/reference/mcp-tools.md`](docs/reference/mcp-tools.md)). Every
-  item is also a resource `processkit://<namespace>/<kind>/<name>`;
-  Skills and ProcessSpecifications are prompts; `processkit:health`
-  reports the server health.
-- `processkit get context` returns exactly the `data` and diagnostics of
-  the `get_context` tool for the same arguments.
-- Protocol versions, methods, and request limits:
-  [`docs/reference/mcp-server.md`](docs/reference/mcp-server.md).
-- Known limitation: the tools publish the frozen output schema, which
-  refers to other published schemas by URL. A client that validates
-  results offline against `outputSchema` (for example the `mcp` Python
-  SDK) rejects them until the specification bundles that schema.
-
-### Inheritance from governing repositories (pre-release)
-
-A repository can inherit content from pinned upstream governing
-repositories (company, team, project). Declare them in
-`processkit.toml`, fetch, then lock:
-
-```toml
-[[upstream]]
-name = "platform"
-source = "https://git.example.com/platform/standards.git"
-ref = "main"
-```
-
-```sh
-processkit fetch            # the only command that uses the network
-processkit lock             # resolves from the local cache; writes processkit.lock
-processkit lock --update platform --dry-run   # review upstream changes
-processkit describe standard api-design -o json   # provenance and overrides
-```
-
-Commit `processkit.lock`; `.processkit/` is a local cache and is never
-committed. Reads, validation, and the MCP server work offline from the
-lock and the cache and never fetch or update the lock. A local item
-overrides an inherited one only with an explicit `spec.overrides`
-(`replace`, or `amend` for Standards); upstreams can mark items and
-rules `final`. Upstream content is untrusted data: nothing of it is
-executed, and processkit passes no credential to Git. Reference:
-[`docs/reference/inheritance.md`](docs/reference/inheritance.md).
-
-### Shared server with access control (pre-release)
-
-`processkit mcp serve --http --listen ADDRESS` serves one working copy
-to many callers, read-only, over TLS 1.3. It needs the optional extra:
-
-```sh
-uv tool install 'processkit[server]'
-processkit mcp serve --http --listen 127.0.0.1:8443 --config /etc/processkit/operator.toml
-processkit auth whoami -o json
-processkit auth can-i get standard api-design --as alice --as-group engineering@example.com
-```
-
-The operator file (never `processkit.toml`) names the TLS certificate
-and key and the authenticators: `oidc` (bearer tokens), `x509` (client
-certificates), `trusted-proxy` (identity headers of an authenticating
-reverse proxy). processkit consumes identity and never manages it.
-Access is denied by default: a caller reads an item only when a
-`grants-role` Binding, scoped to the item's Container or an ancestor
-and valid at request time, binds its user or one of its groups to a
-Role with a matching rule. Every list, get, context, briefing,
-resource, and prompt is filtered before ordering and counting; a
-forbidden item looks exactly like a missing one. Every decision is
-written to the log. Over stdio and in the CLI the local user sees
-every item: access rules are not a confidentiality control there.
-Reference: [`docs/reference/shared-server.md`](docs/reference/shared-server.md);
-security model:
-[`docs/reference/shared-server-security.md`](docs/reference/shared-server-security.md).
-
-### Worked example: ticket handling (pre-release)
-
-[`examples/ticket-handling/`](examples/ticket-handling/) is a complete
-governing repository written from a natural-language description: a
-process with states, Roles, and Gates, the Standards and the Skill it
-uses, a decision record, and an issue-tracker catalog entry. Its README
-maps each sentence to the ontology and shows how to validate, inspect,
-and serve it. processkit stores the definition and never a ticket.
-
-## Contributing
-
-Issues and pull requests are welcome. Start with
-[CONTRIBUTING.md](CONTRIBUTING.md) for the branch model, the skill and
-primitive checklists, and the release procedure — and note that this
-repository runs its checks locally rather than in CI, so a PR should say which
-ones you ran.
-
-By participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
-Security issues go through [SECURITY.md](SECURITY.md), not the issue tracker.
-
-## Maintenance and Support
-
-- [MAINTENANCE.md](MAINTENANCE.md) defines supported lines, branch authority,
-  and the evidence-bound release process.
-- [SUPPORT.md](SUPPORT.md) explains what to collect before requesting help.
-- [SECURITY.md](SECURITY.md) defines private vulnerability reporting and
-  support boundaries.
-- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) sets community expectations.
-- [CONTRIBUTING.md](CONTRIBUTING.md) covers development and pull requests.
-
-All build, test, documentation, signing, and publication gates run locally.
-Maintainers release through
-`./scripts/maintain.sh release <version>`.
-
-## License
-
-[MIT](LICENSE). Unless a file states otherwise, the project maintainers intend
-the MIT License in this repository to apply retroactively to all historical
-commits, tags, and release artifacts for this repository.
-
-Brand and design system © [projectious.work](https://github.com/projectious-work/brand).
-The processkit mark is derived from that system.
-
-[issue-135-status]: docs-site/content/en/docs/development/v1-version/issue-135-status.md
-[v1-alpha-tutorial]: docs-site/content/en/docs/getting-started/v1-alpha-tutorial.md
+Changes are recorded in the [changelog](CHANGELOG.md). Brand and design
+system © [projectious.work](https://github.com/projectious-work/brand);
+the processkit mark is derived from that system.
