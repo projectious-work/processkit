@@ -11,6 +11,7 @@ from processkit.core.kernel.digest import sha256_digest
 from processkit.core.kernel.result import OperationResult
 from processkit.core.ontology.kinds import MARKDOWN
 from processkit.core.operations.common import (
+    LOCK_OUTDATED,
     check_cancelled,
     repository_diagnostics,
     result,
@@ -70,7 +71,7 @@ def run(ctx: Context, request: ValidateRequest) -> OperationResult:
         }
         for i in shown
     ]
-    failed = any(d.is_error for d in found)
+    failed = any(d.is_error or d.code == LOCK_OUTDATED for d in found)
     data = {"outcome": "invalid" if failed else "valid", "items": rows}
     return result(ctx, COMMAND, data=data, diagnostics=found, snapshot=snapshot)
 

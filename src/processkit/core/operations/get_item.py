@@ -55,7 +55,13 @@ def _locate(ctx: Context, command: str, request: GetRequest):
         return (
             None,
             None,
-            result(ctx, command, diagnostics=[made], snapshot=snapshot),
+            result(
+                ctx,
+                command,
+                diagnostics=[made],
+                snapshot=snapshot,
+                addressed=(info.kind, namespace, request.name),
+            ),
         )
     return snapshot, item, None
 
@@ -81,7 +87,13 @@ def get(ctx: Context, request: GetRequest) -> OperationResult:
     elif level != 2 and request.section is not None:
         problem = invalid_argument(ctx, "section", "a section needs level 2")
     if problem is not None:
-        return result(ctx, GET, diagnostics=[problem], snapshot=snapshot)
+        return result(
+            ctx,
+            GET,
+            diagnostics=[problem],
+            snapshot=snapshot,
+            addressed=item.key,
+        )
     try:
         data = view(item, level, request.section)
     except UnknownSection:
@@ -90,7 +102,9 @@ def get(ctx: Context, request: GetRequest) -> OperationResult:
             file=item.path,
             section=request.section,
         )
-        return result(ctx, GET, diagnostics=[made], snapshot=snapshot)
+        return result(
+            ctx, GET, diagnostics=[made], snapshot=snapshot, addressed=item.key
+        )
     if level == 2 and "section" not in data["disclosure"]:
         # An invalid item is served without content, so it has no
         # section with any key (PK-CONT-015).
@@ -99,10 +113,17 @@ def get(ctx: Context, request: GetRequest) -> OperationResult:
             file=item.path,
             section=request.section,
         )
-        return result(ctx, GET, diagnostics=[made], snapshot=snapshot)
+        return result(
+            ctx, GET, diagnostics=[made], snapshot=snapshot, addressed=item.key
+        )
     data["status"] = full_status(item, snapshot.revision["commit"])
     return result(
-        ctx, GET, data=data, snapshot=snapshot, names=[item.typed_name()]
+        ctx,
+        GET,
+        data=data,
+        snapshot=snapshot,
+        names=[item.typed_name()],
+        addressed=item.key,
     )
 
 
@@ -127,4 +148,6 @@ def describe(ctx: Context, request: GetRequest) -> OperationResult:
             "withinPin": within(item, pinned) if pinned else None,
         },
     }
-    return result(ctx, DESCRIBE, data=data, snapshot=snapshot)
+    return result(
+        ctx, DESCRIBE, data=data, snapshot=snapshot, addressed=item.key
+    )
