@@ -61,43 +61,79 @@ def _resolve(
         return []
     out.inputs += cache.paths(decl.source, record.commit)
     entries = [probe]
-    own, problem, code = service.inspect(env, cache, record)
-    if problem is not None:
-        evidence = {"upstream": decl.name, "reason": problem}
-        if code:
-            evidence["code"] = code
-        out.diagnostics.append(
-            catalog.make(
-                "inheritance.upstream-lock-invalid",
-                evidence=evidence,
-                upstream=decl.name,
-                reason=problem,
-            )
-        )
+    copied = _copy(env, cache, decl.name, decl.name, record, out)
+    if copied is None:
         return []
-    for inner in own.entries if own else ():
-        name = f"{decl.name}/{inner.name}"
-        if name.count("/") >= MAX_SEGMENTS:
-            out.diagnostics.append(
-                catalog.make(
-                    "inheritance.upstream-lock-invalid",
-                    evidence={"upstream": decl.name, "reason": "schema"},
-                    upstream=decl.name,
-                    reason="schema",
-                )
-            )
-            return []
+    return entries + copied
+
+
+def _lock_invalid(env: service.Env, name: str, reason: str, code=None):
+    evidence = {"upstream": name, "reason": reason}
+    if code:
+        evidence["code"] = code
+    return env.catalog.make(
+        "inheritance.upstream-lock-invalid",
+        evidence=evidence,
+        upstream=name,
+        reason=reason,
+    )
+
+
+def _copy(
+    env: service.Env,
+    cache: UpstreamCache,
+    top: str,
+    name: str,
+    record,
+    out: Planned,
+) -> list[LockEntry] | None:
+    """The entries of the own lock of a stored commit, keyed below
+    ``name``, copied without resolving again (PK-INH-041).
+
+    The lock is valid only by the rules of the serving lock, at every
+    depth (PK-INH-045, PK-INH-046): its direct entries match the
+    declarations of that commit, and the entries below each of them
+    equal the own lock of that upstream. Otherwise the declared
+    upstream ``top`` has an outdated lock and nothing is copied."""
+    catalog = env.catalog
+    _, own, problem, code = service.inspect(env, cache, record)
+    if problem is not None:
+        reason = problem if name == top else "outdated"
+        out.diagnostics.append(_lock_invalid(env, top, reason, code))
+        return None
+    if own is None:
+        return []
+    entries: list[LockEntry] = []
+    for inner in own.direct():
+        child = f"{name}/{inner.name}"
+        if child.count("/") >= MAX_SEGMENTS:
+            out.diagnostics.append(_lock_invalid(env, top, "schema"))
+            return None
         stored = cache.record(inner.source, inner.commit)
         out.inputs += cache.paths(inner.source, inner.commit)
+        usable = None
         if stored is None:
-            out.diagnostics.append(service.not_fetched(catalog, name))
+            out.diagnostics.append(service.not_fetched(catalog, child))
         elif stored.digest != inner.digest:
             out.diagnostics.append(
-                _mismatch(env, name, inner.digest, stored.digest)
+                _mismatch(env, child, inner.digest, stored.digest)
             )
-        elif service.usable(cache, inner) is None:
-            out.diagnostics.append(service.not_fetched(catalog, name))
-        entries.append(inner.renamed(name))
+        else:
+            usable = service.usable(cache, inner)
+            if usable is None:
+                out.diagnostics.append(service.not_fetched(catalog, child))
+        below = [e.renamed(f"{child}/{e.name}") for e in own.below(inner.name)]
+        if usable is not None:
+            expected = _copy(env, cache, top, child, usable, out)
+            if expected is None:
+                return None
+            if sorted(expected, key=lambda e: e.name) != sorted(
+                below, key=lambda e: e.name
+            ):
+                out.diagnostics.append(_lock_invalid(env, top, "outdated"))
+                return None
+        entries.append(inner.renamed(child))
+        entries += below
     return entries
 
 

@@ -311,7 +311,7 @@ def test_declared_upstream_without_fetch_is_an_environment_failure() -> None:
     project.cache.wipe()
     ctx = make_context(project.fs)
     done = validate.run(ctx, ValidateRequest())
-    assert codes(done) == ["cli.upstream-not-fetched"] * 2
+    assert codes(done) == ["cli.upstream-not-fetched"]
     assert done.data is None and exit_code(done.diagnostics) == 3
     project, base, _ = fixture()
     project.cache.forget(base.source, base.resolve("v1.0.0"))

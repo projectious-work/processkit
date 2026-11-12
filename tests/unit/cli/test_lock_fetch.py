@@ -816,3 +816,146 @@ def test_journeys_11_and_12_diamond_loose_and_declarations(
     fetched = run("fetch", "-o", "json", cwd=project)
     assert fetched.code == 1 and secret not in fetched.out + fetched.err
     assert not list((project / ".processkit").rglob("*git-*"))
+
+
+# -- verification round 1: reproductions with real Git -----------------
+
+
+def cache_state(root: Path) -> dict[str, bytes]:
+    base = root / ".processkit"
+    if not base.exists():
+        return {}
+    return {
+        str(path.relative_to(root)): (
+            path.read_bytes() if path.is_file() else b"<dir>"
+        )
+        for path in sorted(base.rglob("*"))
+    }
+
+
+@pytest.mark.req("PK-INH-004", "PK-INH-037")
+def test_verify1_f_01_transitive_digest_of_the_serving_lock(chain) -> None:
+    project = chain["project"]
+    fetch_and_lock(project)
+    path = project / "processkit.lock"
+    lock = json.loads(path.read_text())
+    actual = lock["upstreams"][1]["digest"]
+    assert lock["upstreams"][1]["name"] == "platform/company"
+    lock["upstreams"][1]["digest"] = "sha256:" + "5" * 64
+    path.write_text(json.dumps(lock, indent=2, sort_keys=True) + "\n")
+    for _ in range(2):
+        done = run("fetch", "-o", "json", cwd=project)
+        assert done.code == 3 and done.codes == ["inheritance.digest-mismatch"]
+        assert done.json["diagnostics"][0]["evidence"] == {
+            "upstream": "platform/company",
+            "expected": "sha256:" + "5" * 64,
+            "actual": actual,
+        }
+        results = {tuple(r["for"]): r["result"] for r in done.data["commits"]}
+        assert results[("platform/company",)] == "failed"
+        read = run("get", "Standard", "-o", "json", cwd=project)
+        assert read.code == 3 and read.codes == ["cli.upstream-not-fetched"]
+    # ``fetch`` did not keep the commit, so a plain ``lock`` has no
+    # cached commit to compare: it keeps the entry and changes
+    # nothing (N-09); the mismatch stays reported by ``fetch``.
+    done = run("lock", "-o", "json", cwd=project)
+    assert done.code == 0 and done.json["plan"]["changes"] == []
+
+
+@pytest.mark.req("PK-INH-036", "PK-INH-039", "PK-CLI-005")
+def test_verify1_f_03_damaged_cache_files_are_replaced(chain) -> None:
+    project = chain["project"]
+    fetch_and_lock(project)
+    base = project / ".processkit" / "upstreams" / "v1"
+    blobs = sorted(
+        path for path in (base / "blobs").rglob("*") if path.is_file()
+    )
+    manifests = sorted(base.rglob("*.jsonl"))
+    assert blobs and len(manifests) == 2
+    # every stored blob is damaged, one after the other
+    for victim in blobs:
+        good = victim.read_bytes()
+        victim.write_bytes(b"damaged " + good)
+        done = run("fetch", "-o", "json", cwd=project)
+        assert done.code == 0, (victim, done.out)
+        assert victim.read_bytes() == good
+        results = {r["result"] for r in done.data["commits"]}
+        assert results <= {"fetched", "present"}
+        assert run("validate", "-o", "json", cwd=project).code == 0
+    # a truncated and a removed manifest, a removed blob
+    manifests[0].write_bytes(manifests[0].read_bytes()[:-20])
+    manifests[1].unlink()
+    blobs[0].unlink()
+    assert run("get", "Standard", "-o", "json", cwd=project).code == 3
+    done = run("fetch", "-o", "json", cwd=project)
+    assert done.code == 0
+    assert {r["result"] for r in done.data["commits"]} == {"fetched"}
+    listed = run("get", "Standard", "-o", "json", cwd=project)
+    assert listed.code == 0 and len(listed.data["items"]) == 4
+
+
+@pytest.mark.req("PK-CLI-052")
+def test_verify1_f_05_a_server_dry_run_leaves_the_cache_identical(
+    chain,
+) -> None:
+    project = chain["project"]
+    assert not (project / ".processkit").exists()
+    for mode in ("--dry-run=server", "--dry-run", "--dry-run=client"):
+        done = run("fetch", mode, "-o", "json", cwd=project)
+        assert done.code == 0, done.err
+        assert not (project / ".processkit").exists(), mode
+    done = run("fetch", "--dry-run=server", "-o", "json", cwd=project)
+    assert done.data["refs"][0]["commit"] is not None
+    assert done.data["commits"] == []
+    fetch_and_lock(project)
+    before = cache_state(project)
+    lock = (project / "processkit.lock").read_bytes()
+    for mode in ("--dry-run=server", "--dry-run=client"):
+        done = run("fetch", mode, "-o", "json", cwd=project)
+        assert done.code == 0
+        assert {r["result"] for r in done.data["commits"]} == {"present"}
+        assert cache_state(project) == before, mode
+    assert (project / "processkit.lock").read_bytes() == lock
+
+
+@pytest.mark.req("PK-STORE-013", "PK-SEC-001", "PK-INH-004")
+def test_verify1_f_06_a_linked_cache_is_an_environment_failure(
+    chain, git_env: Path
+) -> None:
+    project = chain["project"]
+    outside = git_env / "outside"
+    outside.mkdir()
+    variants = {
+        "the cache root": (project / ".processkit", None),
+        "a layout directory": (
+            project / ".processkit" / "upstreams",
+            project / ".processkit",
+        ),
+        "a dangling link": (project / ".processkit", git_env / "nowhere"),
+    }
+    for label, (link, parent) in variants.items():
+        import shutil
+
+        shutil.rmtree(project / ".processkit", ignore_errors=True)
+        if (project / ".processkit").is_symlink():
+            (project / ".processkit").unlink()
+        target = outside
+        if label == "a dangling link":
+            target = parent
+        elif parent is not None:
+            parent.mkdir()
+        os.symlink(target, link)
+        for mode in ((), ("--dry-run=server",)):
+            done = run("fetch", *mode, "-o", "json", cwd=project)
+            assert "cli.internal-error" not in done.codes, (label, done.out)
+            assert done.code == 3, (label, mode, done.out)
+            assert set(done.codes) == {"inheritance.upstream-unreachable"}
+            made = done.json["diagnostics"][0]
+            assert made["category"] == "environment"
+            assert made["evidence"] == {
+                "upstream": "platform",
+                "reason": "cache-directory",
+            }
+        assert list(outside.iterdir()) == [], label
+        read = run("get", "Standard", "-o", "json", cwd=project)
+        assert "cli.internal-error" not in read.codes

@@ -21,7 +21,10 @@ MAX_REF_CHARS = 1024
 
 _COMMIT = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 _SCP = re.compile(r"([A-Za-z0-9._-]+)@([A-Za-z0-9.-]+):(.+)\Z", re.DOTALL)
-_URL = re.compile(r"([a-z][a-z0-9+.-]*)://([^/]*)(.*)\Z", re.DOTALL)
+_URL = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*)://([^/?#]*)(.*)\Z", re.DOTALL)
+_SECRET_PART = re.compile(
+    r"([A-Za-z][A-Za-z0-9+.-]*://[^\s?#\"'<>]*)[?#][^\s\"'<>]*"
+)
 _REF_FORBIDDEN = set(" ~^:?*[\\")
 
 
@@ -59,7 +62,10 @@ def classify_source(value: object) -> str:
         raise SourceError("it is too long")
     url = _URL.match(value)
     if url is not None:
-        scheme, authority, rest = url.groups()
+        written, authority, rest = url.groups()
+        # A scheme is case-insensitive (RFC 3986): a credential is a
+        # credential in any letter case; only lowercase is accepted.
+        scheme = written.lower()
         user, at, host = authority.rpartition("@")
         if at and (scheme in ("http", "https") or ":" in user):
             raise SourceError("it carries user information", True)
@@ -68,10 +74,17 @@ def classify_source(value: object) -> str:
     if value.startswith("/"):
         return PATH
     if url is not None:
-        if scheme not in (FILE, HTTPS, SSH):
-            raise SourceError(f"the scheme {scheme} is not accepted")
-        if user.startswith("-") or host.startswith("-"):
-            raise SourceError("its user or host starts with -")
+        if written not in (FILE, HTTPS, SSH):
+            raise SourceError("its scheme is not accepted")
+        name, colon, port = host.partition(":")
+        if host.startswith("["):  # an IPv6 literal
+            name, _, after = host.partition("]")
+            colon, port = after[:1], after[1:]
+        first = rest.lstrip("/").split("/")[0]
+        if any(part.startswith("-") for part in (user, name, port, first)):
+            raise SourceError("a component of the URL starts with -")
+        if colon and not port.isdigit():
+            raise SourceError("its port is not a number")
         if scheme != FILE and not host:
             raise SourceError("it has no host")
         if scheme == FILE and not rest.startswith("/"):
@@ -83,6 +96,12 @@ def classify_source(value: object) -> str:
             raise SourceError("its user, host, or path starts with -")
         return SCP
     raise SourceError("it is not an accepted source form")
+
+
+def display(source: str) -> str:
+    """The form of a source for results, logs, and messages: a query
+    or a fragment of a URL may carry a token and is never shown."""
+    return _SECRET_PART.sub(r"\1?" + REDACTED, source)
 
 
 def source_problem(value: object) -> SourceError | None:

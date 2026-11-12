@@ -10,6 +10,8 @@ import copy
 from collections.abc import Mapping
 from typing import Any
 
+from processkit.core.kernel.sources import display
+
 Provenance = dict[str, Any]
 
 
@@ -110,6 +112,11 @@ def served(provenance: Mapping[str, Any]) -> Provenance:
     made = copy.deepcopy(dict(provenance))
     if made["restricted"] and "restrictedBy" not in made:
         made["restricted"] = False
+    # A query or fragment of a source may carry a token: never shown.
+    places = [made["origin"], *(r["declaredAt"] for r in made["overrides"])]
+    for place in places:
+        if place["source"] is not None:
+            place["source"] = display(place["source"])
     return made
 
 

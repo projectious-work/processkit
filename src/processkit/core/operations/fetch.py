@@ -27,15 +27,18 @@ from processkit.core.inheritance.fetchplan import (
     Need,
     Needs,
 )
+from processkit.core.inheritance.lockfile import Lock, LockEntry
 from processkit.core.kernel.diagnostics import Diagnostic
 from processkit.core.kernel.digest import sha256_digest
 from processkit.core.kernel.result import OperationResult
+from processkit.core.kernel.sources import display
 from processkit.core.operations.common import result
 from processkit.core.operations.context import Context
 from processkit.core.operations.repository import inheritance_env
 from processkit.core.ports import (
     MISSING,
     TOO_LARGE,
+    UNREACHABLE,
     CommitRecord,
     FetchFailure,
     TreeEntry,
@@ -46,6 +49,11 @@ from processkit.core.writes.pipeline import CLIENT, NONE
 from processkit.core.writes.plan import build_plan
 
 COMMAND = "fetch"
+CACHE = "cache-directory"
+
+
+def _by_name(entry: LockEntry) -> str:
+    return entry.name
 
 
 @dataclass(frozen=True)
@@ -79,6 +87,7 @@ class _Fetch:
         self.unusable: FetchFailure | None = None
         # Commits that could not be read at their source.
         self.unread: set[tuple[str, str]] = set()
+        self.reported: set[tuple[str, str]] = set()
 
     # -- diagnostics -------------------------------------------------
     def report(
@@ -138,7 +147,8 @@ class _Fetch:
         if self.unusable is not None:
             self.failed(decl.name, self.unusable)
             return None
-        self.ctx.confirmer.note([f"fetch: listing refs of {decl.source}"])
+        shown = display(decl.source)
+        self.ctx.confirmer.note([f"fetch: listing refs of {shown}"])
         try:
             listed = self.fetcher.list_refs(decl.source, names)
         except FetchFailure as failure:
@@ -169,8 +179,8 @@ class _Fetch:
                     fine = False
                     break
         if not fine:
-            if self.writes:
-                self.cache.drop(need.source, need.commit)
+            if self.writes and self.unusable is None:
+                self.drop(need)
             return None
         return record
 
@@ -212,72 +222,146 @@ class _Fetch:
         )
         return record, staged, blobs
 
-    def mismatch(self, need: Need, actual: str) -> None:
-        for name in need.mismatched(actual):
-            self.report(
-                "inheritance.digest-mismatch",
-                name,
-                {"expected": need.digests[name], "actual": actual},
-            )
-
     def obtain(self, need: Need) -> CommitRecord | None:
-        """Make one needed commit available; set ``need.result``."""
+        """Make one needed commit available; set ``need.result`` and
+        ``need.actual``. Digests are judged in ``finish``, when every
+        entry that needs the commit is known."""
         self.check_interrupt()
         first = sorted(need.names)[0]
         record = self.stored(need)
-        if not self.writes:
-            # A dry run lists only what is already in the cache.
-            if record is not None and need.keeps(record.digest):
-                need.result = PRESENT
-                return record
-            return None
         if record is not None:
-            self.mismatch(need, record.digest)
-            if need.keeps(record.digest):
-                need.result = PRESENT
-                return record
-            self.cache.drop(need.source, need.commit)
-            need.result = FAILED
-            return None
+            need.actual = record.digest
+            need.result = PRESENT
+            return record
+        if not self.writes:
+            return None  # a dry run lists only what is in the cache
         need.result = FAILED
         if self.unusable is not None:
             self.unread.add((need.source, need.commit))
             self.failed(first, self.unusable)
             return None
-        self.ctx.confirmer.note([f"fetch: reading {need.source}"])
+        self.ctx.confirmer.note([f"fetch: reading {display(need.source)}"])
         try:
             record, staged, blobs = self.export(need)
         except FetchFailure as failure:
             self.unread.add((need.source, need.commit))
             self.failed(first, failure, commit=need.commit)
             return None
-        self.mismatch(need, record.digest)
+        except OSError:
+            self.unread.add((need.source, need.commit))
+            self.failed(first, FetchFailure(UNREACHABLE, CACHE))
+            return None
+        need.actual = record.digest
         if not need.keeps(record.digest):
             staged.discard()  # PK-INH-037: the commit is not kept
             return None
-        staged.seal(record, blobs)
+        try:
+            staged.seal(record, blobs)
+        except OSError:
+            need.actual = None
+            self.failed(first, FetchFailure(UNREACHABLE, CACHE))
+            return None
         need.result = FETCHED
         return record
 
-    def transitive(self, name: str, record: CommitRecord) -> None:
-        """Add every commit that the lock of a stored commit of a
-        declared upstream names (PK-INH-036, PK-INH-041)."""
-        lock, problem, code = service.inspect(self.env, self.cache, record)
-        if problem is not None:
-            evidence = {"reason": problem}
-            if code:
-                evidence["code"] = code
-            self.report(
-                "inheritance.upstream-lock-invalid",
-                name,
-                evidence,
-                reason=problem,
-            )
+    def finish(self) -> None:
+        """Compare every named digest with the computed one. The
+        digest of the serving lock is never replaced by one that an
+        upstream's own lock names (PK-INH-004, PK-INH-037): an entry
+        of the serving lock that names another digest fails the commit
+        for that entry; a commit that matches no named digest is not
+        kept (baseline N-08)."""
+        for need in self.needs.all():
+            if need.actual is None:
+                continue
+            for name in need.mismatched(need.actual):
+                self.report(
+                    "inheritance.digest-mismatch",
+                    name,
+                    {"expected": need.named()[name], "actual": need.actual},
+                )
+            kept = need.keeps(need.actual)
+            if not kept and self.writes and need.result != FAILED:
+                self.drop(need)
+            if not kept or need.fails(need.actual):
+                need.result = FAILED if self.writes else None
+
+    def drop(self, need: Need) -> None:
+        try:
+            self.cache.drop(need.source, need.commit)
+        except OSError:
+            pass
+
+    def expand(
+        self, name: str, need: Need, serving: Lock, expected=None
+    ) -> None:
+        """Follow the declarations of a stored commit: add the commits
+        that its own lock names for the upstreams it declares, and the
+        entries of the serving lock for those declarations, then do the
+        same for each of them (PK-INH-036, PK-INH-041).
+
+        Only declared upstreams are followed (PK-INH-046): a lock
+        entry that no repository on its path declares is never
+        fetched and its source is never contacted. ``expected`` are
+        the entries that the lock one level up names below this
+        entry; when they differ from this commit's own lock, that
+        lock is outdated."""
+        record = (
+            self.obtain(need)
+            if need.result is None
+            else self.cache.record(need.source, need.commit)
+        )
+        if record is None or need.result == FAILED:
             return
-        for entry in lock.entries if lock else ():
-            self.needs.add(
-                entry.source, entry.commit, f"{name}/{entry.name}", entry.digest
-            )
+        project, lock, problem, code = service.inspect(
+            self.env, self.cache, record
+        )
+        top = name.split("/")[0]
+        own = lock.entries if lock is not None else ()
+        if expected is not None and (
+            problem is not None
+            or sorted(expected, key=_by_name) != sorted(own, key=_by_name)
+        ):
+            self.invalid(top, "outdated")
+            lock = None
+        elif problem is not None:
+            self.invalid(name, problem, code)
+        declared = service.declared_map(project)
+        children: dict[str, list[tuple[LockEntry, bool]]] = {}
+        for entry in lock.direct() if lock is not None else ():
+            children.setdefault(entry.name, []).append((entry, False))
+        for entry in serving.below(name):
+            if "/" in entry.name:
+                continue
+            if declared.get(entry.name) == (entry.source, entry.ref):
+                children.setdefault(entry.name, []).append((entry, True))
+        for short in sorted(children):
+            child = f"{name}/{short}"
+            for entry, locked in children[short]:
+                found = self.needs.add(
+                    entry.source,
+                    entry.commit,
+                    child,
+                    entry.digest if locked else None,
+                    None if locked else entry.digest,
+                )
+                if found is None:
+                    self.invalid(top, lockfile.SCHEMA_REASON)
+                    continue
+                below = None if locked or lock is None else lock.below(short)
+                self.expand(child, found, serving, below)
+
+    def invalid(self, name: str, reason: str, code: str | None = None):
+        key = (name, reason)
+        if key in self.reported:
+            return
+        self.reported.add(key)
+        evidence = {"reason": reason}
+        if code:
+            evidence["code"] = code
+        self.report(
+            "inheritance.upstream-lock-invalid", name, evidence, reason=reason
+        )
 
     def run(self) -> dict[str, Any]:
         ctx = self.ctx
@@ -288,23 +372,29 @@ class _Fetch:
         if read.state == lockfile.BROKEN:
             # Reported; the declared upstreams are still fetched.
             self.found += read.diagnostics
+        serving = read.lock or Lock()
         if self.writes:
-            self.cache.clean()
-        if self.live and declared:
+            try:
+                self.cache.clean()
+            except OSError:
+                # A cache directory that is a link or cannot be used
+                # is an environment failure of every upstream (F-06).
+                self.unusable = FetchFailure(UNREACHABLE, CACHE)
+        if self.live and declared and self.unusable is None:
             try:
                 self.fetcher.probe()
             except FetchFailure as failure:
                 self.unusable = failure
         rows = []
         resolved: dict[str, str] = {}
-        first: dict[str, list[Need]] = {}
+        first: list[tuple[str, Need]] = []
         for decl in declared:
             self.check_interrupt()
             commit = self.resolve(decl) if self.live else None
             rows.append(
                 {
                     "upstream": decl.name,
-                    "source": decl.source,
+                    "source": display(decl.source),
                     "ref": decl.ref,
                     "commit": commit,
                 }
@@ -312,38 +402,30 @@ class _Fetch:
             if commit is not None:
                 resolved[decl.name] = commit
                 need = self.needs.add(decl.source, commit, decl.name)
-                first.setdefault(decl.name, []).append(need)
-        names = {decl.name for decl in declared}
-        for entry in read.lock.entries if read.lock else ():
+                first.append((decl.name, need))
+        for entry in serving.direct():
             need = self.needs.add(
                 entry.source, entry.commit, entry.name, entry.digest
             )
-            if entry.name in names and need is not None:
-                first.setdefault(entry.name, []).append(need)
-        # Commits of declared upstreams first: their locks name more.
-        for name in sorted(first):
-            for need in first[name]:
-                record = (
-                    self.obtain(need)
-                    if need.result is None
-                    else self.cache.record(need.source, need.commit)
-                )
-                if record is not None and need.result != FAILED:
-                    self.transitive(name, record)
-        for need in self.needs.pending():
-            self.obtain(need)
-        if self.writes:
+            first.append((entry.name, need))
+        for name, need in sorted(first, key=lambda pair: pair[0]):
+            self.expand(name, need, serving)
+        self.finish()
+        if self.writes and self.unusable is None:
             for decl in declared:
                 commit = resolved.get(decl.name)
                 if commit and self.cache.record(decl.source, commit):
                     # A resolution is stored only with its commit (N-06).
-                    self.cache.put_resolution(decl.source, decl.ref, commit)
-        for row in rows:
+                    try:
+                        self.cache.put_resolution(decl.source, decl.ref, commit)
+                    except OSError:
+                        self.failed(decl.name, FetchFailure(UNREACHABLE, CACHE))
+        for row, decl in zip(rows, declared, strict=True):
             # A commit-ID ref resolves only when the source has that
             # commit (PK-INH-035, PK-INH-036): null when it could not
             # be read there (integration loop 1, IL4-02).
             by_id = row["ref"] == row["commit"]
-            if by_id and (row["source"], row["commit"]) in self.unread:
+            if by_id and (decl.source, row["commit"]) in self.unread:
                 row["commit"] = None
         only = None if self.writes else (PRESENT,)
         return {"refs": rows, "commits": self.needs.rows(only)}
