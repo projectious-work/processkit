@@ -373,22 +373,39 @@ dependencies = [
     { name = "pyyaml" },
 ]
 
+[package.optional-dependencies]
+server = [
+    { name = "cryptography" },
+    { name = "h11" },
+    { name = "pyjwt" },
+]
+
 [package.dev-dependencies]
 dev = [
+    { name = "cryptography" },
+    { name = "h11" },
     { name = "mcp" },
+    { name = "pyjwt" },
     { name = "pytest" },
     { name = "ruff" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "cryptography", marker = "extra == 'server'", specifier = ">=50.0.0" },
+    { name = "h11", marker = "extra == 'server'", specifier = ">=0.16.0" },
     { name = "jsonschema", specifier = ">=4.21" },
+    { name = "pyjwt", marker = "extra == 'server'", specifier = ">=2.15.0" },
     { name = "pyyaml", specifier = ">=6.0" },
 ]
+provides-extras = ["server"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "cryptography", specifier = ">=50.0.0" },
+    { name = "h11", specifier = ">=0.16.0" },
     { name = "mcp", specifier = ">=1.12" },
+    { name = "pyjwt", specifier = ">=2.15.0" },
     { name = "pytest", specifier = ">=8.0" },
     { name = "ruff", specifier = ">=0.6" },
 ]

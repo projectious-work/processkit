@@ -10,9 +10,11 @@ from processkit.core.operations.common import (
     access_of,
     cached,
     check_cancelled,
+    decide_candidates,
     invalid_argument,
     pinned_of,
     result,
+    tables,
 )
 from processkit.core.operations.context import Context
 from processkit.core.operations.repository import open_snapshot
@@ -54,7 +56,7 @@ def run(ctx: Context, request: ContextRequest) -> OperationResult:
     if kinds is not None and not request.exact:
         resolved = []
         for token in kinds:
-            info = snapshot.kinds.resolve(token)
+            info = tables(ctx, snapshot)[0].resolve(token)
             if info is None:
                 return fail(
                     ctx.catalog.make("content-kinds.unknown-kind", kind=token)
@@ -94,6 +96,9 @@ def run(ctx: Context, request: ContextRequest) -> OperationResult:
         access.digest,
     )
 
+    decide_candidates(ctx, snapshot, "get", arguments.requested_kinds)
+    visible, _ = tables(ctx, snapshot)
+
     def build() -> OperationResult:
         wanted = arguments.requested_kinds
         readable = [
@@ -116,7 +121,7 @@ def run(ctx: Context, request: ContextRequest) -> OperationResult:
             arguments.level,
             arguments.excluded,
             snapshot.revision["commit"],
-            snapshot.kinds,
+            visible,
         )
         warnings = []
         if selection.filter.outside:

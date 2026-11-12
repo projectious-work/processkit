@@ -3,12 +3,18 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from processkit.core.kernel.schemas import parse_date_time
 from processkit.core.ontology.kinds import KindTable
 from processkit.core.ontology.registry import Registry
+from processkit.core.ontology.selectors import SelectorError, parse_selector
 from processkit.core.repository.itemset import Item
 from processkit.core.validation.base import BINDING, CONTAINER, RuleBase
 from processkit.core.validation.refs import find_references, target_key
+
+ROLE = "Role"
+UNRESOLVED = "ontology.unresolved-reference"
 
 
 class RelationRules(RuleBase):
@@ -53,6 +59,45 @@ class RelationRules(RuleBase):
                 ref=text,
             )
         )
+
+    def _access_rules(self, live: list[Item]) -> None:
+        """Selectors of the access rules of Roles (PK-ACC-025,
+        PK-ACC-054): an invalid selector is an error of the Role and
+        disables only its own rule."""
+        for item in live:
+            if item.kind != ROLE:
+                continue
+            rules = item.spec.get("access")
+            if not isinstance(rules, list):
+                continue
+            for index, rule in enumerate(rules):
+                selector = (
+                    rule.get("selector") if isinstance(rule, dict) else None
+                )
+                if not isinstance(selector, str):
+                    continue
+                try:
+                    parse_selector(selector)
+                except SelectorError as error:
+                    made = self.catalog.make(
+                        "ontology.invalid-selector",
+                        file=item.path,
+                        pointer=f"/spec/access/{index}/selector",
+                        constraint="PK-ACC-054",
+                        evidence={"offset": error.offset},
+                        category="validation",
+                        offset=error.offset,
+                    )
+                    # The catalog entry describes the ``-l`` option;
+                    # in content the finding belongs to the item.
+                    item.diagnostics.append(
+                        replace(
+                            made,
+                            scope="item",
+                            fix="Correct the selector of the access rule.",
+                            next_action="fix-content",
+                        )
+                    )
 
     def _bindings(self, live: list[Item], kinds: KindTable, registry: Registry):
         by_subject: dict[tuple[str, str], list[tuple[Item, str]]] = {}
@@ -105,6 +150,18 @@ class RelationRules(RuleBase):
                         relation=relation,
                         reason=reason,
                     )
+                    if allowed == ["principal"]:
+                        # The endpoint takes no typed reference at all,
+                        # so the text is not an unresolved one
+                        # (access-control@v1 ``validation_errors``).
+                        item.diagnostics[:] = [
+                            made
+                            for made in item.diagnostics
+                            if not (
+                                made.code == UNRESOLVED
+                                and made.pointer == f"/spec/{side}"
+                            )
+                        ]
             if (
                 relation == "hierarchy"
                 and ends.get("subject")

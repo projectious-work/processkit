@@ -156,3 +156,24 @@ def test_every_runtime_dependency_has_a_documented_row() -> None:
     for entry in project["project"]["dependencies"]:
         name = re.split(r"[<>=!~ ]", entry)[0]
         assert f"| `{name}` |" in rows
+
+
+def test_the_shared_server_page_matches_the_code() -> None:
+    """The tables of ``tools/gen/server.py`` equal the constants of
+    the server (PK1-P5 review F-22)."""
+    from processkit.adapters.jwt_pyjwt import ALGORITHMS
+    from processkit.server import startup
+    from processkit.server.auth import chain
+    from processkit.server.http import responses
+    from tools.gen import server
+
+    assert server.STATUS == responses.STATUS
+    assert server.REASONS == chain.REASONS
+    assert server.ALGORITHMS == ALGORITHMS
+    assert [code for _, code, _ in server.STARTUP][:5] == [
+        startup.TLS_NOT_CONFIGURED,
+        startup.NO_AUTHENTICATOR,
+        startup.MISSING_KEY,
+        startup.PERMISSIONS,
+        startup.FILE_UNUSABLE,
+    ]

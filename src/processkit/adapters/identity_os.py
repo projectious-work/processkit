@@ -10,6 +10,6 @@ class OsIdentity:
         try:
             import pwd
 
-            return pwd.getpwuid(os.getuid()).pw_name
+            return pwd.getpwuid(os.geteuid()).pw_name
         except (ImportError, KeyError, OSError):
-            return str(os.getuid()) if hasattr(os, "getuid") else "local"
+            return str(os.geteuid()) if hasattr(os, "geteuid") else "local"

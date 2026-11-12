@@ -13,6 +13,14 @@ from processkit.core.text.encoding import TextError
 from processkit.core.text.tomlio import parse_toml
 
 _ORIGIN = re.compile(r"https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?\Z")
+# An https URL without user information, query, or fragment: the form
+# of an issuer and of a protected resource identifier (PK-ACC-036).
+_HTTPS = re.compile(
+    r"https://(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::[0-9]{1,5})?"
+    r"(?:/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)?\Z"
+)
+# An HTTP field name (RFC 9110 token).
+_HEADER = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]{1,64}\Z")
 _GROUP_PROFILES = (
     ID_BASE + "mcp-context-serving/operator-config.schema.json"
     "#/properties/mcp/properties/group-profiles"
@@ -47,13 +55,23 @@ def _problem(entry: Mapping[str, Any], value: Any) -> str | None:
             return "it is not a non-empty string"
         if "values" in entry and value not in entry["values"]:
             return "it is not one of " + ", ".join(entry["values"])
-        if entry.get("absolutePath") and not value.startswith("/"):
+        if entry.get("absolutePath") and (
+            not value.startswith("/") or "\0" in value
+        ):
             return "it is not an absolute path"
+        if entry.get("httpsUrl") and not _HTTPS.match(value):
+            return "it is not an https URL"
+        if entry.get("headerName") and not _HEADER.match(value):
+            return "it is not an HTTP header name"
+        if "maxLength" in entry and len(value) > entry["maxLength"]:
+            return f"it is longer than {entry['maxLength']} characters"
     elif kind == "string-list":
         if not isinstance(value, list) or not all(
             isinstance(item, str) and item for item in value
         ):
             return "it is not a list of strings"
+        if len(value) < entry.get("minItems", 0):
+            return "it has no entry"
         if "itemValues" in entry and set(value) - set(entry["itemValues"]):
             return "it contains a value that is not allowed"
         if entry.get("unique") and len(set(value)) != len(value):

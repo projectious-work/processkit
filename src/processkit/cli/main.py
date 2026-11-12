@@ -23,6 +23,7 @@ from processkit.adapters.upstream_cache_fs import (
     FsUpstreamCache,
     LocalUpstreams,
 )
+from processkit.cli import auth as cli_auth
 from processkit.cli import table
 from processkit.cli.confirm import TerminalConfirmer
 from processkit.cli.parser import STDIN, Parsed, parse
@@ -99,6 +100,8 @@ def _dispatch(
     namespace = options.get("namespace")
     if command.later_phase:
         return unavailable.run(ctx, path)
+    if path == "auth whoami":
+        return cli_auth.whoami(ctx)
     if path == "get context":
         # Read-only like the server: the same operation, the same data
         # (PK-CLI-007); an option that is not given is omitted.
@@ -302,6 +305,30 @@ def _serve(
         signals.raising = False
 
 
+def _serve_http(
+    ctx: Context,
+    options: Mapping[str, Any],
+    streams: _Streams,
+    signals: SignalInterrupt,
+) -> OperationResult | int:
+    """Run the shared server, or refuse to start (PK-ACC-050). Nothing
+    is written to standard output. The server modules, and with them
+    the extra ``processkit[server]``, are loaded only here."""
+    from processkit.server import serve as http_serve
+    from processkit.server.listen import parse as listen_address
+
+    address = listen_address(options.get("listen"))
+    assert address is not None
+
+    def announce(item: Diagnostic) -> None:
+        streams.stderr.write(text.diagnostic(item))
+        streams.stderr.flush()
+
+    return http_serve.run(
+        ctx, address, list(options.get("profile", ())), signals, announce
+    )
+
+
 def _failure(
     ctx: Context | None,
     services: Services,
@@ -365,18 +392,23 @@ def _run(
             return
         redactor = (ctx.catalog if ctx else services.catalog).redactor
         clock = ctx.clock if ctx else SystemClock()
-        sink[0].emit(
-            make_record(
-                time=clock.now_utc(),
-                level=level,
-                event=event,
-                message=message,
-                correlation_id=correlation,
-                redactor=redactor,
-                component="cli",
-                operation=parsed.envelope,
-            )
+        record = make_record(
+            time=clock.now_utc(),
+            level=level,
+            event=event,
+            message=message,
+            correlation_id=correlation,
+            redactor=redactor,
+            component="cli",
+            operation=parsed.envelope,
         )
+        try:
+            sink[0].emit(record)
+        except OSError:
+            # A log sink that cannot be written never changes the
+            # outcome of a command; decision records take the audit
+            # path, which fails closed (PK-ACC-026).
+            pass
 
     if parsed.error is not None:
         code, facts = parsed.error
@@ -389,6 +421,21 @@ def _run(
     command = parsed.command
     assert command is not None
     options = parsed.options
+    if command.path == "mcp serve" and options.get("http"):
+        # An invocation error comes before every configuration check.
+        from processkit.server.listen import parse as listen_address
+
+        if listen_address(options.get("listen")) is None:
+            made = [
+                services.catalog.make(
+                    "cli.invalid-option-value",
+                    option="--listen",
+                    value=options.get("listen"),
+                )
+            ]
+            return _emit(
+                _failure(None, services, parsed, made), parsed, streams, log
+            )
     level_env = environment.get("PROCESSKIT_LOG_LEVEL") or None
     if level_env is not None and level_env not in table.LOG_LEVELS:
         made = [
@@ -469,7 +516,7 @@ def _run(
         ctx.sink = sink[0]
         ctx.correlation_id = correlation
         http = command.path == "mcp serve" and bool(options.get("http"))
-        if not stop and command.needs_root and not http:
+        if not stop and command.needs_root:
             usable = select_repository(
                 ctx, chosen, for_init=command.path == "init"
             )
@@ -480,7 +527,19 @@ def _run(
         if stop:
             result = make_result(ctx, parsed.envelope or command.path)
         elif http:
-            result = unavailable.run(ctx, "mcp serve --http")
+            served = _serve_http(ctx, options, streams, signals)
+            if isinstance(served, int):
+                return served
+            result = served
+        elif command.path == "auth can-i":
+            # The operation selects the repository itself, after the
+            # privilege check (baseline N-23).
+            result = cli_auth.can_i(
+                ctx,
+                parsed.operands,
+                options,
+                lambda: select_repository(ctx, chosen),
+            )
         elif command.path == "mcp serve":
             served = _serve(ctx, options.get("profile", ()), streams, signals)
             if isinstance(served, int):

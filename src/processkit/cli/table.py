@@ -303,19 +303,18 @@ COMMANDS = (
         "Show the current principal.",
         ("processkit auth whoami",),
         needs_root=False,
-        later_phase=True,
         envelope="auth whoami",
     ),
     Command(
         "auth can-i",
-        "processkit auth can-i VERB TYPE [NAME] --as USER [--as-group G]...",
+        "processkit auth can-i VERB TYPE [NAME] --as USER [--as-group G]...\n"
+        "       [-n N]",
         "Explain an access decision.",
         ("processkit auth can-i get standard git-branching --as alice",),
         ("as_user", "as_group", "namespace"),
         (2, 3),
         "VERB and TYPE",
         needs_root=False,
-        later_phase=True,
         envelope="auth can-i",
     ),
     Command(

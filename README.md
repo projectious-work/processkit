@@ -405,9 +405,8 @@ uv run processkit config view -o json
   `uv run python tools/generate.py` and checked with `--check`.
 - Writing commands print a plan, replace only committed files, and need
   `--yes` when the run is not interactive.
-- `lock`, `fetch`, `auth`, `mcp serve --http`, and `migrate` parse their
-  arguments and report `cli.command-unavailable` until their roadmap
-  phase lands.
+- `migrate` parses its arguments and reports `cli.command-unavailable`
+  until its roadmap phase lands.
 
 ### MCP server over stdio (pre-release)
 
@@ -468,6 +467,34 @@ overrides an inherited one only with an explicit `spec.overrides`
 rules `final`. Upstream content is untrusted data: nothing of it is
 executed, and processkit passes no credential to Git. Reference:
 [`docs/reference/inheritance.md`](docs/reference/inheritance.md).
+
+### Shared server with access control (pre-release)
+
+`processkit mcp serve --http --listen ADDRESS` serves one working copy
+to many callers, read-only, over TLS 1.3. It needs the optional extra:
+
+```sh
+uv tool install 'processkit[server]'
+processkit mcp serve --http --listen 127.0.0.1:8443 --config /etc/processkit/operator.toml
+processkit auth whoami -o json
+processkit auth can-i get standard api-design --as alice --as-group engineering@example.com
+```
+
+The operator file (never `processkit.toml`) names the TLS certificate
+and key and the authenticators: `oidc` (bearer tokens), `x509` (client
+certificates), `trusted-proxy` (identity headers of an authenticating
+reverse proxy). processkit consumes identity and never manages it.
+Access is denied by default: a caller reads an item only when a
+`grants-role` Binding, scoped to the item's Container or an ancestor
+and valid at request time, binds its user or one of its groups to a
+Role with a matching rule. Every list, get, context, briefing,
+resource, and prompt is filtered before ordering and counting; a
+forbidden item looks exactly like a missing one. Every decision is
+written to the log. Over stdio and in the CLI the local user sees
+every item: access rules are not a confidentiality control there.
+Reference: [`docs/reference/shared-server.md`](docs/reference/shared-server.md);
+security model:
+[`docs/reference/shared-server-security.md`](docs/reference/shared-server-security.md).
 
 ## Contributing
 

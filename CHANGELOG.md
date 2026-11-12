@@ -42,6 +42,22 @@ Versions follow [Semantic Versioning](https://semver.org/).
   health checks `lock` and `upstreams-fetched` are evaluated. Git 2.47
   or later is needed for `fetch`. Reference:
   `docs/reference/inheritance.md`.
+- The shared server with access control for roadmap phase PK1-P5
+  (pre-release): `processkit mcp serve --http --listen ADDRESS
+  [--profile NAME]...` serves one working copy read-only over TLS 1.3
+  with the authenticators `oidc`, `x509`, and `trusted-proxy` from the
+  operator configuration, an optional anonymous principal, Roles and
+  `grants-role` Bindings scoped to Containers, deny-by-default
+  filtering of every read surface, decision records for every item
+  and verb, per-principal and per-server limits, `GET /healthz`, OAuth
+  protected-resource metadata, group default pinned profiles, and
+  imported access rules of declared upstreams. New commands:
+  `processkit auth whoami` and `processkit auth can-i VERB TYPE [NAME]
+  --as USER [--as-group G]... [-n N]`. The server needs the new
+  optional extra `processkit[server]` (`cryptography`, `h11`,
+  `pyjwt`); the base installation has no new dependency. Reference:
+  `docs/reference/shared-server.md` and
+  `docs/reference/shared-server-security.md`.
 
 ### Changed
 

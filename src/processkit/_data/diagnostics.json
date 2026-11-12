@@ -1,5 +1,40 @@
 {
   "codes": {
+    "access.certificate-rejected": {
+      "category": "usage",
+      "message": "A client certificate was rejected.",
+      "nextAction": "fix-invocation",
+      "owner": "access-control@v1",
+      "scope": "server",
+      "severity": "error"
+    },
+    "access.config-missing-key": {
+      "category": "validation",
+      "fix": "Set {key} in the operator configuration file.",
+      "message": "The operator key {key} is required by a listed authenticator and is not set.",
+      "nextAction": "fix-configuration",
+      "owner": "access-control@v1",
+      "scope": "configuration",
+      "severity": "error"
+    },
+    "access.file-unusable": {
+      "category": "environment",
+      "fix": "Supply a readable file with the documented content.",
+      "message": "The file {path} of the operator key {key} cannot be used: {reason}.",
+      "nextAction": "fix-configuration",
+      "owner": "access-control@v1",
+      "scope": "configuration",
+      "severity": "error"
+    },
+    "access.impersonation-denied": {
+      "category": "environment",
+      "fix": "List the user in access.impersonators of the operator configuration file.",
+      "message": "The user {user} does not hold the impersonate privilege.",
+      "nextAction": "fix-configuration",
+      "owner": "access-control@v1",
+      "scope": "configuration",
+      "severity": "error"
+    },
     "access.invalid-validity": {
       "category": "validation",
       "fix": "Set from earlier than until.",
@@ -9,6 +44,41 @@
       "scope": "item",
       "severity": "error"
     },
+    "access.listen-failed": {
+      "category": "environment",
+      "fix": "Choose a free address for --listen.",
+      "message": "The listen address {address} could not be bound.",
+      "nextAction": "fix-invocation",
+      "owner": "access-control@v1",
+      "scope": "server",
+      "severity": "error"
+    },
+    "access.no-authenticator": {
+      "category": "validation",
+      "fix": "List oidc, x509, or trusted-proxy in auth.authenticators of the operator configuration file.",
+      "message": "The shared server needs at least one authenticator in auth.authenticators.",
+      "nextAction": "fix-configuration",
+      "owner": "access-control@v1",
+      "scope": "configuration",
+      "severity": "error"
+    },
+    "access.oidc-unavailable": {
+      "category": "environment",
+      "fix": "Check that the issuer of auth.oidc.issuer is reachable over HTTPS and start again.",
+      "message": "The signing keys of the OIDC issuer could not be fetched ({reason}).",
+      "nextAction": "rerun",
+      "owner": "access-control@v1",
+      "scope": "server",
+      "severity": "error"
+    },
+    "access.principal-limit": {
+      "category": "usage",
+      "message": "The principal has reached a request limit.",
+      "nextAction": "rerun",
+      "owner": "access-control@v1",
+      "scope": "server",
+      "severity": "error"
+    },
     "access.schema-violation": {
       "category": "validation",
       "fix": "Correct the value so that it matches the published schema.",
@@ -16,6 +86,57 @@
       "nextAction": "fix-content",
       "owner": "access-control@v1 (consumed)",
       "scope": "item",
+      "severity": "error"
+    },
+    "access.server-limit": {
+      "category": "usage",
+      "message": "The server has reached its request limit.",
+      "nextAction": "rerun",
+      "owner": "access-control@v1",
+      "scope": "server",
+      "severity": "error"
+    },
+    "access.tls-not-configured": {
+      "category": "validation",
+      "fix": "Set tls.certificate and tls.private-key in the operator configuration file.",
+      "message": "The shared server needs tls.certificate and tls.private-key in the operator configuration.",
+      "nextAction": "fix-configuration",
+      "owner": "access-control@v1",
+      "scope": "configuration",
+      "severity": "error"
+    },
+    "access.unauthenticated": {
+      "category": "usage",
+      "message": "The request is not authenticated.",
+      "nextAction": "fix-invocation",
+      "owner": "access-control@v1",
+      "scope": "server",
+      "severity": "error"
+    },
+    "access.unknown-namespace": {
+      "category": "usage",
+      "fix": "Name an existing Container with -n.",
+      "message": "No Container {namespace} exists.",
+      "nextAction": "fix-invocation",
+      "owner": "access-control@v1",
+      "scope": "invocation",
+      "severity": "error"
+    },
+    "access.unknown-path": {
+      "category": "usage",
+      "message": "The path is not served.",
+      "nextAction": "fix-invocation",
+      "owner": "access-control@v1",
+      "scope": "server",
+      "severity": "error"
+    },
+    "access.unknown-verb": {
+      "category": "usage",
+      "fix": "Use get or list.",
+      "message": "The verb {verb} is not an access verb; use get or list.",
+      "nextAction": "fix-invocation",
+      "owner": "access-control@v1",
+      "scope": "invocation",
       "severity": "error"
     },
     "cli.already-initialized": {
@@ -193,6 +314,15 @@
       "nextAction": "fix-invocation",
       "owner": "cli@v1",
       "scope": "repository",
+      "severity": "error"
+    },
+    "cli.server-extra-missing": {
+      "category": "environment",
+      "fix": "Install the extra: processkit[server].",
+      "message": "The shared server needs the optional dependencies of the extra processkit[server]; the module {module} is not installed.",
+      "nextAction": "fix-configuration",
+      "owner": "interim (PK1-P5 provisional default); not part of any contract",
+      "scope": "invocation",
       "severity": "error"
     },
     "cli.unexpected-argument": {
@@ -1087,8 +1217,8 @@
     },
     "security.credential-file-permissions": {
       "category": "environment",
-      "fix": "Restrict the file to its owner.",
-      "message": "The credential file {path} is accessible to group or others.",
+      "fix": "chmod 600 {path}",
+      "message": "The credential file {path} is accessible to group or others (mode {mode}).",
       "nextAction": "fix-configuration",
       "owner": "security@v1",
       "scope": "configuration",

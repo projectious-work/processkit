@@ -28,7 +28,6 @@
   "forbiddenProjectTables": [
     "auth",
     "tls",
-    "access",
     "limits",
     "transport",
     "logging",
@@ -328,6 +327,7 @@
     },
     {
       "default": null,
+      "httpsUrl": true,
       "key": "auth.oidc.issuer",
       "layer": "operator",
       "owner": "access-control@v1",
@@ -336,6 +336,7 @@
     },
     {
       "default": null,
+      "httpsUrl": true,
       "key": "auth.oidc.audience",
       "layer": "operator",
       "owner": "access-control@v1",
@@ -346,6 +347,7 @@
       "default": "sub",
       "key": "auth.oidc.user-claim",
       "layer": "operator",
+      "maxLength": 256,
       "owner": "access-control@v1",
       "phase": "P5",
       "type": "string"
@@ -354,6 +356,7 @@
       "default": "groups",
       "key": "auth.oidc.groups-claim",
       "layer": "operator",
+      "maxLength": 256,
       "owner": "access-control@v1",
       "phase": "P5",
       "type": "string"
@@ -389,12 +392,14 @@
       "default": null,
       "key": "auth.trusted-proxy.allowed-names",
       "layer": "operator",
+      "minItems": 1,
       "owner": "access-control@v1",
       "phase": "P5",
       "type": "string-list"
     },
     {
       "default": "X-Remote-User",
+      "headerName": true,
       "key": "auth.trusted-proxy.user-header",
       "layer": "operator",
       "owner": "access-control@v1",
@@ -403,6 +408,7 @@
     },
     {
       "default": "X-Remote-Group",
+      "headerName": true,
       "key": "auth.trusted-proxy.group-header",
       "layer": "operator",
       "owner": "access-control@v1",

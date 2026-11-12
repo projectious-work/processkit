@@ -8,6 +8,7 @@ import uuid
 from collections.abc import Mapping
 from typing import Any
 
+from processkit.core.access import declarations
 from processkit.core.kernel.diagnostics import Diagnostic, DiagnosticCatalog
 from processkit.core.kernel.limits import Limits
 from processkit.core.ports import Interrupt, Principal, ReleaseData
@@ -48,6 +49,7 @@ class McpEndpoint:
             methods=handlers.methods(),
             instructions=handlers.instructions,
             lifecycle=lifecycle,
+            declared=declarations.method_declared,
         )
 
     def make(self, code: str, **facts: Any) -> Diagnostic:
@@ -63,9 +65,19 @@ class McpEndpoint:
         message: Message,
         principal: Principal,
         interrupt: Interrupt | None = None,
+        request_time: float | None = None,
+        correlation_id: str | None = None,
     ) -> bytes:
-        """Run one admitted request for ``principal``."""
-        call = Call(principal, interrupt or CancelToken(), uuid.uuid4().hex)
+        """Run one admitted request for ``principal``. The shared
+        server passes the request time and the correlation ID of the
+        HTTP request; each call has its own cancel token, so no state
+        is shared through a client-chosen id."""
+        call = Call(
+            principal,
+            interrupt or CancelToken(),
+            correlation_id or uuid.uuid4().hex,
+            request_time,
+        )
         return self.protocol.execute(message, call)
 
     def error(self, identifier: Any, code: int, made: Diagnostic) -> bytes:

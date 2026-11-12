@@ -10,6 +10,7 @@ from processkit.core.ontology.references import ROOT
 from processkit.core.operations.common import (
     find_item,
     invalid_argument,
+    item_status,
     not_found,
     pinned_of,
     resolve_kind,
@@ -18,7 +19,6 @@ from processkit.core.operations.common import (
 from processkit.core.operations.context import Context
 from processkit.core.operations.repository import open_snapshot
 from processkit.core.serving.profiles import within
-from processkit.core.serving.status import full_status
 from processkit.core.serving.views import UnknownSection, view
 
 GET = "get item"
@@ -116,7 +116,7 @@ def get(ctx: Context, request: GetRequest) -> OperationResult:
         return result(
             ctx, GET, diagnostics=[made], snapshot=snapshot, addressed=item.key
         )
-    data["status"] = full_status(item, snapshot.revision["commit"])
+    data["status"] = item_status(ctx, snapshot, item)
     return result(
         ctx,
         GET,
@@ -134,7 +134,7 @@ def describe(ctx: Context, request: GetRequest) -> OperationResult:
         return failed
     pinned = pinned_of(ctx)
     shown = view(item, 0)
-    shown["status"] = full_status(item, snapshot.revision["commit"])
+    shown["status"] = item_status(ctx, snapshot, item)
     declared = item.spec.get("applicability") if item.valid else None
     profiles = declared.get("profiles") if isinstance(declared, dict) else None
     triggers = item.spec.get("triggers") if item.valid else None

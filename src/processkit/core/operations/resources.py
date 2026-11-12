@@ -11,7 +11,13 @@ from typing import Any
 from processkit.core.kernel import jcs
 from processkit.core.kernel.diagnostics import Diagnostic
 from processkit.core.operations import get_item
-from processkit.core.operations.common import access_of, pinned_of
+from processkit.core.operations.common import (
+    access_of,
+    decide_candidates,
+    is_remote,
+    pinned_of,
+    tables,
+)
 from processkit.core.operations.context import Context
 from processkit.core.operations.repository import open_snapshot
 from processkit.core.repository.itemset import Snapshot
@@ -69,9 +75,14 @@ def list_resources(
     if opened.snapshot is None:
         return [catalog.health_resource()], None
     snapshot = opened.snapshot
-    items = catalog.listed(
-        snapshot.served(), access_of(ctx, snapshot), pinned_of(ctx)
-    )
+    decide_candidates(ctx, snapshot, "list")
+    served = snapshot.served()
+    if is_remote(ctx):
+        # An item of a kind the principal cannot resolve is not
+        # listed (baseline N-19).
+        kinds, _ = tables(ctx, snapshot)
+        served = [item for item in served if kinds.get(item.kind or "")]
+    items = catalog.listed(served, access_of(ctx, snapshot), pinned_of(ctx))
     shown, following, _ = _page(
         ctx, snapshot, "resources/list", [None, *items], cursor
     )
@@ -117,6 +128,7 @@ def list_prompts(
     if opened.snapshot is None:
         return [], None
     snapshot = opened.snapshot
+    decide_candidates(ctx, snapshot, "list", catalog.PROMPT_KINDS)
     items = catalog.listed(
         snapshot.served(),
         access_of(ctx, snapshot),

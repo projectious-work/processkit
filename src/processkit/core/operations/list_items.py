@@ -10,10 +10,12 @@ from processkit.core.ontology.selectors import SelectorError, parse_selector
 from processkit.core.operations.common import (
     access_of,
     cached,
+    decide_candidates,
     invalid_argument,
     pinned_of,
     resolve_kind,
     result,
+    tables,
 )
 from processkit.core.operations.context import Context
 from processkit.core.operations.repository import open_snapshot
@@ -93,6 +95,9 @@ def run(ctx: Context, request: ListRequest) -> OperationResult:
     key = listing.cache_key(
         ctx.release, TOOL, arguments, snapshot.generation, access
     )
+    # Every candidate is decided, also when the cache answers (N-16).
+    decide_candidates(ctx, snapshot, "list", (info.kind,), request.namespace)
+    kinds, _ = tables(ctx, snapshot)
 
     def build() -> OperationResult:
         items = listing.select(
@@ -113,9 +118,7 @@ def run(ctx: Context, request: ListRequest) -> OperationResult:
         commit = snapshot.revision["commit"]
         data = {
             "cacheKey": key,
-            "items": [
-                listing.entry(item, commit, snapshot.kinds) for item in shown
-            ],
+            "items": [listing.entry(item, commit, kinds) for item in shown],
             "nextCursor": (
                 listing.encode_cursor(
                     snapshot.generation, arguments, access, following

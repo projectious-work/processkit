@@ -3,12 +3,12 @@
     {
       "origin": "ontology/source/config-keys.json",
       "path": "config-keys.json",
-      "sha256": "1f90e41300a93c1bd2222d30cd85d6c0937ef42e5b4a27502aeac820448da6df"
+      "sha256": "1842a92db79a78302603ca3c5b5d79ff413d984a0f6db32ba59dae0f274277ee"
     },
     {
       "origin": "ontology/source/diagnostics.json",
       "path": "diagnostics.json",
-      "sha256": "16acce3511afeb7c648c3f245dacfb6fe7082d44f28c87695b0f1795a3c33abc"
+      "sha256": "97fff33a7d9baa4e07a849858f7508537c0e21e8968a3c7128e77039ae5b9176"
     },
     {
       "origin": "fixtures",
@@ -268,7 +268,7 @@
     {
       "origin": "ontology/source/release.json",
       "path": "release.json",
-      "sha256": "7802c1570deca05dbed4ae9a55f68b7b5ec96ef4747d20fe64d1ec52610df80e"
+      "sha256": "b4c69259a872d9c2ff1f8f5362ee3a71ae0fed904401f17055ae5b19d4a607da"
     },
     {
       "origin": "spec (frozen schema)",

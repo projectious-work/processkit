@@ -132,6 +132,8 @@ class Snapshot:
     diagnostics: list[Diagnostic] = field(default_factory=list)
     containers: frozenset[str] = frozenset({ROOT})
     profiles: tuple[str, ...] = ()
+    # Names of the ``[[upstream]]`` tables of the served repository.
+    upstreams: tuple[str, ...] = ()
 
     def served(self) -> list[Item]:
         """Items that results may show (valid, or invalid but shown)."""

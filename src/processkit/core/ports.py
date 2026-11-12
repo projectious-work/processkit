@@ -105,6 +105,11 @@ class Clock(Protocol):
         """RFC 3339 UTC timestamp."""
         ...
 
+    def now(self) -> float:
+        """Seconds since the epoch. A shared-server request reads it
+        once: the request time of access-control@v1 PK-ACC-043."""
+        ...
+
 
 class Identity(Protocol):
     def login_name(self) -> str: ...
@@ -328,13 +333,143 @@ class AccessSet(Protocol):
 
     def may(self, verb: str, kind: str, namespace: str, name: str) -> bool: ...
 
+    def binding(
+        self, verb: str, kind: str, namespace: str, name: str
+    ) -> str | None:
+        """Typed reference of the granting Binding of an allowed row;
+        None for a denied row and for the ``local`` principal."""
+        ...
+
 
 class AccessPolicy(Protocol):
-    """Decides what a principal may read; PK1-P5 adds Roles."""
+    """Decides what a principal may read. ``request_time`` (seconds
+    since the epoch) is an input of the decision only (PK-ACC-043);
+    the policy of the ``local`` principal ignores it."""
 
     def access_set(
-        self, principal: Principal, items: Iterable[ItemIdentity]
-    ) -> AccessSet: ...
+        self,
+        principal: Principal,
+        items: Sequence[ItemIdentity],
+        request_time: float | None = None,
+        declared: Sequence[str] | None = None,
+    ) -> AccessSet:
+        """``declared`` are the upstream names the served repository
+        declares; only rules of entries below them can be imported."""
+        ...
+
+
+class AuditLog(Protocol):
+    """Access decision and impersonation records (PK-ACC-026, -053).
+    Never filtered by the log level."""
+
+    def write(self, records: Sequence[Mapping[str, Any]]) -> None:
+        """Write all records of one request; raise ``OSError`` when
+        one cannot be written (the request then fails closed)."""
+        ...
+
+
+# Reasons a bearer token is rejected before its claims are read.
+TOKEN_MALFORMED = "invalid-token"
+TOKEN_ALGORITHM = "rejected-algorithm"
+TOKEN_UNKNOWN_KEY = "unknown-key"
+TOKEN_SIGNATURE = "bad-signature"
+
+
+class TokenRejected(Exception):
+    """A token failed verification; ``reason`` is one of the constants
+    above, never text of a library or of the token."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+@dataclass(frozen=True)
+class KeySet:
+    """The public signing keys of an issuer as JWK objects."""
+
+    keys: tuple[Mapping[str, Any], ...] = ()
+
+
+class TokenVerifier(Protocol):
+    """Verifies the signature of a compact JWS with one key of a key
+    set. It never checks time, issuer, or audience."""
+
+    def verify(self, token: str, keys: KeySet) -> Mapping[str, Any]:
+        """The verified claims; raise ``TokenRejected``."""
+        ...
+
+
+class IssuerUnavailable(Exception):
+    """Discovery or the key fetch failed; ``reason`` is a fixed word."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+class IssuerKeys(Protocol):
+    """The signing keys of the configured OIDC issuer (PK-ACC-036)."""
+
+    def load(self) -> KeySet:
+        """Discovery and key fetch at start; raise
+        ``IssuerUnavailable``."""
+        ...
+
+    def current(self) -> KeySet: ...
+
+    def refresh(self) -> KeySet:
+        """Fetch again for an unknown key ID: at most once per 60
+        seconds, one fetch at a time; a failure keeps the keys."""
+        ...
+
+
+@dataclass(frozen=True)
+class LeafFacts:
+    """What the server reads from a verified client certificate; no
+    certificate content beyond the subject names is kept."""
+
+    common_names: tuple[str, ...]
+    organizations: tuple[str, ...]
+    client_auth: bool
+    not_before: float
+    not_after: float
+
+
+@dataclass(frozen=True)
+class CaFacts:
+    """One certificate of a CA bundle: its DER form, its subject name,
+    and its public key, each as bytes for comparison only."""
+
+    der: bytes
+    subject: bytes
+    key: bytes
+
+
+@dataclass(frozen=True)
+class CrlFacts:
+    """One revocation list: the issuer name and the next update."""
+
+    issuer: bytes
+    next_update: float | None
+
+
+class CertificateReader(Protocol):
+    """Reads certificates, bundles, and revocation lists. It verifies
+    nothing: chain, validity, purpose, and revocation are checked by
+    the TLS library in the handshake."""
+
+    def leaf(self, der: bytes) -> LeafFacts | None:
+        """Facts of one certificate; None when it cannot be read."""
+        ...
+
+    def bundle(self, pem: bytes) -> tuple[CaFacts, ...]:
+        """Certificates of a PEM bundle; raise ``ValueError``."""
+        ...
+
+    def revocation_lists(self, pem: bytes) -> tuple[CrlFacts, ...]:
+        """Lists of a PEM file; raise ``ValueError``."""
+        ...
 
 
 class PinPolicy(Protocol):

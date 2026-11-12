@@ -15,6 +15,7 @@ from processkit.core.operations.common import (
     check_cancelled,
     repository_diagnostics,
     result,
+    tables,
 )
 from processkit.core.operations.context import Context
 from processkit.core.operations.repository import make_loader, open_snapshot
@@ -83,7 +84,7 @@ def _draft(ctx: Context, request: ValidateRequest) -> OperationResult:
     opened = open_snapshot(ctx)
     if opened.snapshot is None:
         return result(ctx, COMMAND, diagnostics=opened.diagnostics)
-    kinds = opened.snapshot.kinds
+    kinds, registry = tables(ctx, opened.snapshot)
     info = None
     instance = None
     if request.kind is not None:
@@ -91,7 +92,7 @@ def _draft(ctx: Context, request: ValidateRequest) -> OperationResult:
             info = kinds.get(request.kind)
         else:
             info = kinds.resolve(request.kind)
-        if info is None and opened.snapshot.registry.is_instance(request.kind):
+        if info is None and registry.is_instance(request.kind):
             # An instance concept is no kind; the draft is validated and
             # fails with ontology.instance-kind (PK-MODEL-003).
             instance = request.kind

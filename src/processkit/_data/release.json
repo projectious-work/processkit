@@ -3,9 +3,6 @@
     "processkit.projectious.work/v1"
   ],
   "laterPhaseCommands": {
-    "auth can-i": "PK1-P5",
-    "auth whoami": "PK1-P5",
-    "mcp serve --http": "PK1-P5",
     "migrate": "PK1-P7"
   },
   "lockFormatVersion": "lock.processkit.projectious.work/v1",
