@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import secrets
 import stat as stat_module
@@ -77,24 +78,28 @@ class LocalFileSystem:
     def real_path(self, path: str) -> str:
         return os.path.realpath(path)
 
-    def make_dirs(self, path: str) -> None:
-        os.makedirs(path, exist_ok=True)
+    def make_dirs(self, path: str, *, root: str | None = None) -> None:
+        if root is None:
+            os.makedirs(path, exist_ok=True)
+            return
+        os.close(_open_directory(path, root, create=True))
 
-    def write_atomic(self, path: str, data: bytes) -> None:
+    def write_atomic(
+        self, path: str, data: bytes, *, root: str | None = None
+    ) -> None:
         """Write through a descriptor of the destination directory.
 
         The directory is opened without following a link, the temporary
         file is created exclusively relative to it, and the replace is
         relative to it too, so a link swapped in for the directory or
-        the file after the checks is not followed.
+        the file after the checks is not followed. With ``root``, every
+        directory between the root and the file is reached that way, so
+        a link swapped in for an ancestor is not followed either.
         """
         directory, name = os.path.split(path)
         temporary = f".{name}.processkit-tmp-{secrets.token_hex(8)}"
         nofollow = getattr(os, "O_NOFOLLOW", 0)
-        folder = os.open(
-            directory or ".",
-            os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | nofollow,
-        )
+        folder = _open_directory(directory or ".", root)
         try:
             flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | nofollow
             descriptor = os.open(temporary, flags, 0o666, dir_fd=folder)
@@ -132,16 +137,11 @@ class LocalFileSystem:
         finally:
             os.close(folder)
 
-    def remove_file(self, path: str) -> None:
+    def remove_file(self, path: str, *, root: str | None = None) -> None:
         """Unlink a regular file relative to a descriptor of its
         directory; a link, a directory, or a special file is refused."""
         directory, name = os.path.split(path)
-        folder = os.open(
-            directory or ".",
-            os.O_RDONLY
-            | getattr(os, "O_DIRECTORY", 0)
-            | getattr(os, "O_NOFOLLOW", 0),
-        )
+        folder = _open_directory(directory or ".", root)
         try:
             found = os.stat(name, dir_fd=folder, follow_symlinks=False)
             if not stat_module.S_ISREG(found.st_mode):
@@ -150,6 +150,59 @@ class LocalFileSystem:
         finally:
             os.close(folder)
 
-    def remove_dir(self, path: str) -> None:
+    def remove_dir(self, path: str, *, root: str | None = None) -> None:
         """Remove an empty directory; ``rmdir`` follows no link."""
-        os.rmdir(path)
+        if root is None:
+            os.rmdir(path)
+            return
+        directory, name = os.path.split(path)
+        folder = _open_directory(directory, root)
+        try:
+            os.rmdir(name, dir_fd=folder)
+        finally:
+            os.close(folder)
+
+
+_DIRECTORY = (
+    os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+)
+
+
+def _open_directory(
+    directory: str, root: str | None, create: bool = False
+) -> int:
+    """A descriptor of ``directory``, opened without following a link.
+
+    With ``root``, the walk starts at a descriptor of the root and
+    opens each component below it relative to the descriptor of its
+    parent (PK-STORE-013; PK1-P2 closure, residual risk). A directory
+    that is replaced by a link at any moment is therefore either the
+    directory that was checked or an error, never the link's target.
+    ``create`` makes each missing component.
+    """
+    if root is None:
+        return os.open(directory, _DIRECTORY)
+    base = root.rstrip("/") or "/"
+    if directory == base:
+        parts: list[str] = []
+    elif directory.startswith(base.rstrip("/") + "/"):
+        parts = directory[len(base.rstrip("/")) + 1 :].split("/")
+    else:
+        raise OSError(errno.EXDEV, "the path is outside the root", directory)
+    if any(part in ("", ".", "..") for part in parts):
+        raise OSError(errno.EINVAL, "the path is not normalized", directory)
+    current = os.open(base, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    try:
+        for part in parts:
+            if create:
+                try:
+                    os.mkdir(part, dir_fd=current)
+                except FileExistsError:
+                    pass
+            following = os.open(part, _DIRECTORY, dir_fd=current)
+            os.close(current)
+            current = following
+    except BaseException:
+        os.close(current)
+        raise
+    return current

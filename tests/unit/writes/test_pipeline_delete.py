@@ -379,10 +379,10 @@ def test_directories_with_other_entries_stay_silently() -> None:
     fs, git = setup()
     real = fs.remove_dir
 
-    def racing(path: str) -> None:
+    def racing(path: str, **kwargs) -> None:
         if path.endswith("/tool"):
             fs.put(path + "/late.txt", "late")
-        real(path)
+        real(path, **kwargs)
 
     fs.remove_dir = racing
     done, _ = run(fs, git, plan_of(fs))
@@ -391,7 +391,7 @@ def test_directories_with_other_entries_stay_silently() -> None:
     # An unexpected error on an empty directory is reported.
     fs, git = setup()
 
-    def failing(path: str) -> None:
+    def failing(path: str, **kwargs) -> None:
         raise PermissionError(path)
 
     fs.remove_dir = failing

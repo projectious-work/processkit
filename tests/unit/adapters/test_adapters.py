@@ -274,3 +274,90 @@ def test_tracked_fails_closed_on_an_unmerged_entry(repo: Path) -> None:
     assert done.returncode != 0
     with pytest.raises(GitError):
         GitCli().tracked(str(repo), "context/")
+
+
+# -- PK1-P8 FU-01: every component below the root by descriptor ---------
+
+
+def swapped(tmp_path: Path) -> tuple[Path, Path]:
+    """A root whose ancestor directory ``a`` was replaced by a link to
+    an outside directory of the same shape, after the checks."""
+    root = tmp_path / "root"
+    (root / "a.real" / "b").mkdir(parents=True)
+    outside = tmp_path / "outside"
+    (outside / "b").mkdir(parents=True)
+    (outside / "b" / "victim.json").write_bytes(b"keep")
+    (outside / "b" / "empty").mkdir()
+    os.symlink(outside, root / "a")
+    return root, outside
+
+
+def names(directory: Path) -> list[str]:
+    return sorted(str(p.relative_to(directory)) for p in directory.rglob("*"))
+
+
+@pytest.mark.req("PK-STORE-013", "PK-STORE-055", "PK-CLI-013")
+def test_fu01_no_write_passes_an_ancestor_that_became_a_link(
+    tmp_path: Path,
+) -> None:
+    root, outside = swapped(tmp_path)
+    before = names(outside)
+    base = str(root)
+    with pytest.raises(OSError):
+        FS.write_atomic(f"{base}/a/b/new.json", b"x", root=base)
+    with pytest.raises(OSError):
+        FS.write_atomic(f"{base}/a/b/victim.json", b"x", root=base)
+    with pytest.raises(OSError):
+        FS.make_dirs(f"{base}/a/b/made/deeper", root=base)
+    with pytest.raises(OSError):
+        FS.remove_file(f"{base}/a/b/victim.json", root=base)
+    with pytest.raises(OSError):
+        FS.remove_dir(f"{base}/a/b/empty", root=base)
+    assert names(outside) == before
+    assert (outside / "b" / "victim.json").read_bytes() == b"keep"
+    assert leftovers(tmp_path) == []
+
+
+@pytest.mark.req("PK-STORE-013", "PK-STORE-020")
+def test_fu01_the_walk_keeps_the_ordinary_behaviour(tmp_path: Path) -> None:
+    real = tmp_path / "real"
+    real.mkdir()
+    os.symlink(real, tmp_path / "root")
+    # The root itself is trusted and may be reached through a link.
+    base = str(tmp_path / "root")
+    FS.make_dirs(f"{base}/x/y", root=base)
+    FS.make_dirs(f"{base}/x/y", root=base)
+    FS.make_dirs(base, root=base)
+    FS.write_atomic(f"{base}/x/y/f.json", b"one", root=base)
+    FS.write_atomic(f"{base}/top.json", b"top", root=base)
+    assert (real / "x/y/f.json").read_bytes() == b"one"
+    assert (real / "top.json").read_bytes() == b"top"
+    os.chmod(real / "x/y/f.json", 0o640)
+    FS.write_atomic(f"{base}/x/y/f.json", b"two", root=base)
+    assert stat.S_IMODE((real / "x/y/f.json").stat().st_mode) == 0o640
+    with pytest.raises(OSError):
+        FS.write_atomic(f"{base}/missing/f.json", b"x", root=base)
+    with pytest.raises(OSError):
+        FS.make_dirs(f"{base}/top.json/below", root=base)
+    FS.remove_file(f"{base}/x/y/f.json", root=base)
+    FS.remove_dir(f"{base}/x/y", root=base)
+    assert names(real) == ["top.json", "x"]
+    assert leftovers(tmp_path) == []
+
+
+@pytest.mark.req("PK-STORE-013")
+def test_fu01_a_path_outside_the_root_is_refused(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (tmp_path / "other").mkdir()
+    base = str(root)
+    for path in (
+        f"{tmp_path}/other/f.json",
+        f"{base}/../other/f.json",
+        f"{base}-x/f.json",
+    ):
+        with pytest.raises(OSError):
+            FS.write_atomic(path, b"x", root=base)
+        with pytest.raises(OSError):
+            FS.make_dirs(path, root=base)
+    assert names(tmp_path) == ["other", "root"]

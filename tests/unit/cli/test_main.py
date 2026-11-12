@@ -1383,6 +1383,33 @@ def test_r01_the_write_itself_follows_no_link(tmp_path: Path) -> None:
     ]
 
 
+@pytest.mark.req("PK-STORE-013", "PK-STORE-055", "PK-CLI-013")
+def test_fu01_an_ancestor_swapped_at_the_write_is_not_followed(
+    governed: Path, tmp_path: Path, monkeypatch
+) -> None:
+    """PK1-P2 closure, residual risk: the destination directory is
+    checked, then an ancestor above it becomes a link."""
+    from processkit.adapters.fs_local import LocalFileSystem
+
+    outside = tmp_path / "outside"
+    (outside / "processes").mkdir(parents=True)
+    (governed / "context/processes").mkdir()
+    real = LocalFileSystem.write_atomic
+
+    def swap_then_write(self, path, data, **kwargs):
+        if not (governed / "context").is_symlink():
+            (governed / "context").rename(governed / "context.real")
+            (governed / "context").symlink_to(outside)
+        return real(self, path, data, **kwargs)
+
+    monkeypatch.setattr(LocalFileSystem, "write_atomic", swap_then_write)
+    done = run("create", "proc", "p", "--yes", "-o", "json", cwd=governed)
+    assert done.codes == ["storage.write-failed"] and done.code == 3
+    assert done.json["outcome"] == "failed" and done.json["changes"] == []
+    assert [p.name for p in outside.rglob("*")] == ["processes"]
+    assert list((governed / "context.real/processes").iterdir()) == []
+
+
 BAD = b"caf\xe9"
 
 
