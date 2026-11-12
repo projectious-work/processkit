@@ -450,10 +450,16 @@ temporary Git repositories).
 
 Readings added:
 
-- After a digest mismatch of a commit, nothing below that entry is
-  fetched: what the commit declares is not trusted (F-02 with
-  PK-INH-037). Before this round the locked transitive commits were
-  still fetched.
+- Storing and following are different (decided by the integration
+  owner after a regression of this round): `fetch` stores every commit
+  that the serving lock names, each verified against the serving
+  lock's digest for its entry, also below an entry that failed
+  (PK-INH-036, PK-INH-039, journey 6 step 3). It follows only
+  declarations: a source that appears only in an upstream's own lock
+  without a declaration on its path is never contacted, and no
+  undeclared entry is resolved, copied, or served. Test:
+  `test_locked_commits_below_a_mismatching_entry_are_still_stored`
+  (real Git).
 - `lock` after such a `fetch`: the commit is not in the cache, so a
   kept entry is not compared (N-09) and the run changes nothing; the
   mismatch stays reported by `fetch` and reads stay

@@ -959,3 +959,53 @@ def test_verify1_f_06_a_linked_cache_is_an_environment_failure(
         assert list(outside.iterdir()) == [], label
         read = run("get", "Standard", "-o", "json", cwd=project)
         assert "cli.internal-error" not in read.codes
+
+
+@pytest.mark.req("PK-INH-036", "PK-INH-039", "PK-INH-037")
+def test_locked_commits_below_a_mismatching_entry_are_still_stored(
+    chain,
+) -> None:
+    """Regression of verification round 1: journey 6 step 3. The
+    digest of the direct entry is wrong; the transitive commit of the
+    serving lock is stored and verified all the same."""
+    import shutil
+
+    project = chain["project"]
+    fetch_and_lock(project)
+    path = project / "processkit.lock"
+    lock = json.loads(path.read_text())
+    assert [e["name"] for e in lock["upstreams"]] == [
+        "platform",
+        "platform/company",
+    ]
+    actual = lock["upstreams"][0]["digest"]
+    wrong = "sha256:" + "4" * 64
+    lock["upstreams"][0]["digest"] = wrong
+    path.write_text(json.dumps(lock, indent=2, sort_keys=True) + "\n")
+    commit(project)
+    shutil.rmtree(project / ".processkit")
+    done = run("fetch", "-o", "json", cwd=project)
+    assert done.code == 3 and done.codes == ["inheritance.digest-mismatch"]
+    assert done.json["diagnostics"][0]["evidence"] == {
+        "upstream": "platform",
+        "expected": wrong,
+        "actual": actual,
+    }
+    rows = {tuple(r["for"]): r for r in done.data["commits"]}
+    assert rows[("platform",)]["result"] == "failed"
+    assert rows[("platform/company",)]["result"] == "fetched"
+    assert (
+        rows[("platform/company",)]["commit"]
+        == (lock["upstreams"][1]["commit"])
+    )
+    manifests = sorted(
+        p.stem for p in (project / ".processkit").rglob("*.jsonl")
+    )
+    assert manifests == [lock["upstreams"][1]["commit"]]  # kept; not platform
+    again = run("fetch", "-o", "json", cwd=project)
+    rows = {tuple(r["for"]): r["result"] for r in again.data["commits"]}
+    assert rows == {("platform",): "failed", ("platform/company",): "present"}
+    read = run("get", "Standard", "-o", "json", cwd=project)
+    assert read.code == 3 and read.codes == ["cli.upstream-not-fetched"]
+    assert read.json["diagnostics"][0]["evidence"] == {"upstream": "platform"}
+    assert read.json["data"] is None
