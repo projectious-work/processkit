@@ -48,6 +48,24 @@ for names and values; this guide explains and shows.
 A complete governing repository to read and copy:
 [`examples/ticket-handling/`](../../examples/ticket-handling/README.md).
 
+## For AI agents and tools
+
+This guide and the generated reference are the canonical Markdown
+product documentation of the v1 prerelease. They are plain Markdown
+without front matter and can be read from a clone.
+
+Known gaps against the company standard for AI-agent accessibility,
+stated here because the standard asks for it:
+
+- There is no `/llms.txt` for v1. The standard places it at the root
+  of the published documentation site. That site describes the v0 line
+  and the ended alpha line; v1 is not released, and the standard
+  forbids AI-facing material that presents unreleased features as
+  available. Adding v1 to the site is an open owner decision.
+- There is no read-only MCP resource server for the product
+  documentation. (`processkit mcp serve` serves the governance content
+  of a repository, not this documentation.)
+
 ## How this guide was verified
 
 Every command and every output in this guide was run for this guide.

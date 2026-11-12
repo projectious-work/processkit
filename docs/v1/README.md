@@ -1,5 +1,9 @@
 # processkit v1
 
+> **Prerelease.** processkit v1 is under development; nothing of it is
+> published. The supported release line is v0.x on `lts/v0`. User
+> documentation of the prerelease: [`docs/guide/`](../guide/README.md).
+
 processkit v1 is a provider-neutral context framework. Its normative
 contract is a set of feature specifications under [`spec/`](../../spec/),
 laid out per the company specification-layout standard
@@ -8,8 +12,18 @@ the non-normative product documentation around them.
 
 Until #206 the contract was one monolithic draft in `spec/doc/v1/`
 (baseline #197). It was cut into the specifications below without changing
-any requirement's meaning; every requirement kept its ID. All
-specifications are drafts until the owner freezes them.
+any requirement's meaning; every requirement kept its ID. All nine
+specifications are frozen at version 1 (#212, 2026-11-11): each has a
+`FREEZE.sha256` and a tag `spec/<slug>/v1`, and together they hold 474
+numbered requirements. A frozen version is never edited; a change needs
+a new version (`<slug>@v2`).
+
+The implementation in `src/processkit` follows these specifications.
+Where they leave a choice or contradict themselves, it uses an interim
+reading or a provisional default of the integration owner, recorded
+for the product owner; the list is in
+[`dev-notes/cycles/PK1-P8/baseline.md`](../../dev-notes/cycles/PK1-P8/baseline.md),
+section 5. None of those choices is an owner decision yet.
 
 ## Specifications
 
@@ -30,6 +44,14 @@ specifications it delivers.
 
 ## Documentation
 
+- [User guide](../guide/README.md) (prerelease): install, quick start,
+  concepts, journeys, authoring, MCP setup, shared server, migration,
+  security, troubleshooting.
+- [Reference](../guide/README.md#pages), generated: commands,
+  diagnostics, exit codes, configuration, kinds, ontology, MCP,
+  inheritance, shared server, migration.
+- [Release build](../release-build.md) and
+  [runtime dependencies](../dependencies.md).
 - [Product definition](product-definition.md): purpose, scope, non-goals.
 - [Architecture](architecture.md): language and module structure.
 - [Verification and release](verification-and-release.md): test strategy,
@@ -51,4 +73,5 @@ version before affected implementation continues.
 ```sh
 python3 .standards/standards.py check-specs
 uv run scripts/validate-v1-spec.py
+uv run python tools/generate.py --check    # also verifies every FREEZE.sha256
 ```
