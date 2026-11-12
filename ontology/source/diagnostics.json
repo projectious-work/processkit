@@ -449,7 +449,12 @@
       "nextAction": "fix-invocation",
       "owner": "content-kinds@v1",
       "scope": "invocation",
-      "severity": "error"
+      "severity": "error",
+      "variants": {
+        "release-kind": {
+          "fix": "Write the file by hand at {path} with apiVersion {api} and the required members {members}; processkit explain {kind} names the schema."
+        }
+      }
     },
     "content-kinds.override-duplicate-rule": {
       "category": "validation",

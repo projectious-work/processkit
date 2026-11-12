@@ -7,7 +7,9 @@ import re
 from dataclasses import dataclass
 
 from processkit.core import paths
+from processkit.core.kernel.diagnostics import Diagnostic
 from processkit.core.kernel.result import OperationResult
+from processkit.core.ontology.kinds import KindInfo
 from processkit.core.ontology.references import ROOT, is_name
 from processkit.core.operations.common import resolve_kind, result
 from processkit.core.operations.context import Context
@@ -54,6 +56,34 @@ def fill_template(
     return (text[: match.start()] + line + text[match.end() :]).encode("utf-8")
 
 
+def _no_template(ctx: Context, info: KindInfo, name: str) -> Diagnostic:
+    """``content-kinds.no-template``. For a kind of the release that has
+    a location, the fix names the file to write and the members its
+    published schema requires (PK1-P6 F-05). Both come from release
+    data; of the invocation only a valid name is repeated."""
+    catalog = ctx.catalog
+    code = "content-kinds.no-template"
+    path = info.item_path(name if is_name(name) else "<name>")
+    if path is None or info.schema is None or info.extension is not None:
+        return catalog.make(code, kind=info.kind)
+    schemas = ctx.services.schemas
+    schema = schemas.schema(info.schema)
+    properties = schema.get("properties", {})
+    members: list[str] = []
+    for member in schema.get("required", ()):
+        _, node = schemas.deref(info.schema, properties.get(member, {}))
+        inner = node.get("required", ()) if isinstance(node, dict) else ()
+        members += [f"{member}.{name}" for name in inner] or [member]
+    return catalog.make(
+        code,
+        kind=info.kind,
+        variant="release-kind",
+        path=f"{ctx.project.content_directory}/{path}",
+        members=", ".join(members),
+        api=properties.get("apiVersion", {}).get("const", ""),
+    )
+
+
 def run(ctx: Context, request: CreateRequest) -> OperationResult:
     opened = open_snapshot(ctx)
     if opened.snapshot is None:
@@ -68,7 +98,7 @@ def run(ctx: Context, request: CreateRequest) -> OperationResult:
     if info is None:
         return fail(problems[0])
     if not info.templates or info.location is None:
-        return fail(catalog.make("content-kinds.no-template", kind=info.kind))
+        return fail(_no_template(ctx, info, request.name))
     name = request.name
     try:
         escaped = paths.normalize(name) != name or "/" in name

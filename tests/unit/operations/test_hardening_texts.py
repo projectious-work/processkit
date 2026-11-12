@@ -10,8 +10,9 @@ import pytest
 from fakes import repos
 from fakes.context import make_context, services
 from processkit.core.kernel.result import exit_code
+from processkit.core.operations import create, validate
 from processkit.core.operations import format as format_op
-from processkit.core.operations import validate
+from processkit.core.operations.create import CreateRequest
 from processkit.core.operations.format import FormatRequest
 from processkit.core.operations.validate import ValidateRequest
 
@@ -70,3 +71,61 @@ def test_h08_a_mistyped_kind_keeps_its_text() -> None:
     draft = ValidateRequest("standrads.json", draft=b"{}")
     done = validate.run(context(), draft)
     assert done.diagnostics[0].fix == plain.fix
+
+
+# -- H-05 (F-05): no template for Role, Container, Binding ---------------
+
+COMMON = ["apiVersion", "kind", "metadata.name"]
+HAND_WRITTEN = {
+    "Role": ("context/ontology/roles/triager.json", ["responsibilities"]),
+    "Container": (
+        "context/ontology/containers/triager.json",
+        ["title", "owner", "lifecycle"],
+    ),
+    "Binding": (
+        "context/ontology/bindings/triager.json",
+        ["relation", "subject", "target"],
+    ),
+    "OntologyExtension": (
+        "context/ontology/extensions/triager.json",
+        ["namespace", "namespaceOwner"],
+    ),
+}
+
+
+@pytest.mark.req("PK-CONT-020")
+@pytest.mark.parametrize("kind", sorted(HAND_WRITTEN))
+def test_h05_no_template_names_the_location_and_the_required_members(
+    kind: str,
+) -> None:
+    path, required = HAND_WRITTEN[kind]
+    schema = S.schemas.schema(S.kinds.get(kind).schema)
+    # The table of this test states what the frozen schema requires.
+    assert schema["properties"]["spec"]["required"] == required
+    members = COMMON + [f"spec.{name}" for name in required]
+    plain = S.catalog.make("content-kinds.no-template", kind=kind)
+    done = create.run(context(), CreateRequest(kind, "triager"))
+    assert len(done.diagnostics) == 1
+    made = done.diagnostics[0]
+    only_text_differs(made, plain)
+    assert made.message == plain.message
+    assert path in made.fix
+    for member in members:
+        assert member in made.fix, member
+    assert schema["properties"]["apiVersion"]["const"] in made.fix
+    assert exit_code(done.diagnostics) == 2 and done.plan is None
+
+
+@pytest.mark.req("PK-CONT-020", "PK-SEC-022")
+def test_h05_the_fix_takes_nothing_from_the_invocation_but_a_valid_name() -> (
+    None
+):
+    done = create.run(context(), CreateRequest("role", "Not A Name; rm -rf"))
+    made = done.diagnostics[0]
+    assert made.code == "content-kinds.no-template"
+    assert "rm -rf" not in made.fix
+    assert "context/ontology/roles/<name>.json" in made.fix
+    # A kind without a location keeps the general text.
+    plain = S.catalog.make("content-kinds.no-template", kind="Document")
+    done = create.run(context(), CreateRequest("Document", "x"))
+    assert done.diagnostics == (plain,)

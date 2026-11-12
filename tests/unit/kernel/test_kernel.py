@@ -244,6 +244,6 @@ def test_a_variant_changes_only_the_message_and_the_fix() -> None:
             assert set(other) == set(plain), (code, name)
             for key in set(plain) - {"message", "fix"}:
                 assert other[key] == plain[key], (code, name, key)
-    assert seen >= 3
+    assert seen >= 4
     with pytest.raises(KeyError):
         catalog().make("cli.plan-stale", variant="missing")
