@@ -39,10 +39,9 @@ def test_reindex_groups_entities_by_declared_interface(tmp_path: Path) -> None:
             "Container",
             "Migration",
         }
-        assert (
-            index.query_by_interface(db, "Versioned", kind="Gate")[0]["kind"]
-            == "Gate"
-        )
+        assert index.query_by_interface(
+            db, "Versioned", kind="Gate"
+        )[0]["kind"] == "Gate"
         assert index.query_by_interface(db, "Unknown") == []
 
         propositions = index.query_by_interface(db, "Proposition")
@@ -51,20 +50,19 @@ def test_reindex_groups_entities_by_declared_interface(tmp_path: Path) -> None:
             "PROP-20260722_0002-ClearPath-alpha-risk",
         }
         by_id = {row["id"]: row for row in propositions}
-        assert (
-            by_id["PROP-20260722_0001-ClearPath-alpha-claim"]["discriminator"]
-            is None
-        )
-        assert (
-            by_id["PROP-20260722_0002-ClearPath-alpha-risk"]["discriminator"]
-            == "risk"
-        )
+        assert by_id[
+            "PROP-20260722_0001-ClearPath-alpha-claim"
+        ]["discriminator"] is None
+        assert by_id[
+            "PROP-20260722_0002-ClearPath-alpha-risk"
+        ]["discriminator"] == "risk"
 
         assert {
             row["kind"] for row in index.query_by_interface(db, "Actor")
         } == {"TeamMember"}
         assert {
-            row["kind"] for row in index.query_by_interface(db, "Capability")
+            row["kind"]
+            for row in index.query_by_interface(db, "Capability")
         } == {"Capability"}
         containers = index.query_by_interface(db, "Container")
         assert {row["kind"] for row in containers} == {"Container"}
@@ -91,7 +89,9 @@ def test_upsert_replaces_stale_interface_rows(tmp_path: Path) -> None:
         work.kind = "LogEntry"
         index.upsert_entity(db, work)
         assert index.query_by_interface(db, "Versioned") == []
-        assert index.query_by_interface(db, "Record")[0]["kind"] == ("LogEntry")
+        assert index.query_by_interface(db, "Record")[0]["kind"] == (
+            "LogEntry"
+        )
     finally:
         db.close()
 

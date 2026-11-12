@@ -14,21 +14,9 @@ def test_alpha3_scenario_corpus_is_complete_and_below_threshold() -> None:
     assert len(scenarios) >= 20
     assert len({item["id"] for item in scenarios}) == len(scenarios)
     required = {
-        "archive",
-        "art",
-        "decisions",
-        "evaluation",
-        "evidence",
-        "gates",
-        "interoperability",
-        "migration",
-        "ontology",
-        "propositions",
-        "quality",
-        "relations",
-        "release",
-        "team",
-        "work",
+        "archive", "art", "decisions", "evaluation", "evidence", "gates",
+        "interoperability", "migration", "ontology", "propositions",
+        "quality", "relations", "release", "team", "work",
     }
     assert required <= {item["area"] for item in scenarios}
     results = manifest["results"]
@@ -36,7 +24,6 @@ def test_alpha3_scenario_corpus_is_complete_and_below_threshold() -> None:
     assert results["malformed_percent"] == (
         results["malformed"] * 100 / results["executed"]
     )
-    assert (
-        results["malformed_percent"]
-        < (manifest["malformed_output_threshold_percent"])
+    assert results["malformed_percent"] < (
+        manifest["malformed_output_threshold_percent"]
     )

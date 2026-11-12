@@ -45,20 +45,19 @@ def test_execution_preserves_ids_extensions_and_log_bytes(
     plan = corpus_migration.plan_v0_to_v1(project)
     report = corpus_migration.execute_v0_to_v1(project, plan)
     assert report["applied"] == 1
-    migrated = entity.load(project / "context/scopes/SCOPE-alpha-sprint.md")
+    migrated = entity.load(
+        project / "context/scopes/SCOPE-alpha-sprint.md"
+    )
     assert migrated.id == "SCOPE-alpha-sprint"
     assert migrated.kind == "Container"
     assert migrated.spec["kind"] == "scope"
     assert migrated.spec["scope_type"] == "sprint"
     assert migrated.spec["x_project_extension"] == {"preserved": True}
     assert migrated.spec["starts_at"] == "2026-07-01T00:00:00Z"
-    assert (
-        schema.validate_spec(
-            "Container",
-            migrated.spec,
-        )
-        == []
-    )
+    assert schema.validate_spec(
+        "Container",
+        migrated.spec,
+    ) == []
     assert hashlib.sha256(log_path.read_bytes()).hexdigest() == log_hash
     assert corpus_migration.plan_v0_to_v1(project)["operation_count"] == 0
 
@@ -74,22 +73,9 @@ def test_execute_rejects_changed_source(tmp_path: Path) -> None:
 
 def test_every_supported_v0_kind_has_an_explicit_disposition() -> None:
     expected = {
-        "Actor",
-        "Artifact",
-        "Binding",
-        "Capability",
-        "Category",
-        "Constraint",
-        "DecisionRecord",
-        "Discussion",
-        "Gate",
-        "LogEntry",
-        "Migration",
-        "Note",
-        "Role",
-        "RoleSlot",
-        "Scope",
-        "TeamMember",
+        "Actor", "Artifact", "Binding", "Capability", "Category",
+        "Constraint", "DecisionRecord", "Discussion", "Gate", "LogEntry",
+        "Migration", "Note", "Role", "RoleSlot", "Scope", "TeamMember",
         "WorkItem",
     }
     assert set(corpus_migration.V0_KIND_DISPOSITIONS) == expected

@@ -92,7 +92,8 @@ class Cli:
             timeout=timeout,
             check=False,
         )
-        return CliResult(tuple(args), proc.returncode, proc.stdout, proc.stderr)
+        return CliResult(tuple(args), proc.returncode, proc.stdout,
+                         proc.stderr)
 
 
 class Git:
