@@ -311,3 +311,69 @@ of this log, where two planned files were merged into
 `test_reading.py`, `test_conversion.py`, and `test_planning.py`); the
 interactive prompt through a real terminal (the prompt path is tested
 with the fake confirmer); run time on a large v0 tree.
+
+## Verification round 1 — corrections (2026-11-12)
+
+Merged `feat/pk1-p4-inheritance-impl` again first (no conflict).
+
+- **F-01 (major), fixed.** A value that the RFC 8785 annotation text
+  cannot represent unchanged is `migration.field-not-preservable`
+  for that field; the item is blocked and nothing is written. Rule
+  (`mapping.exact`): an integer beyond ±2^53 is preserved only when
+  its canonical text reads back as the same integer (10^20 passes;
+  12345678901234567890, 9007199254740993, and 2^60 do not); a decimal
+  whose YAML text has more digits than a double keeps is marked by
+  the reader (`v0reader.inexact_floats`) and is not preserved.
+  Quoting the number as a string in the v0 source preserves it.
+  **Specification inconsistency for `v0-migration@v2`:** PK-MIG-016
+  and `preservation.value` prescribe the RFC 8785 serialization of
+  the value, RFC 8785 serializes every number as an IEEE 754 double,
+  and `preservation.check` requires "the field's canonical JSON
+  value" with "no run succeeds with the value absent". For a number
+  outside the exact range the prescribed text is a different number.
+  `preservation.not_preservable` names only the limits and key
+  collisions as reasons. Proposal: add "a value that RFC 8785 cannot
+  represent unchanged" to `not_preservable`, or prescribe a string
+  form for such numbers.
+- **F-02 (major), fixed.** The reader of the operation reads every
+  tracked file once and records the digest of those bytes.
+  `build_plan(known=...)` binds that digest for every source file
+  (as plan input and as `digest_before` of its delete) instead of a
+  second read. A source that changed after the analysis read it,
+  committed or not, fails the staleness check before the first write
+  (`cli.plan-stale`); the check before each delete compares with the
+  same digest. A flat skill file whose path is also a target is bound
+  the same way, so newer bytes are not replaced by the bytes read.
+- **F-03 (minor), fixed as documentation.** The reference page has
+  the section "What a supplement must supply" with one example per
+  kind and "What cannot be preserved"; the dev note's list is
+  corrected. Reporting all manual actions of one item in one dry run
+  was not implemented: it needs kind rules to run on an item whose
+  shape is invalid, which contradicts PK-MIG-018 ("as `processkit
+  validate` would validate it") and N-01.
+- **F-04 (minor), fixed.** `TerminalConfirmer.confirm` lets signals
+  raise from before the prompt is written until the answer is read
+  and ends at once when a signal is already pending.
+- **F-05 (minor), fixed.** A target whose parent path holds an entry
+  that is no directory (tracked or not, a link included), or a
+  directory with `.git` (the target skill directory included), is
+  `migration.target-conflict` for the source at planning; the item
+  is `blocked` and `--dry-run=server` exits with code 1.
+- **F-06 (minor), fixed.** An unmerged index entry is
+  `storage.target-not-committed` for the conflicted path (category
+  `refused`): the port raises `UnmergedIndex` with the path. A
+  provenance marker that is a link is `storage.symlink-escape`, one
+  that is another non-regular entry `storage.special-file`. The
+  reason of `migration.converted-item-invalid` no longer ends with a
+  second full stop. Reading recorded: no catalog code names a merge
+  conflict, and this cycle adds no code outside `errors.owned`;
+  `storage.target-not-committed` states the fact (the file has
+  uncommitted changes) and its fix applies.
+- **F-07 (minor), fixed.** The annotation limits are read from the
+  packaged `resource-metadata` schema (`AnnotationLimits.from_schema`);
+  `mapping.py` holds no limit constant. The generator compares the
+  schema values with the frozen `preservation.limits` text
+  (`ontology.gen.drift` on a difference) and prints them on the
+  reference page.
+- Item 8 of the return (link the evidence in `roadmap.yaml`) is left
+  to the integration owner by instruction.

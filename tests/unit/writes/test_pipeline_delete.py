@@ -448,3 +448,21 @@ def test_overlay_hides_deleted_sources() -> None:
         with pytest.raises(PermissionError):
             method(f"/repo/{OLD}")
     assert fs.files[f"/repo/{OLD}"]
+
+
+@pytest.mark.req("PK-MIG-013", "PK-CLI-012")
+def test_known_digests_are_bound_instead_of_a_second_read() -> None:
+    """Verification round 1, F-02."""
+    fs, git = setup()
+    read = {
+        OLD: sha256_digest(b"what the caller read"),
+        OLD2: sha256_digest(f"v0 {OLD2}".encode()),
+    }
+    plan = plan_of(fs, {NEW: b"n", OLD2: f"v0 {OLD2}".encode()}, known=read)
+    bound = dict(plan.inputs)
+    assert bound[OLD] == read[OLD] and bound[OLD2] == read[OLD2]
+    by_path = {c.path: c for c in plan.changes}
+    assert by_path[OLD].digest_before == read[OLD] and OLD2 not in by_path
+    done, _ = run(fs, git, plan)
+    assert codes(done) == [("cli.plan-stale", OLD)]
+    assert fs.written == [] and fs.removed == []

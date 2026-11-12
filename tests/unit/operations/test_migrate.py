@@ -600,3 +600,183 @@ def test_a_registered_rewriter_rewrites_explicitly_and_reports() -> None:
     )
     again, fs, _ = run((fs, ctx.git), from_version=None, yes=True, **kwargs)
     assert codes(again) == ["migration.nothing-to-migrate"]
+
+
+# -- verification round 1 -------------------------------------------------
+
+RECORD = "context/decisions/DEC-20260620_1030-MerryWren-squash-merge.md"
+
+
+@pytest.mark.req("PK-MIG-013", "PK-CLI-012", "PK-CLI-013")
+@pytest.mark.parametrize("path", [RECORD, SKILL])
+def test_a_source_changed_between_its_read_and_the_plan_is_stale(
+    path: str,
+) -> None:
+    """F-02: the plan binds the bytes the analysis read. The change is
+    committed (Git reports nothing), so only the digest can tell."""
+    fs, git = memory("v0.24-nested")
+    original = fs.files[f"/repo/{path}"]
+    changed = original.replace(b"merge", b"MERGE") + b"\n"
+    seen: list[int] = []
+
+    def edit_once(paths) -> None:
+        if not seen:
+            seen.append(1)
+            fs.put(f"/repo/{path}", changed)
+
+    git.on_status = edit_once
+    done, fs, _ = run((fs, git), yes=True)
+    assert seen == [1]
+    assert [(d.code, d.file) for d in done.diagnostics if d.is_error] == [
+        ("cli.plan-stale", path)
+    ]
+    assert code_of(done) == 4 and no_write(fs) and done.changes == ()
+    assert fs.files[f"/repo/{path}"] == changed
+    bound = {i["path"]: i["digest"] for i in done.plan["inputs"]}
+    from processkit.core.kernel.digest import sha256_digest
+
+    assert bound[path] == sha256_digest(original)
+    deleted = next(c for c in done.plan["changes"] if c["path"] == path)
+    assert deleted["digest_before"] == sha256_digest(original)
+
+
+@pytest.mark.req("PK-MIG-013")
+def test_a_flat_skill_file_changed_after_its_read_is_not_overwritten() -> None:
+    fs, git = memory("v0.8-flat")
+    path = "context/skills/event-log/SKILL.md"
+    seen: list[int] = []
+
+    def edit_once(paths) -> None:
+        if not seen:
+            seen.append(1)
+            fs.put(f"/repo/{path}", fs.files[f"/repo/{path}"] + b"more\n")
+
+    git.on_status = edit_once
+    done, fs, _ = run((fs, git), yes=True)
+    assert ("cli.plan-stale", path) in [
+        (d.code, d.file) for d in done.diagnostics
+    ]
+    assert no_write(fs) and fs.files[f"/repo/{path}"].endswith(b"more\n")
+
+
+@pytest.mark.req("PK-MIG-005", "PK-MIG-016", "PK-MIG-017")
+@pytest.mark.parametrize(
+    "literal",
+    ["12345678901234567890", "9007199254740993", "0.12345678901234567891"],
+)
+def test_a_number_that_would_change_blocks_the_item(literal: str) -> None:
+    """F-01: no run succeeds with an altered value."""
+    fs, git = memory("v0.24-nested")
+    text = fs.files[f"/repo/{RECORD}"].decode()
+    fs.put(
+        f"/repo/{RECORD}",
+        text.replace("  v1:\n", f"  build_number: {literal}\n  v1:\n"),
+    )
+    done, fs, _ = run((fs, git), yes=True)
+    errors = [d for d in done.diagnostics if d.is_error]
+    assert [(d.code, d.file, d.pointer) for d in errors] == [
+        ("migration.field-not-preservable", RECORD, "/spec/build_number")
+    ]
+    assert code_of(done) == 1 and no_write(fs)
+    # Quoted as a string, the value is preserved exactly.
+    fs.put(
+        f"/repo/{RECORD}",
+        text.replace("  v1:\n", f'  build_number: "{literal}"\n  v1:\n'),
+    )
+    done, fs, _ = run((fs, git), yes=True)
+    assert code_of(done) == 0
+    target = (
+        "/repo/context/decisions/dec-20260620-1030-merrywren-squash-merge.md"
+    )
+    front = json.loads(fs.files[target].decode()[8:].split("\n---\n")[0])
+    key = "v0.processkit.projectious.work/spec/build_number"
+    assert front["metadata"]["annotations"][key] == f'"{literal}"'
+
+
+@pytest.mark.req("PK-MIG-019", "PK-CLI-052")
+def test_an_obstructed_target_is_a_manual_action_at_planning() -> None:
+    """F-05: found before confirmation, also with --dry-run=server."""
+
+    def blocked_by(arrange) -> None:
+        for mode in ("server", "none"):
+            fs, git = memory("v0.24-nested")
+            arrange(fs, git)
+            done, fs, _ = run((fs, git), dry_run=mode, yes=True)
+            errors = [(d.code, d.file) for d in done.diagnostics if d.is_error]
+            assert errors == [
+                (
+                    "migration.target-conflict",
+                    "context/skills/process/release-notes/SKILL.md",
+                )
+            ], mode
+            assert code_of(done) == 1 and no_write(fs)
+            status = {i["sourceId"]: i["status"] for i in done.data["items"]}
+            assert status["SKILL-release-notes"] == "blocked"
+            assert status["SKILL-changelog"] == "convertible"
+
+    # An untracked file where the skill directory has to be.
+    blocked_by(
+        lambda fs, git: fs.put("/repo/context/skills/release-notes", "x")
+    )
+    # A link there.
+    blocked_by(
+        lambda fs, git: fs.link("/repo/context/skills/release-notes", "/else")
+    )
+    # A nested repository at the target skill directory.
+    blocked_by(
+        lambda fs, git: fs.put(
+            "/repo/context/skills/release-notes/.git", "gitdir: x"
+        )
+    )
+    # An untracked file at a target path itself.
+    blocked_by(
+        lambda fs, git: fs.put(
+            "/repo/context/skills/release-notes/skill.json", "{}"
+        )
+    )
+
+
+@pytest.mark.req("PK-MIG-008", "PK-STORE-056")
+def test_an_unmerged_index_entry_is_named() -> None:
+    """F-06: the cause is reported, not 'no working copy'."""
+    from processkit.core.ports import UnmergedIndex
+
+    fs, git = memory("v0.24-nested")
+
+    def unmerged(root, prefix):
+        raise UnmergedIndex(RECORD)
+
+    git.tracked = unmerged
+    done, fs, _ = run((fs, git), yes=True)
+    assert [(d.code, d.file) for d in done.diagnostics] == [
+        ("storage.target-not-committed", RECORD)
+    ]
+    assert code_of(done) == 4 and no_write(fs) and done.plan is None
+
+
+@pytest.mark.req("PK-MIG-009", "PK-STORE-013")
+def test_a_marker_that_is_a_link_or_special_file_is_named() -> None:
+    marker = "context/.processkit-provenance.toml"
+    fs, git = memory("v0.28-v2")
+    data = fs.files.pop(f"/repo/{marker}")
+    fs.put("/elsewhere.toml", data)
+    fs.link(f"/repo/{marker}", "/elsewhere.toml")
+    done, fs, _ = run((fs, git), yes=True)
+    assert [(d.code, d.file) for d in done.diagnostics] == [
+        ("storage.symlink-escape", marker)
+    ]
+    assert "invalid" not in done.diagnostics[0].message.lower()
+    assert code_of(done) != 0 and no_write(fs) and done.plan is None
+    fs, git = memory("v0.28-v2")
+    fs.remove(f"/repo/{marker}")
+    fs.special(f"/repo/{marker}")
+    done, fs, _ = run((fs, git), yes=True)
+    assert codes(done) == ["storage.special-file"] and no_write(fs)
+
+
+def test_messages_have_no_doubled_full_stop() -> None:
+    for name in NAMES:
+        done, _, _ = run(name, dry_run="client")
+        for made in done.diagnostics:
+            assert ".." not in made.message, made.message
+            assert "?" not in made.message, made.message

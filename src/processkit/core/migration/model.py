@@ -40,6 +40,8 @@ class V0File:
     path: str
     front: Mapping[str, Any]
     body: str
+    # Doubles whose YAML text holds more digits than a double keeps.
+    inexact: frozenset[float] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -66,6 +68,7 @@ class V0Source:
     body: str
     directory: str = ""
     files: tuple[tuple[str, bytes], ...] = ()
+    inexact: frozenset[float] = frozenset()
 
     @property
     def paths(self) -> tuple[str, ...]:

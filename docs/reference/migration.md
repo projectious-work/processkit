@@ -184,6 +184,94 @@ Any other member is kept.
 
 Set only by the supplement: `/spec/triggers`, `/spec/sideEffects`.
 
+## What a supplement must supply
+
+A converted item is validated as `processkit validate` validates it.
+A value that v1 requires and that no row derives must be in the
+supplement of the v0 source; otherwise the run stops with a manual
+action. A dry run reports the manual actions of all items. For one
+item it reports what validation reports: the missing and wrong fields
+first, and the rules that need a well-formed item (for example
+`applicability`) only after those are corrected. The lists below name
+everything in advance.
+
+Decision record (`spec.v1`):
+
+- `triggers`, always.
+- `applicability`, unless `metadata.labels` holds at least one valid
+  v1 label (labels are then copied).
+- `date`, `deciders`, `context`, `decision`, `consequences`, `status`,
+  when the v0 record lacks `decided_at`, `deciders`, `context`,
+  `decision`, `consequences`, or `state`, or when the v0 value does not
+  convert (for example `decided_at` with a space instead of `T`).
+
+```yaml
+spec:
+  v1:
+    spec:
+      triggers: ["Choosing a directory layout for entity files"]
+      applicability: {profiles: ["*"]}
+      deciders: ["Engineering leads"]
+```
+
+Process definition (`spec.v1`):
+
+- `status`, `owner`, `workItemType`, `stateMachine`, always (an
+  Artifact copies `owner` when it is a string).
+- `summary` and `triggers` for an Artifact; `triggers` for a Process
+  without a non-empty list `spec.triggers`.
+- `title`, when the body of a Process has no line that starts
+  with `# `.
+- `applicability`, unless valid labels are copied.
+- Every Role that a transition names must exist as a v1 Role before
+  the run.
+
+```yaml
+spec:
+  v1:
+    spec:
+      status: active
+      owner: Engineering leads
+      workItemType: bug
+      applicability: {profiles: ["*"]}
+      stateMachine:
+        initial: reported
+        states:
+          - {id: reported, title: Reported}
+          - {id: fixed, title: Fixed, terminal: true}
+        transitions:
+          - {from: reported, to: fixed, roles: [Role/developer]}
+```
+
+Skill (`metadata.processkit.v1` in `SKILL.md`; `name` is not allowed):
+
+- `triggers` and `sideEffects`, always.
+- `dependencies` (for example `[]`), when the skill has no
+  `metadata.processkit.uses`.
+- `title`, when the body has no line that starts with `# `;
+  `version`, when `metadata.processkit.version` is not `X.Y.Z`.
+
+```yaml
+metadata:
+  processkit:
+    v1:
+      spec:
+        triggers: ["Recording a decision"]
+        sideEffects: project-mutating
+        dependencies: []
+```
+
+## What cannot be preserved
+
+An annotation holds at most 4096 characters, its key at most 317
+characters, and an item at most 64 annotations. A value
+with a number that the RFC 8785 text cannot represent unchanged (an
+integer beyond 2^53 that is no exact double, or a decimal with more
+digits than a double keeps) is not preserved either. In each case the
+run stops with `migration.field-not-preservable` for that field; quote
+the number as a string, or shorten or remove the field, in the v0
+source. Front matter with YAML anchors or aliases cannot be read.
+
 ## Contract changes between releases
 
 Each contract (content `apiVersion`, ontology version, MCP tool

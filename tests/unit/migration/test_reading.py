@@ -412,3 +412,15 @@ def test_format_detection() -> None:
     )
     assert release.detect(v2.sources) == "v0.25.0 to v0.28.8"
     assert release.detect([]) is None
+
+
+@pytest.mark.req("PK-MIG-016")
+def test_reader_marks_floats_whose_text_has_more_digits() -> None:
+    data = (
+        b"---\na: 0.5\nb: 0.12345678901234567891\nc: 1.0e3\n"
+        b'd: "0.12345678901234567891"\ne: 3\nf: [1.1, 2.00000000000000000001]\n'
+        b"---\n"
+    )
+    got = v0reader.read("p", data, LIMITS)
+    assert got.inexact == frozenset({0.12345678901234567891, 2.0})
+    assert v0reader.inexact_floats("a: [unclosed\n") == frozenset()

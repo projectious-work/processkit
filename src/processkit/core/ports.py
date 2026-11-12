@@ -36,6 +36,14 @@ class GitError(Exception):
     """The Git state could not be determined; callers fail closed."""
 
 
+class UnmergedIndex(GitError):
+    """The index holds an unmerged entry at ``path``."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("the index holds an unmerged entry")
+        self.path = path
+
+
 @dataclass(frozen=True)
 class GitStatus:
     """Paths (relative to the root, POSIX) with a change against HEAD."""

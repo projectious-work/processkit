@@ -167,3 +167,25 @@ def test_every_transformation_of_the_table_is_in_the_closed_set() -> None:
     }
     assert used == set(migration.TRANSFORMS)
     assert set(migration.RULES.values()) <= set(migration.TRANSFORMS)
+
+
+@pytest.mark.req("PK-MIG-007", "PK-MIG-017", "PK-ARCH-013")
+def test_annotation_limits_come_from_the_metadata_schema() -> None:
+    """Verification round 1, F-07: one source, with a drift check."""
+    schema = json.loads(
+        (DATA / "schemas" / "resource-metadata.schema.json").read_text("utf-8")
+    )
+    preservation = contract()["preservation"]
+    limits, failures = migration.annotation_limits(schema, preservation)
+    assert failures == []
+    assert limits == {"annotations": 64, "key": 317, "value": 4096}
+    changed = copy.deepcopy(schema)
+    changed["properties"]["annotations"]["additionalProperties"][
+        "maxLength"
+    ] = 8192
+    _, failures = migration.annotation_limits(changed, preservation)
+    assert failures == [(migration.DRIFT, "v0-mapping annotation limits")]
+    page = (REPO / "docs/reference/migration.md").read_text("utf-8")
+    assert "at most 4096 characters, its key at most 317" in page
+    assert "sideEffects: project-mutating" in page
+    assert 'applicability: {profiles: ["*"]}' in page

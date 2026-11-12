@@ -5,12 +5,13 @@ draft of the converted item out."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
 from processkit.core.kernel.diagnostics import Diagnostic, DiagnosticCatalog
-from processkit.core.kernel.jcs import canonical_bytes
+from processkit.core.kernel.jcs import canonical_bytes, number
 from processkit.core.migration import transforms
 from processkit.core.migration.model import (
     ANNOTATED,
@@ -24,10 +25,51 @@ from processkit.core.migration.model import (
 from processkit.core.migration.transforms import SKIP, Env
 
 BODY = "body"
-MAX_ANNOTATIONS = 64
-MAX_KEY = 317
-MAX_VALUE = 4096
 _MISSING = object()
+_EXACT = 2**53
+
+
+@dataclass(frozen=True)
+class AnnotationLimits:
+    """The limits of ``metadata.annotations``; the operation reads them
+    from the ``resource-metadata`` schema of ``ontology@v1``."""
+
+    count: int
+    key: int
+    value: int
+
+    @classmethod
+    def from_schema(cls, schema: Mapping[str, Any]) -> AnnotationLimits:
+        rules = schema["properties"]["annotations"]
+        return cls(
+            rules["maxProperties"],
+            rules["propertyNames"]["maxLength"],
+            rules["additionalProperties"]["maxLength"],
+        )
+
+
+def exact(value: Any, inexact: frozenset[float]) -> bool:
+    """Whether the RFC 8785 text represents ``value`` unchanged: an
+    integer beyond the range a double holds exactly only when its
+    canonical text reads back as the same integer, and no number whose
+    v0 text had more digits than a double keeps."""
+    if isinstance(value, bool) or value is None or isinstance(value, str):
+        return True
+    if isinstance(value, int):
+        if -_EXACT <= value <= _EXACT:
+            return True
+        try:
+            # The text a reader gets back must be this integer.
+            return json.loads(number(float(value))) == value
+        except (OverflowError, ValueError):
+            return False
+    if isinstance(value, float):
+        return value not in inexact
+    if isinstance(value, dict):
+        return all(exact(item, inexact) for item in value.values())
+    if isinstance(value, list | tuple):
+        return all(exact(item, inexact) for item in value)
+    return False
 
 
 @dataclass
@@ -81,6 +123,7 @@ def convert(
     supplement_valid: Callable[[Any], bool],
     catalog: DiagnosticCatalog,
     target_file: Callable[[Any, str], str | None],
+    limits: AnnotationLimits,
 ) -> Draft:
     """Apply one mapping of the table to one source. ``target_file``
     gives the target path of a kept skill file for a name, or None."""
@@ -193,17 +236,33 @@ def convert(
     for pointer, value in pending:
         is_body = pointer == BODY
         key = prefix + (BODY if is_body else pointer[1:])
-        text = value if is_body else canonical_bytes(value).decode("utf-8")
-        entries.append(FieldEntry(pointer, ANNOTATED, key))
         problem = None
-        if key in annotations:
+        text = ""
+        if is_body:
+            text = value
+        elif not exact(value, source.inexact):
+            problem = (
+                "the value holds a number that the annotation form "
+                "cannot represent unchanged"
+            )
+        else:
+            try:
+                text = canonical_bytes(value).decode("utf-8")
+            except (ValueError, TypeError):
+                problem = "the value has no RFC 8785 form"
+        entries.append(FieldEntry(pointer, ANNOTATED, key))
+        if problem is not None:
+            pass
+        elif key in annotations:
             problem = "two fields get the same annotation key"
-        elif len(key) > MAX_KEY:
-            problem = f"the annotation key is longer than {MAX_KEY} characters"
-        elif len(text) > MAX_VALUE:
-            problem = f"the value is longer than {MAX_VALUE} characters"
-        elif len(annotations) >= MAX_ANNOTATIONS:
-            problem = f"more than {MAX_ANNOTATIONS} annotations are needed"
+        elif len(key) > limits.key:
+            problem = (
+                f"the annotation key is longer than {limits.key} characters"
+            )
+        elif len(text) > limits.value:
+            problem = f"the value is longer than {limits.value} characters"
+        elif len(annotations) >= limits.count:
+            problem = f"more than {limits.count} annotations are needed"
         if problem is not None:
             draft.actions.append(
                 catalog.make(
