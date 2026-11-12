@@ -1207,7 +1207,13 @@
       "owner": "repository-storage@v1",
       "scope": "file",
       "severity": "error",
-      "nextAction": "fix-content"
+      "nextAction": "fix-content",
+      "variants": {
+        "tracked-file": {
+          "fix": "Restore the regular file at this path, then run the command again.",
+          "message": "The path {path} is tracked by Git as a file and is not a regular file in the working tree."
+        }
+      }
     },
     "storage.symlink-escape": {
       "category": "by-origin",
@@ -1225,7 +1231,12 @@
       "nextAction": "commit-or-stash",
       "owner": "repository-storage@v1",
       "scope": "file",
-      "severity": "error"
+      "severity": "error",
+      "variants": {
+        "unmerged": {
+          "message": "The file {path} has an unresolved merge conflict in the Git index."
+        }
+      }
     },
     "storage.undeclared-path": {
       "category": "usage",

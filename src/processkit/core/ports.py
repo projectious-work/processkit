@@ -37,11 +37,19 @@ class GitError(Exception):
 
 
 class UnmergedIndex(GitError):
-    """The index holds an unmerged entry at ``path``."""
+    """The index holds an unmerged entry at ``path``.
 
-    def __init__(self, path: str) -> None:
+    ``entries`` is the whole listing with each path once (an unmerged
+    path with the mode of its first stage), or None when the listing
+    could not be completed.
+    """
+
+    def __init__(
+        self, path: str, entries: tuple[TrackedFile, ...] | None = None
+    ) -> None:
         super().__init__("the index holds an unmerged entry")
         self.path = path
+        self.entries = entries
 
 
 @dataclass(frozen=True)

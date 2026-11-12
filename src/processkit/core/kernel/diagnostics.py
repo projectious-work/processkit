@@ -104,10 +104,19 @@ class DiagnosticCatalog:
         evidence: Mapping[str, Any] | None = None,
         severity: str | None = None,
         category: str | None = None,
+        variant: str | None = None,
         **facts: Any,
     ) -> Diagnostic:
-        """Create a bounded, redacted diagnostic for a catalog code."""
+        """Create a bounded, redacted diagnostic for a catalog code.
+
+        ``variant`` names another wording of the same code for a case
+        the general text describes badly: its ``message`` and ``fix``
+        replace those of the code and nothing else differs (texts are
+        no contract, cli@v1 ``diagnostic.text_form``).
+        """
         entry = self._codes[code]
+        if variant is not None:
+            entry = {**entry, **entry["variants"][variant]}
         redact = self.redactor.redact
         shown = _Facts(
             (key, _clip(redact(_clip(str(value), _INPUT_CHARS)), _FACT_CHARS))

@@ -20,6 +20,7 @@ from processkit.core.ports import (
     SPECIAL,
     AtomicReplaceError,
     GitError,
+    UnmergedIndex,
 )
 
 FS = LocalFileSystem()
@@ -274,6 +275,17 @@ def test_tracked_fails_closed_on_an_unmerged_entry(repo: Path) -> None:
     assert done.returncode != 0
     with pytest.raises(GitError):
         GitCli().tracked(str(repo), "context/")
+    # PK1-P8 FU-10: the listing is still available to a caller that may
+    # go on (a client dry run), with each path once.
+    (repo / "context" / "b.md").write_text("b\n", encoding="utf-8")
+    git(repo, "add", "context/b.md")
+    with pytest.raises(UnmergedIndex) as caught:
+        GitCli().tracked(str(repo), "context/")
+    assert caught.value.path == "context/a.md"
+    assert [(e.path, e.mode) for e in caught.value.entries] == [
+        ("context/a.md", "100644"),
+        ("context/b.md", "100644"),
+    ]
 
 
 # -- PK1-P8 FU-01: every component below the root by descriptor ---------

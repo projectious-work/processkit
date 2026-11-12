@@ -221,3 +221,26 @@ def test_log_record_is_schema_valid_and_redacted() -> None:
     assert "abcdefghij" not in json.dumps(record)
     assert enabled("warning", "warning") and not enabled("debug", "warning")
     assert enabled("error", "debug")
+
+
+@pytest.mark.req("PK-OUT-007")
+def test_a_variant_changes_only_the_message_and_the_fix() -> None:
+    """PK1-P8: another wording of one code; codes, categories,
+    severities, scopes, and next actions have one value per code."""
+    seen = 0
+    for code, entry in CODES.items():
+        for name, variant in entry.get("variants", {}).items():
+            seen += 1
+            assert set(variant) <= {"message", "fix"}, (code, name)
+            assert "message" in variant, (code, name)
+            plain = catalog().make(code, file="f", path="p").to_json()
+            other = (
+                catalog().make(code, file="f", path="p", variant=name).to_json()
+            )
+            assert other["message"] != plain["message"]
+            assert set(other) == set(plain), (code, name)
+            for key in set(plain) - {"message", "fix"}:
+                assert other[key] == plain[key], (code, name, key)
+    assert seen >= 2
+    with pytest.raises(KeyError):
+        catalog().make("cli.plan-stale", variant="missing")

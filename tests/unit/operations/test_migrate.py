@@ -774,6 +774,110 @@ def test_a_marker_that_is_a_link_or_special_file_is_named() -> None:
     assert codes(done) == ["storage.special-file"] and no_write(fs)
 
 
+# -- PK1-P8 FU-10 (PK1-P7 verification round 2, R-02) -------------------
+
+HISTORY = "context/logs/LOG-20260620_1030-MerryWren-note.md"
+NOT_COMMITTED = "storage.target-not-committed"
+
+
+def conflicted(name: str, path: str, with_entries: bool = True):
+    """A corpus whose index holds an unmerged entry at ``path``."""
+    from processkit.core.ports import TrackedFile, UnmergedIndex
+
+    fs, git = memory(name)
+    if path not in git.index:
+        fs.put(f"/repo/{path}", "<<<<<<< ours\n=======\n>>>>>>> theirs\n")
+        git.index[path] = "100644"
+    git.unstaged.add(path)
+    entries = tuple(
+        TrackedFile(item, mode) for item, mode in sorted(git.index.items())
+    )
+
+    def unmerged(root, prefix):
+        raise UnmergedIndex(path, entries if with_entries else None)
+
+    git.tracked = unmerged
+    return fs, git
+
+
+def unchanged_but_text(made, code: str, path: str, severity: str) -> None:
+    """Only ``message`` and ``fix`` differ from the plain diagnostic."""
+    plain = S.catalog.make(code, file=path, path=path, severity=severity)
+    drop = ("message", "fix")
+    left = {k: v for k, v in made.to_json().items() if k not in drop}
+    right = {k: v for k, v in plain.to_json().items() if k not in drop}
+    assert left == right
+    assert set(made.to_json()) == set(plain.to_json())
+
+
+@pytest.mark.req("PK-CLI-036", "PK-CLI-052", "PK-MIG-004")
+def test_fu10_a_client_dry_run_warns_about_an_unmerged_history_file() -> None:
+    plain, _, _ = run("v0.24-nested", dry_run="client")
+    done, fs, _ = run(conflicted("v0.24-nested", HISTORY), dry_run="client")
+    added = [d for d in done.diagnostics if d not in plain.diagnostics]
+    assert [(d.code, d.severity, d.file) for d in added] == [
+        (NOT_COMMITTED, "warning", HISTORY)
+    ]
+    unchanged_but_text(added[0], NOT_COMMITTED, HISTORY, "warning")
+    # The analysis is the one of the same tree without the conflict.
+    assert done.data == plain.data and done.plan == plain.plan
+    assert code_of(done) == code_of(plain) == 0 and no_write(fs)
+    # The history file is no plan target, and the text does not say so.
+    assert HISTORY not in {c["path"] for c in done.plan["changes"]}
+    assert "target" not in added[0].message.lower()
+    assert "conflict" in added[0].message.lower()
+
+
+@pytest.mark.req("PK-CLI-036", "PK-CLI-052")
+def test_fu10_an_unmerged_source_is_reported_once() -> None:
+    """The conflicted file is also a delete target: the committed-target
+    check of the pipeline finds it too; one diagnostic names it."""
+    done, fs, _ = run(conflicted("v0.24-nested", RECORD), dry_run="client")
+    named = [d for d in done.diagnostics if d.file == RECORD]
+    assert [(d.code, d.severity) for d in named] == [(NOT_COMMITTED, "warning")]
+    assert not [d for d in done.diagnostics if d.is_error] and no_write(fs)
+
+
+@pytest.mark.req("PK-CLI-036", "PK-MIG-008", "PK-STORE-056")
+@pytest.mark.parametrize("mode", ["none", "server"])
+def test_fu10_outside_a_client_dry_run_the_refusal_stays(mode: str) -> None:
+    for path in (HISTORY, RECORD):
+        repo = conflicted("v0.24-nested", path)
+        done, fs, _ = run(repo, dry_run=mode, yes=True)
+        assert [(d.code, d.severity, d.file) for d in done.diagnostics] == [
+            (NOT_COMMITTED, "error", path)
+        ]
+        unchanged_but_text(done.diagnostics[0], NOT_COMMITTED, path, "error")
+        assert code_of(done) == 4 and no_write(fs) and done.plan is None
+        assert "target" not in done.diagnostics[0].message.lower()
+
+
+@pytest.mark.req("PK-MIG-008")
+def test_fu10_an_index_that_cannot_be_listed_is_refused_in_every_mode() -> None:
+    repo = conflicted("v0.24-nested", HISTORY, with_entries=False)
+    done, fs, _ = run(repo, dry_run="client")
+    assert [(d.code, d.severity) for d in done.diagnostics] == [
+        (NOT_COMMITTED, "error")
+    ]
+    assert code_of(done) == 4 and no_write(fs) and done.plan is None
+
+
+@pytest.mark.req("PK-MIG-009", "PK-STORE-013")
+def test_fu10_a_marker_replaced_by_a_directory_is_named_as_such() -> None:
+    marker = "context/.processkit-provenance.toml"
+    fs, git = memory("v0.28-v2")
+    fs.remove(f"/repo/{marker}")
+    fs.mkdir(f"/repo/{marker}")
+    done, fs, _ = run((fs, git), yes=True)
+    assert [(d.code, d.file) for d in done.diagnostics] == [
+        ("storage.special-file", marker)
+    ]
+    made = done.diagnostics[0]
+    unchanged_but_text(made, "storage.special-file", marker, "error")
+    assert "or directory" not in made.message
+    assert "tracked" in made.message and no_write(fs)
+
+
 def test_messages_have_no_doubled_full_stop() -> None:
     for name in NAMES:
         done, _, _ = run(name, dry_run="client")

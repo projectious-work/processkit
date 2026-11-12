@@ -126,18 +126,22 @@ class GitCli:
         entries = [entry for entry in out.split(b"\0") if entry]
         if len(entries) > MAX_TRACKED:
             raise GitError("the index holds too many entries")
-        found: list[TrackedFile] = []
+        found: dict[str, TrackedFile] = {}
+        unmerged: str | None = None
         for entry in entries:
             head, tab, name = entry.partition(b"\t")
             fields = head.split(b" ")
             if not tab or len(fields) != 3 or not name:
+                if unmerged is not None:
+                    raise UnmergedIndex(unmerged)
                 raise GitError("git ls-files output does not parse")
-            if fields[2] != b"0":
-                raise UnmergedIndex(name.decode("utf-8", "backslashreplace"))
-            found.append(
-                TrackedFile(
-                    name.decode("utf-8", "surrogateescape"),
-                    fields[0].decode("ascii", "replace"),
-                )
+            if fields[2] != b"0" and unmerged is None:
+                unmerged = name.decode("utf-8", "backslashreplace")
+            path = name.decode("utf-8", "surrogateescape")
+            found.setdefault(
+                path, TrackedFile(path, fields[0].decode("ascii", "replace"))
             )
-        return tuple(sorted(found, key=lambda item: item.path))
+        listed = tuple(sorted(found.values(), key=lambda item: item.path))
+        if unmerged is not None:
+            raise UnmergedIndex(unmerged, listed)
+        return listed
