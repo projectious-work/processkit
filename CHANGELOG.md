@@ -7,6 +7,15 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+Candidate for `v1.0.0-beta.1`, the first beta of the v1 Python package.
+It is not released: no date, no tag, no published artifact, and nothing
+is signed. The package version is `1.0.0b1.dev0` until the release
+commit. v0.x on `lts/v0` remains the supported line. Draft release
+notes with the compatibility statement, the known limitations, and the
+tested platforms: `release-notes/v1.0.0-beta.1.md`. The entries
+`v1.0.0-alpha.1` to `v1.0.0-alpha.5` below belong to the ended alpha
+line, which was another product.
+
 ### Added
 
 - The v1 application core and CLI for roadmap phases PK1-P1 and PK1-P2
@@ -74,9 +83,50 @@ Versions follow [Semantic Versioning](https://semver.org/).
   frozen specification; six golden corpora are in
   `tests/golden/v0-migration/`. Reference:
   `docs/reference/migration.md`.
+- A complete example repository for roadmap phase PK1-P6
+  (pre-release): `examples/ticket-handling/`, a ticket process written
+  from a natural-language description, with tests that run it through
+  the CLI and a real stdio session. The conversion of this repository
+  to processkit v1 is not done.
+- The release build of the v1 package for roadmap phase PK1-P8
+  (pre-release): `uv run python -m tools.release.build` builds the
+  wheel and the source distribution twice from a clean, committed
+  tree, compares them byte by byte, checks their content against an
+  allow-list, runs advisory, static-analysis, secret, and license
+  gates, and writes `SHA256SUMS`, a CycloneDX bill of materials, hashed
+  exports of the lock, and `build-record.json`. The installed program
+  reports the commit it was built from in `processkit version`.
+  `python -m tools.release.artifact_env` creates clean environments
+  with the built wheel for artifact tests. The build signs, tags, and
+  publishes nothing. Description: `docs/release-build.md`.
+- The v1 user guide `docs/guide/` (install, quick start, concepts,
+  journeys, authoring, MCP setup, shared server, migration, security,
+  troubleshooting), written from observed behaviour, and the generated
+  command reference in `docs/reference/`.
+- Fixtures for every published schema under `fixtures/generated/`,
+  derived by the generator and covered by its drift check.
 
 ### Changed
 
+- `validate`, `format`, and `create` say more in three diagnostics,
+  with unchanged codes: a generic schema violation names the values
+  that the release schema allows (for the local principal only);
+  `content-kinds.no-template` names the file to write and the required
+  members; `content-kinds.unknown-kind` names `-f PATH` when a path was
+  given as a type.
+- `processkit migrate --from v0 --dry-run=client` reports an unmerged
+  file as the warning `storage.target-not-committed` and still shows
+  the analysis and the plan; a real run and `--dry-run=server` refuse
+  as before.
+- The interim diagnostic `cli.command-unavailable` and the mechanism
+  behind it are removed; every command is implemented.
+- The source distribution holds only what builds the package
+  (`src/processkit`, `pyproject.toml`, `uv.lock`, the build
+  constraints, `LICENSE`, `CHANGELOG.md`, the package readme). The
+  long description of the package is `docs/package-readme.md`.
+- `README.md`, `SECURITY.md`, `MAINTENANCE.md`, and `CONTRIBUTING.md`
+  describe both version lines: v0.x supported, v1 a prerelease, the
+  alpha line ended.
 - Host release builds (`scripts/build-host-artifact.sh`) also check that
   the tagged commit is on `origin/main`, and record the release line in the
   host provenance. The release documentation describes how to recover from
@@ -112,6 +162,30 @@ Versions follow [Semantic Versioning](https://semver.org/).
   user-interface design, agent-building, and agent-use standards with their
   `standard-*` skills. The applicability record declares the AI agent
   profile and the obligations v2.2.0 adds.
+
+### Fixed
+
+- A write no longer follows a directory that was replaced by a link
+  between the check and the write: every path component below the
+  repository root is opened relative to its parent without following
+  links (PK-STORE-013).
+
+### Security
+
+- Shared server (pre-release, never published): corrections after two
+  security verification rounds. Revocation is checked for the whole
+  certificate chain; a revocation file with a delta list or with two
+  lists of one CA refuses the start; a remote principal is served from
+  a view of the items it may read, so that validation outcomes, kinds,
+  and `revision.uncommitted` no longer depend on items it cannot read;
+  the view cache is bounded (64 views, 200 000 items). The corrections
+  of the second round are not independently verified again.
+- Open and unchanged: a `trusted-proxy` rejection falls through to the
+  next authenticator, and `system:` principal names are not reserved.
+  Both follow numbered requirements of `access-control@v1` and await an
+  owner decision. Mitigations: `docs/guide/shared-server.md`.
+- Nothing is signed. `SHA256SUMS` is an integrity check, not
+  authentication.
 
 ### Added
 
