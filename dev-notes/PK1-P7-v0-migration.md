@@ -91,6 +91,14 @@ reference page names every member in advance.
   with more digits than a double keeps, cannot be annotated either;
   quoting it as a string in the v0 source preserves it.
 - A moved skill script loses its executable bit (N-11).
+- A decision record whose title is longer than the v1 limit needs
+  `title` (and `summary`) in its supplement; a derived name over 80
+  characters needs `name`; a skill version that is not `X.Y.Z` needs
+  `version`. On the retired v0.28.4 install: 3, 1, and 4 cases.
+- Measured on the retired v0.28.4 install (6564 tracked files, about
+  4 s): 56 of 90 decision records lack `deciders`, 64 of 103 files in
+  `context/artifacts/` use YAML anchors, and about 150 supplements
+  are needed in all.
 
 ## Open
 

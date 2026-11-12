@@ -76,3 +76,28 @@ recorded in each corpus README and go to the owner as proposals for
 `tests/golden/v0-migration/GOLDEN.sha256` freezes the 131 files. From
 here on only a commit of the integration owner changes a golden file,
 and it cites the `field_mapping` row or requirement.
+
+## Readings and decisions added during integration and verification
+
+Verification ran its two rounds (`verification-1.md`,
+`verification-2.md`; verifier: Claude Opus 5.5, `claude-opus-5-5`,
+Anthropic). Round 2: the phase conforms; 32 of 35 rows satisfied, 2
+deferred to PK1-P8, 1 specification inconsistency (PK-MIG-016); no
+blocking or major finding. Suites: 996 unit tests; 1587 acceptance tests
+(all phases except the access directory, which belongs to PK1-P5), no
+skips. The six corpora reproduce their golden trees through the CLI.
+
+| Item | Interim reading or state | Proposed specification change |
+|---|---|---|
+| PK-MIG-016 | A number that the RFC 8785 annotation form cannot hold unchanged is not preservable: the item is blocked with `migration.field-not-preservable`. An integer beyond ±2^53 is kept only when its canonical text reads back as the same integer (2^60 is blocked). | `v0-migration@v2`: define number preservation. |
+| Source changed mid-run | A source that changes between the first write and its delete stops the run with `cli.plan-stale` or `storage.target-not-committed` (outcome `refused`) and reports the files already changed. | `cli@v2`: `refused` with non-empty `changes`. |
+| Unmerged index entry | Reported as `storage.target-not-committed`; the catalog has no code for a merge conflict. | `repository-storage@v2`: a code. |
+| One dry run | Lists what validation lists; rules that need a well-formed item appear after the shape errors are fixed (PK-MIG-018, N-01). | `v0-migration@v2`: state it, or require all. |
+| Eleven derivation choices | Body layout, annotation of `null` and `[]`, framing, and five diagnostic pointers, as in the corpus READMEs; both independent derivations agreed. | `v0-migration@v2`: state them. |
+| Migration burdens | See the dev note: every real v0 item needs a supplement; anchors block; all or nothing. | Owner decides whether `v0-migration@v2` relaxes any of them. |
+
+Owned follow-up (low severity, PK1-P8 hardening, implementation track):
+R-02 — in a client dry run the committed-state finding for a conflicted
+history file should be a warning, and two messages name the wrong
+subject; R-03 — a flat skill's `SKILL.md` changed after the last write
+is not detected (nothing is lost; `skill.json` reflects the older file).
