@@ -1,0 +1,4 @@
+{
+  "advisories": [],
+  "description": "Published security advisories of the processkit repository (security@v1 PK-SEC-012). The release build fails unless a test under tests/ names every identifier."
+}
