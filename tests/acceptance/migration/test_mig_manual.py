@@ -16,8 +16,11 @@ PROC = f"context/processes/{m.PROC_ID}.md"
 PROC_TARGET = f"context/processes/{m.PROC_NAME}.json"
 BAD_SUPPLEMENT = f"{DECISIONS}/DEC-20260601_0000-Supplement.md"
 BROKEN = f"{DECISIONS}/DEC-20260602_0000-Broken.md"
+# Both ids give the name dec-same-name. Neither source path equals
+# the target path after case folding (interim reading E-06), so the
+# shared target is the only reason for the conflict.
 SAME_A = f"{DECISIONS}/DEC-Same_Name.md"
-SAME_B = f"{DECISIONS}/DEC-same-name.md"
+SAME_B = f"{DECISIONS}/DEC-Same.Name.md"
 GOOD = f"{DECISIONS}/DEC-20260603_0000-Good.md"
 GOOD_TARGET = f"{DECISIONS}/dec-20260603-0000-good.md"
 SKILL_V3 = "context/skills/processkit/event-log/SKILL.md"
@@ -29,14 +32,14 @@ REQUIRED = ("status", "owner", "workItemType", "stateMachine")
 
 def _files() -> dict[str, str]:
     return {
-        PROC: m.process_text(supplement=None),
+        PROC: m.process_text(supplement=None, meta=m.LABELS_LINE),
         BAD_SUPPLEMENT: m.simple_dec(
             "DEC-20260601_0000-Supplement",
             supplement={"spec": {"triggers": ["Reading it"]},
                         "unknownMember": 1}),
         BROKEN: BROKEN_TEXT,
         SAME_A: m.simple_dec("DEC-Same_Name", api=m.V0_V1),
-        SAME_B: m.simple_dec("DEC-same-name", api=m.V0_V1),
+        SAME_B: m.simple_dec("DEC-Same.Name", api=m.V0_V1),
         GOOD: m.simple_dec("DEC-20260603_0000-Good", api=m.V0_V1),
         SKILL_V3: m.skill_text(m.SKILL_EVENT, V3),
         SKILL_OK: m.skill_text(m.SKILL_INDEX, m.V0_V1),
@@ -85,9 +88,8 @@ def test_each_missing_required_field_is_one_manual_action(cli, manual):
         assert d["evidence"]["targetPath"] == PROC_TARGET
         assert d.get("constraint"), d
         assert "pointer" in d, d
-    text = " ".join(m.flow(d) for d in found)
-    for name in REQUIRED:
-        assert name in text, name
+    assert sorted(d["pointer"] for d in found) == sorted(
+        f"/spec/{name}" for name in REQUIRED)
 
 
 @pytest.mark.req("PK-MIG-020", "PK-MIG-021", "PK-MIG-022",
@@ -144,12 +146,13 @@ def test_open_manual_action_asks_nothing_on_a_terminal(cli, manual):
 def test_supplement_and_fixes_resolve_the_manual_actions(
         cli, git, manual):
     files = _files()
-    files[PROC] = m.process_text()
+    files[PROC] = m.process_text(meta=m.LABELS_LINE)
     files[BAD_SUPPLEMENT] = m.simple_dec("DEC-20260601_0000-Supplement")
     files[SAME_B] = m.simple_dec(
-        "DEC-same-name", api=m.V0_V1,
+        "DEC-Same.Name", api=m.V0_V1,
         supplement={"name": "dec-same-name-two",
-                    "spec": {"triggers": ["Reading the second one"]}})
+                    "spec": {"triggers": ["Reading the second one"],
+                             "applicability": m.EVERYWHERE}})
     files[SKILL_V3] = m.skill_text(m.SKILL_EVENT, m.V0_V2)
     del files[BROKEN]
     (manual / BROKEN).unlink()
@@ -161,6 +164,7 @@ def test_supplement_and_fixes_resolve_the_manual_actions(
     assert all(i["status"] == "convertible" for i in env["data"]["items"])
     item = m.read_json(manual / PROC_TARGET)
     expected = m.expected_process()
+    expected["metadata"]["labels"] = m.LABELS
     body_key = m.PREFIX + "body"
     item["metadata"]["annotations"].pop(body_key)
     expected["metadata"]["annotations"].pop(body_key)
@@ -306,7 +310,8 @@ def test_name_longer_than_80_blocks_until_the_supplement_names_it(
             path)
     h1.write_text(repo / path, m.simple_dec(v0_id, supplement={
         "name": "long-decision",
-        "spec": {"triggers": ["Reading it"]}}))
+        "spec": {"triggers": ["Reading it"],
+                 "applicability": m.EVERYWHERE}}))
     git.commit_all(repo, "name it")
     env = m.result(m.migrate(cli, repo, "--yes"), rc=0)
     assert m.item(env["data"], path)["targetName"] == "long-decision"
@@ -317,8 +322,10 @@ def test_name_longer_than_80_blocks_until_the_supplement_names_it(
 def test_decision_record_without_triggers_needs_the_supplement(
         cli, git, repo):
     """``spec.triggers`` has no v0 counterpart (supplement only)."""
-    text = m.simple_dec("DEC-20260601_0000-One", supplement=None)
-    env = _single(cli, git, repo, {ONE: text}, m.ITEM_INVALID, ONE)
+    text = m.simple_dec("DEC-20260601_0000-One", supplement=None,
+                        meta=m.LABELS_LINE)
+    env = _single(cli, git, repo, {ONE: text}, m.ITEM_INVALID, ONE,
+                  pointer="/spec/triggers")
     found = m.diags(env, m.ITEM_INVALID, ONE)
     assert len(found) == 1
     assert found[0]["evidence"] == {
@@ -330,8 +337,8 @@ def test_decision_record_without_triggers_needs_the_supplement(
 def test_artifact_process_definition_without_supplement_is_blocked(
         cli, git, repo):
     path = f"context/artifacts/{m.ART_ID}.md"
-    env = _single(cli, git, repo, {path: m.artifact_text(supplement=None)},
-                  m.ITEM_INVALID, path)
+    text = m.artifact_text(supplement=None, meta=m.LABELS_LINE)
+    env = _single(cli, git, repo, {path: text}, m.ITEM_INVALID, path)
     assert len(m.diags(env, m.ITEM_INVALID, path)) == 5
     entry = m.item(env["data"], path)
     assert entry["targetName"] == m.name_from_id(m.ART_ID)
@@ -341,5 +348,6 @@ def test_artifact_process_definition_without_supplement_is_blocked(
 def test_supplement_with_an_invalid_v1_value_is_validated_with_the_item(
         cli, git, repo):
     text = m.simple_dec("DEC-20260601_0000-One", supplement={
-        "spec": {"triggers": ["Reading it"], "status": "approved"}})
+        "spec": {"triggers": ["Reading it"], "status": "approved",
+                 "applicability": m.EVERYWHERE}})
     _single(cli, git, repo, {ONE: text}, m.ITEM_INVALID, ONE)

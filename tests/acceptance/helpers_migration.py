@@ -93,6 +93,13 @@ DEC_OLD_ID = "DEC-20260301_0900-OldOak-directory-per-state"
 DEC_MAIN = name_from_id(DEC_MAIN_ID)
 DEC_OLD = name_from_id(DEC_OLD_ID)
 DEC_TRIGGERS = ["Choosing a directory layout for entity files"]
+# content-kinds@v1 PK-CONT-021: every item declares spec.applicability,
+# at least one label, or both. No field_mapping row derives
+# applicability for a DecisionRecord or a ProcessSpecification, so a v0
+# source gives it by valid labels or in its supplement.
+EVERYWHERE = {"profiles": ["*"]}
+LABELS = {"area": "delivery"}
+LABELS_LINE = f"  labels: {json.dumps(LABELS)}\n"
 DEC_OLD_TRIGGERS = ["Reading the history of the directory layout"]
 DEC_MAIN_BODY = (
     "## Rationale\n\nStable paths keep Git history readable.\n\n"
@@ -203,6 +210,10 @@ def expected_dec_main_fields() -> set[tuple]:
     )
 
 
+DEC_OLD_SUPPLEMENT = {"spec": {"triggers": DEC_OLD_TRIGGERS,
+                               "applicability": EVERYWHERE}}
+
+
 def dec_old_text(api: str = V0_V2) -> str:
     return doc(
         f"apiVersion: {api}\n"
@@ -220,7 +231,7 @@ def dec_old_text(api: str = V0_V2) -> str:
         "  decision: Move entity files into a directory per state.\n"
         "  consequences: Files move on every transition.\n"
         f"  superseded_by: {DEC_MAIN_ID}\n"
-        f"  v1: {flow({'spec': {'triggers': DEC_OLD_TRIGGERS}})}\n"
+        f"  v1: {flow(DEC_OLD_SUPPLEMENT)}\n"
     )
 
 
@@ -247,6 +258,7 @@ def expected_dec_old(api: str = V0_V2) -> dict:
             "decision": "Move entity files into a directory per state.",
             "consequences": "Files move on every transition.",
             "triggers": DEC_OLD_TRIGGERS,
+            "applicability": EVERYWHERE,
         },
     }
 
@@ -256,9 +268,11 @@ def simple_dec(v0_id: str, *, api: str = V0_V2, spec: str = "",
                supplement: Any = "default", state: str = "accepted",
                decided_at: str | None = "2026-05-05T10:00:00Z") -> str:
     """A small convertible v0 decision record; ``spec``, ``meta``, and
-    ``root`` add YAML lines to those mappings."""
+    ``root`` add YAML lines to those mappings. The default supplement
+    gives ``triggers`` and ``applicability`` (PK-CONT-021)."""
     if supplement == "default":
-        supplement = {"spec": {"triggers": [f"Reading {v0_id}"]}}
+        supplement = {"spec": {"triggers": [f"Reading {v0_id}"],
+                               "applicability": EVERYWHERE}}
     lines = (
         f"apiVersion: {api}\n"
         "kind: DecisionRecord\n"
@@ -288,10 +302,13 @@ def simple_dec(v0_id: str, *, api: str = V0_V2, spec: str = "",
 def process_supplement() -> dict:
     """The values journey 6 step 4 adds: ``status``, ``owner``,
     ``workItemType``, and ``stateMachine`` (from the published
-    ProcessSpecification template, which validates)."""
+    ProcessSpecification template, which validates), and
+    ``applicability`` (PK-CONT-021)."""
     spec = h1.process_spec("example-process")["spec"]
-    return {"spec": {k: spec[k] for k in (
-        "status", "owner", "workItemType", "stateMachine")}}
+    value = {k: spec[k] for k in (
+        "status", "owner", "workItemType", "stateMachine")}
+    value["applicability"] = EVERYWHERE
+    return {"spec": value}
 
 
 PROC_ID = "PROC-code-review"
@@ -303,7 +320,7 @@ ART_TRIGGERS = ["Cutting a release"]
 
 
 def process_text(supplement: Any = "default", *, extra: str = "",
-                 root: str = "") -> str:
+                 root: str = "", meta: str = "") -> str:
     """A v0 ``Process`` (v0.8.0 to v0.24.0)."""
     if supplement == "default":
         supplement = process_supplement()
@@ -315,6 +332,7 @@ def process_text(supplement: Any = "default", *, extra: str = "",
         f"  id: {PROC_ID}\n"
         "  version: 1.0.0\n"
         "  created: 2026-04-06T00:00:00Z\n"
+        + meta +
         "spec:\n"
         f"  name: {PROC_NAME}\n"
         "  description: |\n"
@@ -380,7 +398,8 @@ def artifact_supplement() -> dict:
     return value
 
 
-def artifact_text(supplement: Any = "default") -> str:
+def artifact_text(supplement: Any = "default", *,
+                  meta: str = "") -> str:
     """A v0 process-definition ``Artifact`` (v0.25.0 to v0.28.8)."""
     if supplement == "default":
         supplement = artifact_supplement()
@@ -390,6 +409,7 @@ def artifact_text(supplement: Any = "default") -> str:
         "metadata:\n"
         f"  id: {ART_ID}\n"
         "  created: 2026-05-01T10:00:00Z\n"
+        + meta +
         "spec:\n"
         "  name: Release process\n"
         "  kind: process-definition\n"

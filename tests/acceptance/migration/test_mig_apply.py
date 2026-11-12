@@ -254,10 +254,10 @@ def test_converted_items_are_served_by_name_and_described(cli, v28):
     for kind, name in wanted:
         res = cli("get", kind, name, "-o", "json", cwd=v28.repo)
         env = h2.envelope(res, command="get item", rc=0)
-        assert env["data"]["ref"]["name"] == name
+        assert env["data"]["metadata"]["name"] == name
         res = cli("describe", kind, name, "-o", "json", cwd=v28.repo)
         env = h2.envelope(res, command="describe", rc=0)
-        assert env["data"]["item"]["ref"]["name"] == name
+        assert env["data"]["item"]["metadata"]["name"] == name
 
 
 @pytest.mark.req("PK-MIG-023", "PK-CLI-034", "v0-migration/J2")
@@ -332,6 +332,9 @@ def test_empty_and_null_values_leave_the_v1_field_unset(cli, git, repo):
         repo / "context/decisions/dec-20260601-0000-empty.md")
     assert "alternatives" not in front["spec"]
     assert "supersedes" not in front["spec"]
+    notes = front["metadata"]["annotations"]
+    assert notes[m.key("/spec/alternatives")] == "[]"
+    assert notes[m.key("/spec/supersedes")] == "null"
 
 
 @pytest.mark.req("PK-MIG-014", "PK-MIG-015")
@@ -340,7 +343,8 @@ def test_supersedes_uses_the_supplement_name_of_the_converted_item(
     old = m.simple_dec(
         "DEC-20260501_0000-Old", state="superseded",
         supplement={"name": "old-layout",
-                    "spec": {"triggers": ["Reading old-layout"]}})
+                    "spec": {"triggers": ["Reading old-layout"],
+                             "applicability": m.EVERYWHERE}})
     new = m.simple_dec("DEC-20260601_0000-New",
                        spec="  supersedes: DEC-20260501_0000-Old\n")
     m.minimal(cli, git, repo, {
