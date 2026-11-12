@@ -34,6 +34,9 @@ class Item:
     unserved: bool = False
     uncommitted: bool = False
     stop: bool = False
+    # A defect of the item's own file that stops it whatever the
+    # other items are (wrong location, missing envelope member).
+    own_stop: bool = False
     shape_ok: bool = True
     references: list[dict[str, Any]] = field(default_factory=list)
     # Inheritance (inheritance@v1). ``upstream`` is the lock entry name

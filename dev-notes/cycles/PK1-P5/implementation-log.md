@@ -776,3 +776,113 @@ name, so a Binding for the group `system:unauthenticated` or the
 user `system:anonymous` also matches such a caller. Proposed for
 `access-control@v2`: reserve the prefix `system:` for names the
 server assigns.
+
+
+## Security verification round 2 — W-01 to W-03a, V-06a
+
+| Finding | Result | Change | Tests |
+|---|---|---|---|
+| W-01 a readable item disappears | fixed | only a defect of an item's own file removes its access row (`Item.own_stop`, computed from the file and release data); every other stop is decided in the principal's view | `test_cross_item_rules.py`: R09, R10 (the reproduction), R11, `W01-*`, and the assertion `assert_served` in every case |
+| W-02 memory without bound | fixed | cause removed (below); view cache bounded by count and by items, of the current state only; loaded and resolved files shared by all views | `test_view_cache.py` |
+| W-03, W-03a delta lists and several lists of one CA | fixed by refusal | a revocation-list file with a delta list or with more than one list for one CA refuses the start (`access.file-unusable`, key `auth.x509.revocation-list`) | `test_startup.py::test_w_03_*`, `test_serve_modes.py` (six real files), `test_tls.py::test_w_03a_one_full_list_per_ca_revokes_at_every_level` |
+| V-06a trusted certificates refused by a library warning | fixed | the reader discards library warnings and returns the subject; the contract's bounds are applied by the authenticator (HTTP 401, `invalid-token`) | `test_tls.py::test_v_06_no_library_warning_decides_or_is_printed`, `test_serve_modes.py::test_v_09_system_names_and_v_06_log_hygiene` |
+
+### W-01 — whole-state conditions before the access set
+
+The access set was computed over the items of the served state with
+their whole-state flag `stop`. A readable item whose kind was
+ambiguous in the whole state (an unreadable extension adds the same
+kind) had no row.
+
+Conditions that can stop or drop an item before the access set is
+computed, and what decides now:
+
+| Condition | Whole-state effect | Now | Case |
+|---|---|---|---|
+| kind table: kind unknown or ambiguous (R10, R12) | `stop` (location mismatch, unknown kind) | row kept; decided in the view | R10, R12 |
+| extension rules R9 to R11: a readable extension is invalid in the whole state, its kinds vanish | `stop` of items of its kinds | row kept | R09, R11 |
+| registry: an instance concept of an unreadable extension named like a kind (`ontology.instance-kind`) | `stop` | row kept | `W01-instance-concept-named-like-a-kind` |
+| own file: kind not a string, instance kind of the release, missing or unsupported `apiVersion`, wrong location or file name | `stop` | `own_stop`: no row, for every principal | R01, R02 (the misplaced twin) |
+| duplicate identities, one file misplaced (R1, R2) | the misplaced file is unserved | the misplaced file has no row and is in no view | R01, R02 |
+| duplicate identities, two valid files (R3, Documents of two sources) | both unserved | row granted when one file is; the files that are not are `hidden` from the view; results of such a set are not cached | R03 |
+| Containers and namespaces (R4 to R6) | `unserved` (not `stop`) | never removed a row; decided in the view | R04, R05, R06 |
+| inheritance: shadow, override, conflict, restricted items | per identity, before validation | unchanged: the resolution runs on all files for every view; a shadow is no candidate | R11, `W01-invalid-unreadable-upstream-item` |
+| document sources | a file matched by two sources is a finding of that file (`content-kinds.document-source-overlap`); two files with one name are R3 | the file's own condition; R3 as above | R03 |
+| unidentified items (no kind, no valid name) | no candidate | own file; unchanged | — |
+
+Not changed, and recorded on the threat-model page as open for the
+owner: the rule base itself (Containers, Roles, Bindings) is that of
+the whole served set (PK-ACC-021), so access can depend on such items
+that a principal cannot read.
+
+The reading "a row is granted only when every file of an identity
+is" of round 1 is replaced: it made a readable Document disappear
+when an unreadable file with the same name was added.
+
+### W-02 — retention, measurement, bound
+
+Measurement (`gc.get_objects`, `gc.get_referrers`, `sys.getrefcount`
+on a session with 20 distinct access sets and two rounds of `list`):
+24 view snapshots outside the cache stayed alive after `gc.collect()`.
+Each was referenced by the request's `Context`, by the closures of
+the operation, and by the result `Opened`; the `Context` was
+referenced by the finished frames `open_snapshot`, `run_tool`,
+`ServingBackend._call`, and `ServingBackend.call`. The frames were
+held by a traceback: `RecordingFileSystem._ask` remembered an
+`OSError` of a path (for example a file that does not exist) and
+raised the same exception object for every later caller. Python adds
+the raising frames to the traceback of that object, so it collected
+the frames, and with them the context and the view, of every request
+that loaded files, for as long as the state was served. Ten access
+sets fit the cache, loaded once each, and did not grow.
+
+Fix: the remembered error is kept without a traceback and every
+caller gets a copy. Then:
+
+- `ViewCache`: at most 64 views and 200 000 items in all views
+  together, least recently used first; a view above the item bound
+  is not kept; views of an earlier served state are dropped at the
+  next request. At the bound a view is built again on demand: never
+  an error, never another access set's view (the key is the state,
+  the digest, and the hidden files).
+- The loaded and resolved files (`_gather`) are read once per served
+  state (`Served.memo`) and shared; a view copies the item shells it
+  validates (`_copies`). Only the validation is repeated per view.
+
+Numbers (501 items, `list` with a limit of 5 per principal, in
+process, Python 3.12; resident memory after each round; "before" is
+`e1129628`):
+
+| Distinct sets | First request, mean | Steady state, mean | Memory before | Memory after |
+|---|---|---|---|---|
+| 1 | 283 ms → 299 ms | 2.8 ms → 3.0 ms | 41 MiB flat | 40 MiB flat |
+| 10 | 153 ms → 132 ms | 2.8 ms → 2.9 ms | 74 → 81 MiB | 45 MiB flat |
+| 50 | 150 ms → 121 ms | 141 ms (every request rebuilt) → 3.0 ms | 222 → 402 → 581 → 760 MiB, 201 live snapshots after four rounds | 66 MiB flat, 51 snapshots |
+| 100 (above the bound) | not measured → 121 ms | not measured → 110 ms (rebuilt on demand) | not measured | 87 MiB flat, 65 snapshots |
+
+The first request of a state still pays the load of the files once
+(about 290 ms here); a rebuilt view costs the validation of its items
+(about 110 ms for 400 items).
+
+### W-03 and W-03a — one full list per CA
+
+The public `ssl` interface loads lists into the verification store
+and switches the check on; it does not enable delta lists, and
+OpenSSL uses one list per issuer. A revocation in a second list of an
+issuer, or a base list superseded by a delta, can therefore be
+ignored. The guarantee that can be given is the refusal: the start
+fails for a file that holds a delta list (critical or not) or more
+than one list for one issuer name. With one full list per CA every
+listed certificate of a chain fails the handshake (tested at the
+leaf and at an intermediate, two intermediates deep).
+
+### V-06a
+
+The round-1 fix let any library warning refuse a verified
+certificate. Now the warnings are discarded while the leaf is read
+(under the same lock; no text reaches the log), the subject is
+returned as it is, and the bounds are the contract's: a CN of 65 or
+100 characters is that user; an empty or a 300-character CN is HTTP
+401 with `invalid-token`; a three-letter country or a serial number
+that is not positive decides nothing. `subject-not-readable` remains
+only for a certificate the library cannot parse at all.

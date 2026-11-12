@@ -622,6 +622,8 @@ REVIEWED_READ_SITES = {
     # Every identified item, for the rule base of a non-local
     # principal only (verification round 1, V-02).
     ("core/serving/snapshot.py", "candidates", "items"),
+    # The size of a view, for the bound of the view cache only.
+    ("core/serving/cache.py", "put", "items"),
     # ``auth can-i``: a local invocation behind the impersonate
     # privilege.
     ("core/operations/auth.py", "can_i", "served"),

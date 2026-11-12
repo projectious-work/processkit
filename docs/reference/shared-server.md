@@ -140,7 +140,10 @@ client cancels a request by closing its connection. Supported
   chain with a CA without a list is refused. It must hold
   `X509 CRL` blocks and nothing else (a certificate in it would
   become a trust anchor; the start is refused), and is read at
-  start.
+  start. It must hold exactly one full list for each CA: a file
+  with a delta list, or with more than one list for one CA, is
+  refused at start (`access.file-unusable`), because only one
+  full list per CA is applied.
 - When one CA is in both bundles, a proxy's certificate is also
   an `x509` credential; the server warns at start
   (`access.proxy-bundle-shared`). Use separate CAs.
