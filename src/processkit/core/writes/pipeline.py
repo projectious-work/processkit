@@ -7,9 +7,12 @@ from dataclasses import dataclass, field
 
 from processkit.core import paths
 from processkit.core.kernel.diagnostics import Diagnostic, DiagnosticCatalog
+from processkit.core.kernel.digest import sha256_digest
 from processkit.core.ports import (
     CONFIRMED,
     DECLINED,
+    DIRECTORY,
+    FILE,
     LINK,
     AtomicReplaceError,
     Confirmer,
@@ -18,7 +21,14 @@ from processkit.core.ports import (
     GitReader,
     Interrupt,
 )
-from processkit.core.writes.plan import FileChange, Plan, current_digest
+from processkit.core.writes.plan import (
+    DELETE,
+    READ_LIMIT,
+    FileChange,
+    Plan,
+    current_digest,
+    deletable,
+)
 
 NONE = "none"
 CLIENT = "client"
@@ -98,6 +108,16 @@ def execute(
     """Run the ordered steps of a writing command."""
     done = Written()
     confirmer.present(plan.to_json(), dry_run != NONE)
+    for change in plan.changes:
+        # Defense in depth: the pipeline deletes nothing outside the
+        # cleanup prefix, whatever the planner asked for.
+        if change.action == DELETE and not deletable(
+            change.path, plan.cleanup, ()
+        ):
+            done.diagnostics.append(
+                catalog.make("cli.internal-error", kind="DeleteOutsidePrefix")
+            )
+            return done
     for path in (*(c.path for c in plan.changes), *plan.directories):
         problem = _contained(fs, catalog, plan.root, path)
         if problem is not None:
@@ -156,14 +176,59 @@ def execute(
         if problem is not None:
             done.diagnostics.append(problem)
             return done
+    try:
+        _apply(plan, done, fs, git, catalog, interrupt)
+    finally:
+        done.changes.sort(key=lambda change: change.path)
+    return done
+
+
+def present_only(plan: Plan, confirmer: Confirmer, dry_run: bool) -> None:
+    """Show a plan that this run will not apply (an open manual action
+    of ``migrate``); nothing else of the pipeline runs."""
+    confirmer.present(plan.to_json(), dry_run)
+
+
+def _failure(
+    catalog: DiagnosticCatalog, path: str, error: Exception
+) -> Diagnostic:
+    if isinstance(error, AtomicReplaceError):
+        code = "storage.atomic-replace-failed"
+    elif isinstance(error, OSError):
+        code = "storage.write-failed"
+    else:
+        return catalog.make("cli.internal-error", kind=type(error).__name__)
+    return catalog.make(code, file=path, path=path, reason=type(error).__name__)
+
+
+def _interrupted(
+    done: Written, catalog: DiagnosticCatalog, interrupt: Interrupt
+) -> bool:
+    signal = interrupt.requested()
+    if signal is None:
+        return False
+    done.signal = signal
+    done.diagnostics.append(catalog.make("cli.interrupted", signal=signal))
+    return True
+
+
+def _apply(
+    plan: Plan,
+    done: Written,
+    fs: FileSystem,
+    git: GitReader,
+    catalog: DiagnosticCatalog,
+    interrupt: Interrupt,
+) -> None:
+    """Write every created and replaced file, then delete, then remove
+    the directories the deletes left empty (PK-MIG-013). The first
+    failure stops the run; ``done.changes`` holds what was changed."""
+    deletes = [c for c in plan.changes if c.action == DELETE]
     for change in plan.changes:
-        signal = interrupt.requested()
-        if signal is not None:
-            done.signal = signal
-            done.diagnostics.append(
-                catalog.make("cli.interrupted", signal=signal)
-            )
-            return done
+        if change.action == DELETE:
+            continue
+        if _interrupted(done, catalog, interrupt):
+            return
         target = paths.join(plan.root, change.path)
         try:
             problem = _contained(fs, catalog, plan.root, change.path)
@@ -172,32 +237,103 @@ def execute(
                 problem = _contained(fs, catalog, plan.root, change.path)
             if problem is not None:
                 done.diagnostics.append(problem)
-                return done
+                return
             fs.write_atomic(target, plan.contents[change.path])
-        except AtomicReplaceError as error:
-            done.diagnostics.append(
-                catalog.make(
-                    "storage.atomic-replace-failed",
-                    file=change.path,
-                    path=change.path,
-                    reason=type(error).__name__,
-                )
-            )
-            return done
-        except OSError as error:
-            done.diagnostics.append(
-                catalog.make(
-                    "storage.write-failed",
-                    file=change.path,
-                    path=change.path,
-                    reason=type(error).__name__,
-                )
-            )
-            return done
         except Exception as error:  # noqa: BLE001 - keep the change report
-            done.diagnostics.append(
-                catalog.make("cli.internal-error", kind=type(error).__name__)
-            )
-            return done
+            done.diagnostics.append(_failure(catalog, change.path, error))
+            return
         done.changes.append(change)
-    return done
+    for change in deletes:
+        if _interrupted(done, catalog, interrupt):
+            return
+        try:
+            problem = _delete_refused(plan, change, fs, git, catalog)
+            if problem is not None:
+                done.diagnostics.append(problem)
+                return
+            fs.remove_file(paths.join(plan.root, change.path))
+        except Exception as error:  # noqa: BLE001 - keep the change report
+            done.diagnostics.append(_failure(catalog, change.path, error))
+            return
+        done.changes.append(change)
+    if deletes:
+        _remove_emptied(plan, deletes, done, fs, catalog)
+
+
+def _delete_refused(
+    plan: Plan,
+    change: FileChange,
+    fs: FileSystem,
+    git: GitReader,
+    catalog: DiagnosticCatalog,
+) -> Diagnostic | None:
+    """The checks immediately before one unlink (PK-MIG-004; PK1-P7
+    plan review, finding 4): the path is inside the cleanup prefix, no
+    component is a link, it is a regular file with the bound digest,
+    and Git holds exactly that content, so Git can restore it."""
+    path = change.path
+    if not deletable(path, plan.cleanup, ()):
+        return catalog.make("cli.internal-error", kind="DeleteOutsidePrefix")
+    problem = _contained(fs, catalog, plan.root, path)
+    if problem is not None:
+        return problem
+    absolute = paths.join(plan.root, path)
+    found = fs.lstat(absolute)
+    current = None
+    if found is not None and found.kind == FILE:
+        try:
+            data = fs.read_regular(absolute, READ_LIMIT)
+            current = sha256_digest(data)
+        except OSError:
+            current = None
+    if current is None or current != change.digest_before:
+        return catalog.make("cli.plan-stale", file=path, path=path)
+    try:
+        dirty = git.status(plan.root, [path]).dirty(path)
+    except GitError:
+        dirty = True
+    if dirty:
+        return catalog.make(
+            "storage.target-not-committed", file=path, path=path
+        )
+    return None
+
+
+def _remove_emptied(
+    plan: Plan,
+    deletes: list[FileChange],
+    done: Written,
+    fs: FileSystem,
+    catalog: DiagnosticCatalog,
+) -> None:
+    """Remove each directory below the cleanup prefix that the deletes
+    left empty, deepest first. A directory that still holds an entry
+    stays, silently; only an unexpected error is reported."""
+    assert plan.cleanup is not None
+    top = plan.cleanup.rstrip("/")
+    candidates: set[str] = set()
+    for change in deletes:
+        directory = paths.parent(change.path)
+        while directory.startswith(top + "/"):
+            candidates.add(directory)
+            directory = paths.parent(directory)
+    ordered = sorted(candidates, key=lambda d: (-d.count("/"), d))
+    for directory in ordered:
+        absolute = paths.join(plan.root, directory)
+        try:
+            if _contained(fs, catalog, plan.root, directory) is not None:
+                continue
+            found = fs.lstat(absolute)
+            if found is None or found.kind != DIRECTORY:
+                continue
+            if fs.list_dir(absolute):
+                continue
+            fs.remove_dir(absolute)
+        except OSError as error:
+            try:
+                emptied = not fs.list_dir(absolute)
+            except OSError:
+                emptied = True
+            if emptied:
+                done.diagnostics.append(_failure(catalog, directory, error))
+                return

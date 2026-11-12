@@ -70,3 +70,35 @@ Reading recorded: the table format differs from the sketch in plan
 that the interpreter needs no rule of its own for which mappings are
 expanded, whether the supplement may set the name, and how skill
 files are treated.
+
+## WP7-02 — deletes in the write pipeline
+
+Done (plan 4.11 as amended by review finding 4).
+
+- `build_plan(deletes, cleanup, protected)`: a delete is accepted only
+  for a normalized path strictly below `cleanup`, outside every
+  `protected` directory, that exists as a regular file; anything else
+  raises `ValueError` (a defect of the caller). Its digest is bound as
+  an input. A path that is written and deleted is written only.
+- `execute`: creates and replaces in path order, then deletes in path
+  order, then the directories the deletes left empty, deepest first,
+  up to and excluding the cleanup directory. Immediately before each
+  unlink: cleanup prefix, containment (no link in the path), `lstat`
+  regular file, digest equal to the bound digest (read without
+  following a link), committed check for that path; an unknown Git
+  state fails closed. The first failure stops the run; `changes`
+  lists what was changed, sorted by path. A directory that still
+  holds an entry, or that became a link, stays silently; only an
+  error on an empty directory is `storage.write-failed`.
+- The pipeline itself refuses a delete outside the cleanup prefix
+  before anything is shown to be written (`cli.internal-error`).
+- `present_only`, `OverlayFS(hidden=...)`.
+
+Contract tension recorded for the owner (not resolved here): when a
+source changes between the first write and its delete, finding 4
+requires `cli.plan-stale` or `storage.target-not-committed` with the
+changes made so far. Both codes have the category `refused`, so the
+envelope has exit code 4 and outcome `refused` although `changes` is
+not empty (`cli@v1` describes `refused` as "nothing was written").
+The catalog categories were kept; alternative: report this case with
+the category `environment` (exit 3, outcome `partial`).
