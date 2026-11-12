@@ -81,7 +81,13 @@ LOG_EVENTS = (
     ("access.decision", "info", "always written"),
     ("access.impersonation", "info", "always written (`auth can-i`)"),
     ("access.unauthenticated", "warning", "`reason`, `status`"),
-    ("access.certificate-rejected", "warning", "`reason`"),
+    (
+        "access.certificate-rejected",
+        "warning",
+        "`reason`; `cause` where known: `revocation-list-missing`, "
+        "`revocation-list-expired`, `subject-not-readable`",
+    ),
+    ("access.library-warning", "warning", "`category` only, no text"),
     ("access.principal-limit, access.server-limit", "warning", "`principal`"),
     ("security.* rejection codes", "warning", "`status`"),
     ("security.header-timeout", "warning", "connection closed"),
@@ -221,11 +227,19 @@ def render(release: dict, keys: dict, diagnostics: dict) -> dict[str, str]:
         "  only CN is in `auth.trusted-proxy.allowed-names`. The proxy\n"
         "  must remove identity headers sent by its clients. Header\n"
         "  values are read as UTF-8.\n"
-        "- `auth.x509.revocation-list` applies to every client\n"
-        "  certificate, needs a list for every CA of the bundles, must\n"
-        "  hold `X509 CRL` blocks and nothing else (a certificate in it\n"
-        "  would become a trust anchor; the start is refused), and is\n"
-        "  read at start.\n"
+        "- `auth.x509.revocation-list` applies to every certificate of\n"
+        "  a client's chain. It needs a current list for every CA of the\n"
+        "  bundles and for every intermediate CA that clients send: a\n"
+        "  chain with a CA without a list is refused. It must hold\n"
+        "  `X509 CRL` blocks and nothing else (a certificate in it would\n"
+        "  become a trust anchor; the start is refused), and is read at\n"
+        "  start. It must hold exactly one full list for each CA: a file\n"
+        "  with a delta list, or with more than one list for one CA, is\n"
+        "  refused at start (`access.file-unusable`), because only one\n"
+        "  full list per CA is applied.\n"
+        "- When one CA is in both bundles, a proxy's certificate is also\n"
+        "  an `x509` credential; the server warns at start\n"
+        "  (`access.proxy-bundle-shared`). Use separate CAs.\n"
         "- Without `x509` and `trusted-proxy` in the chain the server\n"
         "  requests no client certificate.\n\n"
         "Reasons in `access.unauthenticated` records: "

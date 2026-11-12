@@ -135,6 +135,42 @@ anything but lists refuses the start, and the TLS context's trusted
 certificates are counted against the bundles. Details and the loader
 audit: implementation log, section "Delta plan review".
 
+## Security verification round 1
+
+Ten findings (V-01 to V-10), three of them blocking. Eight are fixed
+with permanent negative tests; V-08 and V-09 are open owner
+decisions and unchanged. Revocation is checked for every
+certificate of a client's chain, and a CA without a current list
+refuses the chain with a logged cause. A non-local principal is
+served from a view: the items its access set may read, validated
+among themselves, so no finding, kind, count, or revision flag
+depends on an item it may not read (residuals N-17 and N-34 stay).
+Every cross-item rule of the engine has one differential case in
+`tests/unit/serving/test_cross_item_rules.py`. The kind-table lookup
+writes no decision record; library warnings reach the log as
+structured records only. Open for the owner, with tests that pin
+today's contract behaviour: with one CA in both bundles a proxy
+certificate without valid identity headers is served as its own
+`x509` identity (V-08), and a credential may assert a name with the
+prefix `system:` (V-09). Both carry a proposal for
+`access-control@v2`. Details, the enumerated rules, and the readings:
+implementation log, section "Security verification round 1".
+
+## Security verification round 2
+
+One blocking and one major finding, with three further ones. A
+readable item no longer disappears when an unreadable
+OntologyExtension adds its kind again: only a defect of an item's
+own file removes its access row. Server memory is bounded: a
+remembered read error had kept every request alive through its
+traceback; the view cache now has a stated bound (64 views, 200 000
+items) and shares the loaded files. A revocation-list file with a
+delta list or with two lists of one CA refuses the start. A library
+warning no longer decides whether a verified certificate is served.
+Open for the owner: access depends on Containers, Roles, and
+Bindings a principal cannot read (PK-ACC-021). Details and numbers:
+implementation log, section "Security verification round 2".
+
 ## What remains
 
 Acceptance run and loop (integration owner), independent conformance

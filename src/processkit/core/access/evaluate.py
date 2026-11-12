@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
-from processkit.core.access.accessset import GrantedSet, Row
+from processkit.core.access.accessset import File, GrantedSet, Row
 from processkit.core.access.model import (
     GROUP,
     USER,
@@ -168,21 +168,42 @@ def decide_kind(
 def granted_rows(
     base: RuleBase, grants: Sequence[Grant], items: Iterable[Item]
 ) -> GrantedSet:
-    """The access set that a list of grants gives over the served
-    items. It depends on the grants and the items only, never on who
-    holds the grants."""
+    """The access set that a list of grants gives over the items. It
+    depends on the grants and the items only, never on who holds the
+    grants.
+
+    Only a defect of an item's own file removes its row: whether a
+    kind is known, a name is taken, or a namespace exists is decided
+    among the items a principal may read, never here (verification
+    round 2, W-01). Where several files carry one identity, the row
+    is granted when one of them is, and the files that are not are
+    ``hidden``: they are no part of what the principal reads."""
     granted: dict[Row, str] = {}
+    allowed: dict[tuple[str, str, str], set[File]] = {}
+    refused: dict[tuple[str, str, str], set[File]] = {}
     if not grants:
         return GrantedSet(granted)
     for item in items:
-        if not item.identified or item.unserved:
+        if not item.identified or getattr(item, "own_stop", False):
             continue
+        key = (item.kind or "", item.namespace, item.name or "")
+        any_verb = False
         for verb in VERBS:
             found = decide(grants, base, verb, item)
             if found.allowed and found.binding is not None:
-                row = (verb, item.kind or "", item.namespace, item.name or "")
-                granted[row] = found.binding
-    return GrantedSet(granted)
+                granted.setdefault((verb, *key), found.binding)
+                any_verb = True
+        path = getattr(item, "path", None)
+        if path is not None:
+            file = (getattr(item, "upstream", None), path)
+            (allowed if any_verb else refused).setdefault(key, set()).add(file)
+    hidden = frozenset(
+        path
+        for key, paths in refused.items()
+        if key in allowed
+        for path in paths
+    )
+    return GrantedSet(granted, hidden)
 
 
 def access_set(

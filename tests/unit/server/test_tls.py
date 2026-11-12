@@ -69,6 +69,7 @@ class Loopback:
         self.timeout = timeout
         self.results: list = []
         self.reasons: list[str] = []
+        self.causes: list[str | None] = []
         self.listener = socket.socket()
         self.listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.listener.bind(("127.0.0.1", 0))
@@ -89,7 +90,7 @@ class Loopback:
                 time.monotonic() + self.timeout,
                 READER,
                 self.membership,
-                self.reasons.append,
+                self._rejected,
             )
             self.results.append(found)
             if isinstance(found, tls.TlsConnection):
@@ -99,6 +100,10 @@ class Loopback:
                 except (tls.Closed, tls.Deadline):
                     pass
                 found.close()
+
+    def _rejected(self, reason: str, cause: str | None = None) -> None:
+        self.reasons.append(reason)
+        self.causes.append(cause)
 
     def close(self) -> None:
         try:
@@ -336,7 +341,7 @@ def test_no_resumption_no_tickets_no_old_versions(server, tmp_path) -> None:
     assert context.verify_flags == ssl.VERIFY_X509_TRUSTED_FIRST
     listed = server(revocation_list=_crl(tmp_path)).context
     assert listed.verify_flags == (
-        ssl.VERIFY_X509_TRUSTED_FIRST | ssl.VERIFY_CRL_CHECK_LEAF
+        ssl.VERIFY_X509_TRUSTED_FIRST | ssl.VERIFY_CRL_CHECK_CHAIN
     )
     valid = CA.client("ci-bot", "ops")
     client = client_context(valid, tmp_path)
@@ -631,3 +636,232 @@ def test_dr_01_a_ca_in_the_revocation_file_never_authenticates(
     raced = check(settings, fs=bundle_view)
     assert isinstance(raced, startup.Failure)
     assert raced.evidence["key"] == "auth.x509.ca-bundle"
+
+
+def _lists(tmp_path: Path, label: str, *lists: bytes) -> str:
+    path = tmp_path / f"{label}.crl.pem"
+    path.write_bytes(b"".join(lists))
+    return str(path)
+
+
+@pytest.mark.req("PK-ACC-014", "PK-ACC-038", "PK-SEC-012")
+@pytest.mark.parametrize("authenticator", ["x509", "trusted-proxy"])
+def test_v_01_revocation_covers_every_certificate_of_the_chain(
+    server, tmp_path, authenticator
+) -> None:
+    """Verification round 1, V-01 (permanent negative test): the
+    bundle holds the root; the root issues an intermediate, which
+    issues the leaf; the client sends leaf plus intermediate. A leaf
+    below a revoked intermediate fails the handshake with reason
+    ``revoked``, for the x509 bundle and for the proxy bundle."""
+    middle = identity.Authority("processkit issuing CA", parent=CA)
+    leaf = middle.chain(middle.client("proxy-p", "ops"))
+    more = {
+        "authenticators": (authenticator,),
+        "proxy_bundle": str(tmp_path / "ca.pem"),
+        "proxy_names": ("proxy-p",),
+    }
+    # Root list revokes the intermediate; the intermediate has its
+    # own, empty list.
+    revoked = _lists(
+        tmp_path,
+        f"revoked-{authenticator}",
+        CA.revocation_list(middle),
+        middle.revocation_list(),
+    )
+    loop = server(revocation_list=revoked, **more)
+    reply, _ = talk(loop.port, client_context(leaf, tmp_path))
+    assert reply is None
+    loop.wait(1)
+    assert loop.results[0] == tls.Refused("revoked")
+    assert (loop.reasons, loop.causes) == (["revoked"], [None])
+    # A certificate issued by the root itself still works there.
+    direct = CA.client("proxy-p", "ops")
+    assert talk(loop.port, client_context(direct, tmp_path))[0] == b"ok"
+    # With both lists and nothing revoked the chain is accepted.
+    clean = _lists(
+        tmp_path,
+        f"clean-{authenticator}",
+        CA.revocation_list(),
+        middle.revocation_list(),
+    )
+    fine = server(revocation_list=clean, **more)
+    assert talk(fine.port, client_context(leaf, tmp_path))[0] == b"ok"
+    fine.wait(1)
+    assert fine.results[0].peer.common_names == ("proxy-p",)
+    # The leaf itself revoked by the intermediate.
+    gone = middle.client("proxy-p", "ops")
+    leaf_revoked = _lists(
+        tmp_path,
+        f"leaf-{authenticator}",
+        CA.revocation_list(),
+        middle.revocation_list(gone),
+    )
+    strict = server(revocation_list=leaf_revoked, **more)
+    assert (
+        talk(strict.port, client_context(middle.chain(gone), tmp_path))[0]
+        is None
+    )
+    strict.wait(1)
+    assert strict.results[0] == tls.Refused("revoked")
+
+
+@pytest.mark.req("PK-ACC-014", "PK-ACC-038")
+def test_v_07_an_issuing_ca_without_a_list_fails_closed_with_a_cause(
+    server, tmp_path
+) -> None:
+    """Each issuing CA needs a current list, intermediates included:
+    a leaf below an intermediate that has none is refused, and the
+    record tells the operator why."""
+    middle = identity.Authority("processkit issuing CA", parent=CA)
+    leaf = middle.chain(middle.client("ci-bot", "ops"))
+    only_root = _lists(tmp_path, "only-root", CA.revocation_list())
+    loop = server(revocation_list=only_root)
+    assert talk(loop.port, client_context(leaf, tmp_path))[0] is None
+    loop.wait(1)
+    assert loop.results[0] == tls.Refused("untrusted")
+    assert loop.causes == ["revocation-list-missing"]
+    # An expired list of the intermediate fails closed as well.
+    stale = _lists(
+        tmp_path,
+        "stale-middle",
+        CA.revocation_list(),
+        middle.revocation_list(next_update=NOW - DAY),
+    )
+    old = server(revocation_list=stale)
+    assert talk(old.port, client_context(leaf, tmp_path))[0] is None
+    old.wait(1)
+    assert old.results[0] == tls.Refused("untrusted")
+    assert old.causes == ["revocation-list-expired"]
+    # Without a revocation list nothing is checked (default).
+    assert talk(server().port, client_context(leaf, tmp_path))[0] == b"ok"
+
+
+@pytest.mark.req("PK-ACC-014", "PK-ACC-038", "PK-SEC-012")
+def test_v_01_two_levels_of_intermediates(server, tmp_path) -> None:
+    first = identity.Authority("processkit policy CA", parent=CA)
+    second = identity.Authority("processkit issuing CA 2", parent=first)
+    leaf = second.chain(second.client("ci-bot", "ops"), first)
+    every = (
+        CA.revocation_list(),
+        first.revocation_list(),
+        second.revocation_list(),
+    )
+    fine = server(revocation_list=_lists(tmp_path, "two-clean", *every))
+    assert talk(fine.port, client_context(leaf, tmp_path))[0] == b"ok"
+    cases = {
+        "top": (CA.revocation_list(first), every[1], every[2]),
+        "middle": (every[0], first.revocation_list(second), every[2]),
+    }
+    for label, lists in cases.items():
+        loop = server(revocation_list=_lists(tmp_path, f"two-{label}", *lists))
+        assert talk(loop.port, client_context(leaf, tmp_path))[0] is None
+        loop.wait(1)
+        assert loop.results[0] == tls.Refused("revoked"), label
+    missing = server(
+        revocation_list=_lists(tmp_path, "two-missing", every[0], every[2])
+    )
+    assert talk(missing.port, client_context(leaf, tmp_path))[0] is None
+    missing.wait(1)
+    assert missing.results[0] == tls.Refused("untrusted")
+    assert missing.causes == ["revocation-list-missing"]
+
+
+@pytest.mark.req("PK-ACC-014", "PK-ACC-038")
+def test_w_03a_one_full_list_per_ca_revokes_at_every_level(
+    server, tmp_path
+) -> None:
+    """Verification round 2, W-03a, the positive case: root,
+    two intermediates, leaf; one full list for each CA. A revoked
+    leaf and an intermediate revoked by the root's list fail the
+    handshake with reason ``revoked``; nothing revoked is served."""
+    first = identity.Authority("processkit policy CA 3", parent=CA)
+    second = identity.Authority("processkit issuing CA 3", parent=first)
+    leaf = second.chain(second.client("ci-bot", "ops"), first)
+    other = second.chain(second.client("build-bot", "ops"), first)
+    cases = {
+        "leaf": (
+            CA.revocation_list(),
+            first.revocation_list(),
+            second.revocation_list(leaf),
+        ),
+        "intermediate": (
+            CA.revocation_list(first),
+            first.revocation_list(),
+            second.revocation_list(),
+        ),
+    }
+    for label, lists in cases.items():
+        loop = server(revocation_list=_lists(tmp_path, f"w3-{label}", *lists))
+        assert talk(loop.port, client_context(leaf, tmp_path))[0] is None
+        loop.wait(1)
+        assert loop.results[0] == tls.Refused("revoked"), label
+        assert loop.reasons == ["revoked"], label
+    served = server(
+        revocation_list=_lists(tmp_path, "w3-leaf-2", *cases["leaf"])
+    )
+    assert talk(served.port, client_context(other, tmp_path))[0] == b"ok"
+
+
+@pytest.mark.req("PK-ACC-016", "PK-SEC-022")
+def test_v_06_no_library_warning_decides_or_is_printed(
+    server, tmp_path, recwarn
+) -> None:
+    """Verification round 1, V-06, and round 2, V-06a: a certificate
+    that makes the library warn (a subject attribute outside the
+    library's length rules, a serial number that is not positive) is
+    read like any other. The bounds of an identifier are the
+    contract's (1 to 256 characters), applied by the authenticator;
+    no warning text or source path is produced."""
+    from cryptography import x509 as crypto
+    from cryptography.x509.oid import NameOID
+
+    def named(*parts) -> identity.Issued:
+        return CA.issue(
+            crypto.Name(
+                [
+                    crypto.NameAttribute(oid, value, _validate=False)
+                    for oid, value in parts
+                ]
+            )
+        )
+
+    recwarn.clear()
+    for length in (0, 1, 64, 65, 100, 256, 300):
+        odd = named(
+            (NameOID.COMMON_NAME, "u" * length),
+            (NameOID.ORGANIZATION_NAME, "ops"),
+        )
+        facts = READER.leaf(odd.der)
+        assert facts is not None, length
+        assert facts.common_names == ("u" * length,)
+        assert facts.organizations == ("ops",)
+    country = named(
+        (NameOID.COUNTRY_NAME, "USA"), (NameOID.COMMON_NAME, "ci-bot")
+    )
+    assert READER.leaf(country.der).common_names == ("ci-bot",)
+    # A negative serial number (the bytes of a certificate, changed:
+    # the reader verifies nothing).
+    plain = CA.client("ci-bot", "ops")
+    width = (plain.serial.bit_length() + 8) // 8
+    encoded = plain.serial.to_bytes(width, "big")
+    at = plain.der.index(encoded)
+    first = 0x80 if encoded[0] == 0 else encoded[0] | 0x80
+    negative = plain.der[:at] + bytes([first]) + plain.der[at + 1 :]
+    assert READER.leaf(negative).common_names == ("ci-bot",)
+    # Over TLS: a 100-character CN and a three-letter country pass
+    # the handshake like any trusted certificate.
+    loop = server()
+    long_name = named(
+        (NameOID.COMMON_NAME, "u" * 100), (NameOID.ORGANIZATION_NAME, "ops")
+    )
+    for issued in (long_name, country):
+        assert talk(loop.port, client_context(issued, tmp_path))[0] == b"ok"
+    assert loop.causes == []
+    # The test's own subjects warn when they are built; nothing comes
+    # from the reader or the server.
+    assert not [
+        made
+        for made in recwarn.list
+        if "processkit" in made.filename and "/tests/" not in made.filename
+    ]

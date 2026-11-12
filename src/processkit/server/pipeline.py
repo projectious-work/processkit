@@ -132,13 +132,21 @@ class Pipeline:
             uuid.uuid4().hex,
         )
 
-    def certificate_rejected(self, reason: str) -> None:
+    def certificate_rejected(
+        self, reason: str, cause: str | None = None
+    ) -> None:
+        """``reason`` is one of the five of the contract; ``cause``
+        tells the operator why a certificate is untrusted when the
+        configuration is the cause (V-07)."""
+        fields = {"reason": reason}
+        if cause is not None:
+            fields["cause"] = cause
         self._log.emit(
             WARNING,
             CERTIFICATE_REJECTED,
             self._messages[CERTIFICATE_REJECTED],
             uuid.uuid4().hex,
-            {"reason": reason},
+            fields,
         )
 
     # -- answers of the endpoint's protocol ---------------------------

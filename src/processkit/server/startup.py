@@ -235,7 +235,26 @@ def check(
     warnings: list[tuple[str, str]] = []
     lists = parsed.get("auth.x509.revocation-list")
     if lists is not None:
+        # The TLS library applies one full list per issuer: with a
+        # delta list, or with two lists of one issuer, a certificate
+        # that one of them revokes could pass. Such a file is refused,
+        # so that every list of the file is one that is applied
+        # (verification round 2, W-03 and W-03a).
+        if any(made.delta for made in lists):
+            return _unusable(
+                "auth.x509.revocation-list",
+                settings.revocation_list or "",
+                "it holds a delta revocation list; give one full list "
+                "for each CA",
+            )
         issuers = {made.issuer for made in lists}
+        if len(issuers) != len(lists):
+            return _unusable(
+                "auth.x509.revocation-list",
+                settings.revocation_list or "",
+                "it holds more than one revocation list for one CA; "
+                "give one full list for each CA",
+            )
         for fact in (*x509, *proxy):
             # A CA without a list would make every one of its
             # certificates fail the handshake (review F-09).
@@ -257,16 +276,17 @@ def check(
                 )
             )
     if both and x509_set & proxy_set:
-        order = settings.authenticators
-        if order.index(X509) < order.index(PROXY):
-            # Review F-28: every proxied request would be accepted as
-            # the proxy's own certificate identity.
-            warnings.append(
-                (
-                    SHARED_CA,
-                    "a CA is in both bundles and x509 precedes "
-                    "trusted-proxy: a proxy certificate is accepted by "
-                    "x509 first",
-                )
+        # One CA in both bundles: the chain of PK-ACC-035 accepts a
+        # proxy's certificate as its own x509 identity, first when
+        # x509 precedes trusted-proxy (review F-28), and otherwise
+        # when the proxy's identity headers are missing or invalid
+        # (verification round 1, V-08: open owner decision). A log
+        # record only; no decision depends on it.
+        warnings.append(
+            (
+                SHARED_CA,
+                "a CA is in both bundles: a certificate of a configured "
+                "proxy is also accepted by x509; use separate CAs",
             )
+        )
     return Prepared(resolved, context, x509_set, proxy_set, tuple(warnings))

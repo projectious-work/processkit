@@ -5,7 +5,6 @@ reach the report."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import Any
 
 from processkit.core.kernel.diagnostics import Diagnostic
@@ -24,28 +23,22 @@ CHECKS = (
 )
 
 
-Readable = Callable[[Any], bool]
-
-
-def content_outcome(
-    loaded: Loaded, readable: Readable | None = None
-) -> CheckOutcome:
+def content_outcome(loaded: Loaded, view: Any = None) -> CheckOutcome:
     """Whether every item of the effective item set is valid. The
-    outcome is that of the whole set for every caller. With
-    ``readable`` (a non-local principal) the code is taken only from
-    a finding of an item the caller may ``get``, and left out
-    otherwise (PK1-P5 review F-10, N-34)."""
+    outcome is that of the whole set for every caller. With ``view``
+    (the snapshot of a non-local principal) the code is taken only
+    from a finding of an item of that view, and left out otherwise
+    (PK1-P5 review F-10, N-34)."""
     snapshot = loaded.snapshot
     if snapshot is None:
         return CheckOutcome(UNAVAILABLE)
     errors = [made for made in snapshot.all_diagnostics() if made.is_error]
     if not errors:
         return CheckOutcome(PASSED)
-    if readable is not None:
+    if view is not None:
         errors = [
             made
-            for item in snapshot.items
-            if item.identified and readable(item)
+            for item in view.served()
             for made in item.diagnostics
             if made.is_error
         ]
@@ -55,7 +48,7 @@ def content_outcome(
     return CheckOutcome(FAILED, first.code)
 
 
-def report(loaded: Loaded, readable: Readable | None = None) -> dict[str, Any]:
+def report(loaded: Loaded, view: Any = None) -> dict[str, Any]:
     """The document of ``health-report.schema.json``. A check after a
     failed or unavailable blocking check is unavailable; an unavailable
     check never counts as passed."""
@@ -64,7 +57,7 @@ def report(loaded: Loaded, readable: Readable | None = None) -> dict[str, Any]:
         loaded.configuration,
         loaded.lock,
         loaded.upstreams,
-        content_outcome(loaded, readable),
+        content_outcome(loaded, view),
     ]
     checks = []
     state = HEALTHY

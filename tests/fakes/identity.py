@@ -114,6 +114,20 @@ class Authority:
         self.certificate = builder.sign(signer, hashes.SHA256())
         self.pem = self.certificate.public_bytes(serialization.Encoding.PEM)
 
+    @property
+    def serial(self) -> int:
+        """The serial number of this CA's own certificate (for the
+        revocation list of its parent)."""
+        return self.certificate.serial_number
+
+    def chain(self, issued: Issued, *more: Authority) -> Issued:
+        """``issued`` with this CA's certificate (and those of further
+        intermediates) appended, as a client sends it."""
+        extra = b"".join(ca.pem for ca in (self, *more))
+        return Issued(
+            issued.certificate + extra, issued.key, issued.serial, issued.der
+        )
+
     def issue(
         self,
         subject: x509.Name,
@@ -181,13 +195,21 @@ class Authority:
         self,
         *revoked: Issued,
         next_update: datetime.datetime | None = None,
+        last_update: datetime.datetime | None = None,
+        delta: bool | None = None,
     ) -> bytes:
+        """A list of this CA. ``delta`` makes it a delta list; its
+        value is the criticality of the delta indicator."""
         builder = (
             x509.CertificateRevocationListBuilder()
             .issuer_name(self.subject)
-            .last_update(NOW - DAY)
+            .last_update(last_update or NOW - DAY)
             .next_update(next_update or NOW + 7 * DAY)
         )
+        if delta is not None:
+            builder = builder.add_extension(
+                x509.CRLNumber(2), critical=False
+            ).add_extension(x509.DeltaCRLIndicator(1), critical=delta)
         for issued in revoked:
             builder = builder.add_revoked_certificate(
                 x509.RevokedCertificateBuilder()

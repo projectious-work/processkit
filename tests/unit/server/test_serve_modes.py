@@ -5,6 +5,7 @@ anonymous access (acc/J5), decision records (acc/J16), and limits
 
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import socket
@@ -119,6 +120,38 @@ def test_journey_10_start_up_conditions(world, root, tmp_path) -> None:
         assert (code, codes) == (3, ["access.file-unusable"]), names
         assert "auth.x509.revocation-list" in server.stderr()
         assert "other than revocation lists" in server.stderr()
+    # A delta list, or two lists of one CA: the TLS library applies
+    # one full list per CA, so a certificate that only the other list
+    # revokes would pass. Refused (verification round 2, W-03, W-03a).
+    victim = world.ca.client("ci-bot", "ops")
+    base = world.ca.revocation_list(victim)
+    hour = datetime.timedelta(hours=1)
+    files = {
+        "delta-after-base": base
+        + world.ca.revocation_list(last_update=identity.NOW, delta=True),
+        "delta-before-base": world.ca.revocation_list(
+            last_update=identity.NOW, delta=False
+        )
+        + base,
+        "delta-revokes": world.ca.revocation_list()
+        + world.ca.revocation_list(victim, delta=True),
+        "delta-alone": world.ca.revocation_list(victim, delta=True),
+        "two-full-same-time": world.ca.revocation_list()
+        + world.ca.revocation_list(victim),
+        "two-full-newer-clean": base
+        + world.ca.revocation_list(last_update=identity.NOW - hour),
+    }
+    for label, content in files.items():
+        values = world.values("oidc", "x509")
+        values["auth.x509.revocation-list"] = world.material.write(
+            f"{label}.pem", content
+        )
+        code, codes, server = refusal(world, root, values)
+        assert (code, codes) == (3, ["access.file-unusable"]), label
+        text = server.stderr()
+        assert "auth.x509.revocation-list" in text, label
+        wanted = "delta" if "delta" in label else "more than one"
+        assert wanted in text, label
     # 6: the issuer cannot be reached.
     dead = {
         **common,
@@ -329,26 +362,143 @@ def test_journey_4_spoofed_proxy_headers(world, root) -> None:
     assert strict.stop() == 0
 
 
-@pytest.mark.req("PK-ACC-039", "PK-ACC-038")
-def test_a_proxy_certificate_before_trusted_proxy_in_the_chain(world, root):
-    """Review F-28: one CA in both bundles with ``x509`` first makes a
-    proxy connection the proxy's own identity; the server warns."""
-    values = world.values("x509", "trusted-proxy")
+@pytest.mark.req("PK-ACC-039", "PK-ACC-038", "PK-ACC-015", "PK-ACC-035")
+@pytest.mark.parametrize(
+    "order", [("x509", "trusted-proxy"), ("trusted-proxy", "x509")]
+)
+def test_v_08_one_ca_in_both_bundles(world, root, order) -> None:
+    """Verification round 1, V-08 (open owner decision): the chain of
+    PK-ACC-035 decides. A proxy certificate without valid identity
+    headers is accepted by ``x509`` as its own subject. The server
+    warns at start in both chain orders."""
+    values = world.values(*order, "oidc")
     values["auth.trusted-proxy.allowed-names"] = ["proxy-p"]
     server = world.serve(root, values)
-    spoof = {"X-Remote-User": "ci-bot", "X-Remote-Group": "ops"}
-    caller = world.with_certificate(
-        server, world.ca.client("proxy-p", "ops"), headers=spoof
-    )
-    assert caller.names("list", kind="Standard") == ALL
-    principal = server.records("access.decision")[-1]["fields"]["principal"]
-    assert principal == {
-        "user": "proxy-p",
-        "groups": ["ops"],
-        "authenticator": "x509",
-    }
     assert server.records("access.proxy-bundle-shared")
+
+    def principal() -> dict:
+        return server.records("access.decision")[-1]["fields"]["principal"]
+
+    own = {"user": "proxy-p", "groups": ["ops"], "authenticator": "x509"}
+    spoof = {"X-Remote-User": "ci-bot", "X-Remote-Group": "ops"}
+    proxy = world.ca.client("proxy-p", "ops")
+    through = world.with_certificate(server, proxy, headers=spoof)
+    assert through.names("list", kind="Standard") == ALL
+    asserted = {
+        "user": "ci-bot",
+        "groups": ["ops"],
+        "authenticator": "trusted-proxy",
+    }
+    assert principal() == (own if order[0] == "x509" else asserted)
+    for headers in (
+        {},
+        {"X-Remote-User": ""},
+        {"X-Remote-User": "u" * 300},
+        {"X-Remote-Group": "ops"},
+    ):
+        caller = world.with_certificate(server, proxy, headers=headers)
+        assert caller.post(LIST).status == 200, headers
+        assert principal() == own, headers
+    # Another certificate of the shared CA is an x509 client.
+    plain = world.with_certificate(
+        server, world.ca.client("ci-bot", "ops"), headers=spoof
+    )
+    assert plain.names("list", kind="Standard") == ALL
+    assert principal()["authenticator"] == "x509"
     assert server.stop() == 0
+
+
+@pytest.mark.req("PK-ACC-012", "PK-ACC-037", "PK-ACC-016")
+def test_v_09_system_names_and_v_06_log_hygiene(world, root) -> None:
+    """V-09 (open owner decision): a credential may assert a name
+    with the prefix ``system:``; the principal keeps the authenticator
+    that accepted it. V-06: the log carries JSON records only, also
+    for a certificate whose subject breaks the library's length
+    rules."""
+    from cryptography import x509 as crypto
+    from cryptography.x509.oid import NameOID
+
+    values = world.values("trusted-proxy", "oidc", "x509")
+    values["auth.trusted-proxy.allowed-names"] = ["proxy-p"]
+    values["auth.anonymous"] = True
+    server = world.serve(root, values, "--log-level", "debug")
+
+    def principal() -> dict:
+        return server.records("access.decision")[-1]["fields"]["principal"]
+
+    token = world.token("system:anonymous", ("system:unauthenticated",))
+    assert Caller(server.port, token=token).post(LIST).status == 200
+    assert principal() == {
+        "user": "system:anonymous",
+        "groups": ["system:unauthenticated"],
+        "authenticator": "oidc",
+    }
+    named = world.ca.client("system:anonymous", "ops")
+    assert world.with_certificate(server, named).post(LIST).status == 200
+    assert principal()["authenticator"] == "x509"
+    assert principal()["user"] == "system:anonymous"
+    # The anonymous principal comes from the server.
+    nobody = Caller(server.port)
+    assert nobody.post(LIST).status == 200
+    assert principal() == {
+        "user": "system:anonymous",
+        "groups": ["system:unauthenticated"],
+        "authenticator": "anonymous",
+    }
+
+    # V-06 and V-06a: subjects outside the library's own length
+    # rules. The contract's bounds decide (1 to 256 characters): a
+    # 65- or 100-character CN is that user, an empty or 300-character
+    # CN is rejected with HTTP 401, and a three-letter country
+    # decides nothing.
+    def named(*parts):
+        return world.ca.issue(
+            crypto.Name(
+                [
+                    crypto.NameAttribute(oid, value, _validate=False)
+                    for oid, value in parts
+                ]
+            )
+        )
+
+    for length in (65, 100):
+        odd = named(
+            (NameOID.COMMON_NAME, "u" * length),
+            (NameOID.ORGANIZATION_NAME, "ops"),
+        )
+        assert world.with_certificate(server, odd).post(LIST).status == 200
+        assert principal() == {
+            "user": "u" * length,
+            "groups": ["ops"],
+            "authenticator": "x509",
+        }
+    country = named(
+        (NameOID.COUNTRY_NAME, "USA"),
+        (NameOID.COMMON_NAME, "ci-bot"),
+        (NameOID.ORGANIZATION_NAME, "ops"),
+    )
+    assert world.with_certificate(server, country).post(LIST).status == 200
+    assert principal()["user"] == "ci-bot"
+    before = len(server.records("access.unauthenticated"))
+    for length in (0, 300):
+        odd = named(
+            (NameOID.COMMON_NAME, "u" * length),
+            (NameOID.ORGANIZATION_NAME, "ops"),
+        )
+        reply = world.with_certificate(server, odd).post(LIST)
+        assert reply.status == 401, length
+        assert reply.code == "access.unauthenticated"
+    rejected = server.records("access.unauthenticated")[before:]
+    assert [r["fields"]["reason"] for r in rejected] == ["invalid-token"] * 2
+    assert not server.records("access.certificate-rejected")
+    assert server.stop() == 0
+    lines = [line for line in server.stderr().splitlines() if line.strip()]
+    assert lines and all(line.startswith("{") for line in lines)
+    for line in lines:
+        json.loads(line)
+    text = server.stderr()
+    for word in ("Warning", "warn(", ".py", "Attribute", "site-packages"):
+        assert word not in text, word
 
 
 @pytest.mark.req(
@@ -592,11 +742,20 @@ def test_security_journey_9_transport_limits(world, root) -> None:
     half.send(b"POST /mcp HTTP/1.1\r\nHost: pk")
     assert half.read() is None
     assert wait_until(lambda: server.records("security.header-timeout"))
-    first, second = Client(server.port), Client(server.port)
-    time.sleep(0.2)
-    third = Client(server.port)
-    third.send(request("GET", "/healthz"))
-    limited = third.read()
+    # Two open connections fill the limit until their header timeout
+    # (one second) closes them. On a loaded machine the third
+    # connection can come after that, so the step is tried again.
+    for _ in range(10):
+        first, second = Client(server.port), Client(server.port)
+        time.sleep(0.2)
+        third = Client(server.port)
+        third.send(request("GET", "/healthz"))
+        limited = third.read()
+        if limited is not None and limited.status == 503:
+            break
+        for used in (first, second, third):
+            used.close()
+        assert wait_until(lambda: _health(server.port) == 200)
     assert limited.status == 503
     assert limited.code == "security.connection-limit"
     assert limited.headers["retry-after"] == "1"

@@ -9,6 +9,7 @@ it never creates a key or a certificate (invariants I-44, I-47)."""
 from __future__ import annotations
 
 import importlib
+import warnings
 from collections.abc import Callable, Sequence
 
 from processkit.core.kernel.diagnostics import Diagnostic
@@ -139,6 +140,20 @@ def run(
         ctx.sink, ctx.clock, catalog.redactor, ctx.settings.log_level
     )
     process = ctx.correlation_id
+
+    def library_warning(message, category, *details, **more) -> None:
+        # The log carries JSON records only: a warning of a library
+        # is recorded by its category, without its text and without
+        # a source path (verification round 1, V-06).
+        log.emit(
+            "warning",
+            "access.library-warning",
+            "a library reported a warning",
+            process,
+            {"category": getattr(category, "__name__", "Warning")},
+        )
+
+    warnings.showwarning = library_warning
     authenticators = []
     keys = None
     if settings.has(OIDC):

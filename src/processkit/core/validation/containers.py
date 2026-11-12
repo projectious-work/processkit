@@ -62,7 +62,13 @@ class ContainerRules(RuleBase):
                         namespace=namespace,
                     )
 
-    def _containers(self, live: list[Item]) -> set[str]:
+    def _containers(
+        self, live: list[Item], elsewhere: frozenset[str] = frozenset()
+    ) -> set[str]:
+        """The declared Containers. ``elsewhere`` are Containers that
+        exist outside the items given: the ``parent`` of a stored
+        Container may name one (existence only); its own parent is
+        not known, so no cycle runs through it."""
         declared = {
             item.name: item
             for item in live
@@ -82,7 +88,9 @@ class ContainerRules(RuleBase):
                 self._add(
                     item, "ontology.root-parent", "/spec/parent", "PK-MODEL-065"
                 )
-            elif target not in known:
+            elif target not in known and not (
+                target in elsewhere and not item.draft
+            ):
                 self._add(
                     item,
                     "ontology.unknown-parent",
@@ -90,7 +98,7 @@ class ContainerRules(RuleBase):
                     "PK-MODEL-011",
                     parent=parent,
                 )
-            else:
+            elif target in known:
                 parents[name] = target
         for name in parents:
             seen = {name}

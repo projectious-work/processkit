@@ -58,3 +58,59 @@ owner; none is an owner approval.
 | E-01, E-02, E-03 | The interim readings above. | Best supported by the contract hierarchy. |
 | Residual disclosure (N-17, N-34) | Recorded as residual limits in the threat model page. | The frozen formulas stay unchanged. |
 | Hand-off rows | Implemented as listed in `traceability.md`. | Otherwise requirements would be lost between phases. |
+
+## Verification, corrections, and closure state (2026-11-12)
+
+Reviews: the delta plan review (`plan-review-delta.md`, DR-01 to DR-11,
+all closed) and two verification rounds (`verification-1.md`,
+`verification-2.md`; verifier: Claude Opus 5.5, `claude-opus-5-5`,
+Anthropic). Both rounds ended "not passed": round 1 with three blocking
+findings (a revoked intermediate CA accepted; two disclosures through
+cross-item rules), round 2 with one blocking and one major finding (an
+unreadable extension removing a readable item; unbounded memory beyond
+16 access sets) and a revocation bypass through delta lists.
+
+The implementation track corrected every finding (`62276557`,
+`36b73c8b`, `e1129628`, `627c444f`, `7437460f`). The review gate had
+used its two rounds, so the integration owner re-ran the verifier's own
+reproduction scripts on the merged phase branch:
+
+| Finding | Reproduction (verifier's script) | Result after the corrections |
+|---|---|---|
+| W-01 | `r01_extitem.py`: a principal reads `ext-a` and Runbook `rb-a`; a second repository adds an unreadable `ext-b` with the same kind | `list`, `get`, and `resources/list` are the same in both repositories |
+| W-03a | `r5_delta_unrevoke.py`: a base list that revokes plus a newer delta list, four cases | the start is refused with `access.file-unusable` in all four |
+| W-02 | `r3_mem.py`: about 410 items, 20 principals with distinct grants, six rounds | resident memory 60 MiB in every round (before: 48 to 319 MiB, linear) |
+
+Suites after the corrections: 1091 unit tests (1 skipped: needs Python
+3.13) and 1591 acceptance tests pass, without skips.
+
+**Closure state: corrected, not independently re-verified.** Two
+verification rounds each found a blocking defect in a security-critical
+phase, and the corrections of round 2 (access rows by own-file defects,
+the bounded view cache, the revocation-file refusal) changed the design
+again. The integration owner does not accept residual security risk on
+the owner's behalf: PK1-P5 is not presented as accepted. A third
+independent verification round needs the owner's authorization (the
+execution budget allows two) and is recommended before any beta.
+
+## Withdrawn instruction (V-08, V-09)
+
+The integration owner had told the implementation track to implement
+V-08 and V-09 as restrictive interim readings, although the verifier had
+marked both "for the owner". That instruction was wrong and was
+withdrawn: both changes contradicted numbered requirements
+(PK-ACC-012, -035, -037, -039). The contract behavior is restored
+(`36b73c8b`) and verified in round 2.
+
+## Open for the owner (in addition to the lists above)
+
+| Item | State | Proposed change |
+|---|---|---|
+| V-08 | With one CA in the proxy bundle and the x509 bundle, a proxy connection without valid identity headers is served as the proxy certificate's own x509 subject (PK-ACC-035 fall-through). Mitigation for operators: separate CAs. | `access-control@v2`: reject, or refuse a shared CA. |
+| V-09 | A remote credential may assert `system:anonymous` or `system:unauthenticated` and then matches Bindings to those names, also with anonymous access off. Mitigation: no Bindings to `system:` names. | `access-control@v2`: reserve the prefix. |
+| D5-01 | TLS 1.3 only. | `security@v2`: state the protocol. |
+| Revocation file | One full list per CA; a delta list or two lists for one issuer refuse the start. | `access-control@v2`: state it. |
+| N-38 | A filter of a verb-none operation writes no decision record. | `access-control@v2`. |
+| Residuals | N-17, N-34; one identity in several files; "readable" for the view means get or list; access depends on Containers, Roles, and Bindings the principal cannot read (PK-ACC-021). | `access-control@v2`. |
+| View cache bounds | 64 views and 200 000 items; beyond that a view is rebuilt per request. | Operator keys in `access-control@v2`, if wanted. |
+| `cli.server-extra-missing` | Interim code outside the contract. | `cli@v2`. |

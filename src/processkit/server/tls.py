@@ -31,6 +31,13 @@ REVOKED = "revoked"
 # OpenSSL verification codes with a reason of their own; every other
 # code is ``untrusted`` and always fails (baseline N-04).
 REASONS = {10: EXPIRED, 9: NOT_YET_VALID, 26: USAGE, 23: REVOKED}
+# Why a certificate is ``untrusted`` when the operator can act on it
+# (verification round 1, V-07): the cause goes to the log record next
+# to the reason, never to the client.
+NO_LIST = "revocation-list-missing"
+STALE_LIST = "revocation-list-expired"
+SUBJECT = "subject-not-readable"
+CAUSES = {3: NO_LIST, 12: STALE_LIST, 11: STALE_LIST}
 LINGER_SECONDS = 1.0
 LINGER_BYTES = 65536
 CHUNK = 65536
@@ -117,7 +124,11 @@ def build_context(settings: ServerSettings) -> ssl.SSLContext:
                 settings.revocation_list,
                 "unusable",
             ) from None
-        flags |= ssl.VERIFY_CRL_CHECK_LEAF
+        # Every certificate of the verified chain is checked, not the
+        # leaf alone: a certificate below a revoked intermediate CA
+        # fails, and so does one whose issuing CA has no list in the
+        # file (verification round 1, V-01).
+        flags |= ssl.VERIFY_CRL_CHECK_CHAIN
     # Set as a whole, so that every Python version verifies alike.
     context.verify_flags = flags
     return context
@@ -288,7 +299,7 @@ def accept(
     deadline: float,
     reader: CertificateReader,
     membership: Membership,
-    rejected: Callable[[str], None],
+    rejected: Callable[[str, str | None], None],
 ) -> TlsConnection | Refused:
     """Wrap an accepted socket and run the handshake until
     ``deadline``. A rejected client certificate calls ``rejected``
@@ -305,7 +316,7 @@ def accept(
         _handshake(sock, deadline)
     except ssl.SSLCertVerificationError as failure:
         reason = REASONS.get(failure.verify_code, UNTRUSTED)
-        rejected(reason)
+        rejected(reason, CAUSES.get(failure.verify_code))
         _discard(sock)
         return Refused(reason)
     except (ssl.SSLError, OSError, ValueError, Deadline):
@@ -320,19 +331,21 @@ def accept(
         return TlsConnection(sock, None)
     facts = reader.leaf(der)
     if facts is None:
-        rejected(UNTRUSTED)
+        # Also a subject that breaks the length rules of the
+        # certificate library: no library text reaches the log (V-06).
+        rejected(UNTRUSTED, SUBJECT)
         _discard(sock)
         return Refused(UNTRUSTED)
     if not facts.client_auth:
         # OpenSSL accepts a leaf without any extended key usage; the
         # contract does not (baseline N-03).
-        rejected(USAGE)
+        rejected(USAGE, None)
         _discard(sock)
         return Refused(USAGE)
     try:
         in_x509, in_proxy = membership.of(sock)
     except Exception:  # noqa: BLE001 - no membership, no identity
-        rejected(UNTRUSTED)
+        rejected(UNTRUSTED, None)
         _discard(sock)
         return Refused(UNTRUSTED)
     peer = PeerFacts(

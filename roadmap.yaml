@@ -91,6 +91,7 @@ groups:
           managing identity, and authorize every read with deny-by-default
           access rules on Roles granted by Bindings scoped to Containers.
         status: planned
+        devNote: dev-notes/PK1-P5-shared-server-and-access-control.md
         specs:
           - access-control@v1
           - security@v1

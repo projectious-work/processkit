@@ -43,6 +43,15 @@ class Reader:
             CrlFacts(b"name-b", None),
         ),
         crl(b"stale"): (CrlFacts(b"name-a", NOW - 1),),
+        crl(b"delta"): (
+            CrlFacts(b"name-a", NOW + 100),
+            CrlFacts(b"name-a", NOW + 100, delta=True),
+        ),
+        crl(b"deltaonly"): (CrlFacts(b"name-a", NOW + 100, delta=True),),
+        crl(b"twice"): (
+            CrlFacts(b"name-a", NOW + 100),
+            CrlFacts(b"name-a", NOW + 200),
+        ),
     }
 
     def leaf(self, der):
@@ -71,6 +80,9 @@ def files() -> MemoryFS:
         "/etc/tls/crl-a.pem": crl(b"crlA"),
         "/etc/tls/crl-ab.pem": crl(b"crlAB"),
         "/etc/tls/stale.pem": crl(b"stale"),
+        "/etc/tls/delta.pem": crl(b"delta"),
+        "/etc/tls/only-delta.pem": crl(b"deltaonly"),
+        "/etc/tls/twice.pem": crl(b"twice"),
         "/etc/tls/junk": b"junk",
         "/etc/tls/empty.key": b"  \n",
     }.items():
@@ -285,6 +297,29 @@ def test_revocation_list_must_cover_every_ca() -> None:
     ]
 
 
+@pytest.mark.req("PK-ACC-014", "PK-ACC-038")
+@pytest.mark.parametrize(
+    ("name", "reason"),
+    [
+        ("delta", "delta revocation list"),
+        ("only-delta", "delta revocation list"),
+        ("twice", "more than one revocation list for one CA"),
+    ],
+)
+def test_w_03_a_list_that_would_not_be_applied_refuses_the_start(
+    name, reason
+) -> None:
+    """Verification round 2, W-03 and W-03a: the TLS library applies
+    one full list per CA. A file with a delta list or with two lists
+    of one CA is refused, so no listed revocation is ignored."""
+    refused, _ = check(revocation_list=f"/etc/tls/{name}.pem")
+    assert (refused.code, refused.evidence["key"]) == (
+        "access.file-unusable",
+        "auth.x509.revocation-list",
+    )
+    assert reason in refused.facts["reason"]
+
+
 @pytest.mark.req("PK-ACC-038", "PK-ACC-039")
 def test_two_bundles() -> None:
     both = {
@@ -292,7 +327,11 @@ def test_two_bundles() -> None:
         "proxy_names": ("p",),
     }
     same, _ = check(**both, proxy_bundle="/etc/tls/ca-a.pem")
-    assert isinstance(same, startup.Prepared) and same.warnings == ()
+    assert isinstance(same, startup.Prepared)
+    # A shared CA is reported in both chain orders (V-08).
+    assert [event for event, _ in same.warnings] == [
+        "access.proxy-bundle-shared"
+    ]
     assert same.x509 == same.proxy == frozenset({b"der-a"})
     # ``x509`` before ``trusted-proxy`` with a shared CA: a warning
     # (review F-28).

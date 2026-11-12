@@ -10,6 +10,7 @@ reads later (for example for a draft) belongs to the same state.
 
 from __future__ import annotations
 
+import copy
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -101,10 +102,17 @@ class RecordingFileSystem(ReadOnlyFileSystem):
                     value = inner(path, limit) if limit else inner(path)
                     known = (True, value)
                 except OSError as error:
-                    known = (False, error)
+                    # Kept without its traceback: a traceback holds
+                    # the frames of the request that read the path.
+                    known = (False, error.with_traceback(None))
                 self._memo[key] = known
         if not known[0]:
-            raise known[1]
+            # A new exception for every caller. Raising the kept one
+            # again would add the caller's frames to its traceback,
+            # and with them the context and the view of every request
+            # for as long as the state is served (verification round
+            # 2, W-02).
+            raise copy.copy(known[1])
         value = known[1]
         return list(value) if isinstance(value, list) else value
 
@@ -199,10 +207,42 @@ class Served:
     stamps: Mapping[str, Stamp]
     repository: Stamp
     serial: int
+    _candidates: dict[str, Any] = field(
+        default_factory=dict, compare=False, repr=False
+    )
+    _memo_lock: Any = field(
+        default_factory=threading.Lock, compare=False, repr=False
+    )
+
+    def memo(self, name: str, build: Callable[[], Any]) -> Any:
+        """A value that depends on this state only, built once and
+        shared by every request of the state (for example the loaded
+        and resolved files that every principal view starts from)."""
+        with self._memo_lock:
+            if name not in self._candidates:
+                self._candidates[name] = build()
+            return self._candidates[name]
 
     @property
     def snapshot(self) -> Snapshot | None:
         return self.loaded.snapshot
+
+    @property
+    def candidates(self) -> tuple[Any, ...]:
+        """Every identified item of the state, served or not; the
+        same tuple for every request of the state."""
+        snapshot = self.loaded.snapshot
+        if snapshot is None:
+            return ()
+        found = self._candidates.get("items")
+        if found is None:
+            found = tuple(
+                item
+                for item in snapshot.items
+                if item.identified and not item.shadow and not item.draft
+            )
+            self._candidates["items"] = found
+        return found
 
     @property
     def generation(self) -> str | None:

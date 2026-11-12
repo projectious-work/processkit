@@ -22,7 +22,7 @@ from processkit.core.ontology.kinds import (
 from processkit.core.ontology.references import is_name
 from processkit.core.ontology.registry import Registry
 from processkit.core.repository.itemset import Item
-from processkit.core.validation.base import DOCUMENT, ENVELOPE
+from processkit.core.validation.base import CONTAINER, DOCUMENT, ENVELOPE
 from processkit.core.validation.containers import ContainerRules
 from processkit.core.validation.extensions import ExtensionRules
 from processkit.core.validation.relations import RelationRules
@@ -134,8 +134,27 @@ class Engine(ExtensionRules, ContainerRules, RelationRules):
         self.version_schemas: dict[tuple[str, str], str] = {}
 
     # -- entry -------------------------------------------------------
-    def validate(self, items: list[Item]) -> Validated:
-        """Validate ``items`` and return the effective tables."""
+    def validate(
+        self,
+        items: list[Item],
+        *,
+        phantoms: frozenset[tuple[str, str, str]] = frozenset(),
+        namespaces: frozenset[str] = frozenset(),
+    ) -> Validated:
+        """Validate ``items`` and return the effective tables.
+
+        On the shared server ``items`` are the items one principal
+        may read, so that every rule that judges an item by another
+        sees readable items only. Two facts of unreadable items stay,
+        both existence only and never a field: ``phantoms`` are the
+        identities of served items that are not in ``items``; a typed
+        reference of a stored item to one of them resolves, as it does
+        without access control (the recorded residual N-17). And
+        ``namespaces`` are Containers that hold a readable item (N-32).
+        A draft gets neither: its references resolve only to the
+        items given."""
+        for item in items:
+            item.own_stop = self._own_defect(item)
         mapper = SchemaMapper(self.schemas, self.catalog)
         extensions = [i for i in items if i.doc and i.kind == EXTENSION]
         for item in extensions:
@@ -151,14 +170,15 @@ class Engine(ExtensionRules, ContainerRules, RelationRules):
             if i.doc is not None and not i.stop and not i.shadow
         ]
         self._duplicates(items)
-        containers = self._containers(live)
-        self._namespaces(live, kinds, containers)
+        elsewhere = frozenset(key[2] for key in phantoms if key[0] == CONTAINER)
+        containers = self._containers(live, elsewhere)
+        self._namespaces(live, kinds, containers | namespaces)
         index = {
             item.key: item
             for item in live
             if item.identified and not self._is_unserved(item)
         }
-        self._references(live, kinds, index, containers)
+        self._references(live, kinds, index, containers, phantoms)
         self._bindings(live, kinds, registry)
         self._access_rules(live)
         context = RuleContext(
@@ -191,6 +211,30 @@ class Engine(ExtensionRules, ContainerRules, RelationRules):
             or not item.identified
             or any(d.code in _UNSERVED and d.is_error for d in item.diagnostics)
         )
+
+    def _own_defect(self, item: Item) -> bool:
+        """Whether the item's own file stops it: the conditions of
+        ``_check_file`` that need the file and release data only.
+        The kind table and the registry of the release are used, so
+        the answer is the same whatever the other items are; an
+        unknown kind is no defect of the file (an OntologyExtension
+        may add it). On the shared server only this decides whether
+        an item can have an access row (verification round 2, W-01)."""
+        doc = item.doc
+        if doc is None:
+            return True
+        if item.location_kind == DOCUMENT and not item.draft:
+            return False
+        kind = doc.get("kind")
+        if not isinstance(kind, str) or self.registry.is_instance(kind):
+            return True
+        if kind == DOCUMENT and item.draft:
+            return False
+        if doc.get("apiVersion") not in self.api_versions:
+            return True
+        if item.draft:
+            return False
+        return self._location_problem(item, self.kinds.get(kind)) is not None
 
     # -- per file ----------------------------------------------------
     def _check_file(
@@ -286,16 +330,29 @@ class Engine(ExtensionRules, ContainerRules, RelationRules):
         self._reserved_keys(item)
 
     def _check_location(self, item: Item, info: KindInfo | None) -> bool:
-        kind = item.kind
-        if kind != item.location_kind:
+        problem = self._location_problem(item, info)
+        if problem is not None:
             self._add(
                 item,
                 "storage.location-mismatch",
-                "/kind",
+                problem[0],
                 "PK-STORE-046",
-                reason=f"the location holds {item.location_kind}, not {kind}",
+                reason=problem[1],
             )
-            return False
+        return problem is None
+
+    @staticmethod
+    def _location_problem(
+        item: Item, info: KindInfo | None
+    ) -> tuple[str, str] | None:
+        """Pointer and reason when the file is not where its kind and
+        name put it."""
+        kind = item.kind
+        if kind != item.location_kind:
+            return (
+                "/kind",
+                f"the location holds {item.location_kind}, not {kind}",
+            )
         name = item.metadata.get("name")
         parts = item.path.split("/")
         layout = info.layout if info else FILE_LAYOUT
@@ -305,15 +362,11 @@ class Engine(ExtensionRules, ContainerRules, RelationRules):
             else parts[-1].rsplit(".", 1)[0]
         )
         if isinstance(name, str) and name != stem:
-            self._add(
-                item,
-                "storage.location-mismatch",
+            return (
                 "/metadata/name",
-                "PK-STORE-046",
-                reason="the file name stem differs from metadata.name",
+                "the file name stem differs from metadata.name",
             )
-            return False
-        return True
+        return None
 
     def _reserved_keys(self, item: Item) -> None:
         for member in ("labels", "annotations"):
