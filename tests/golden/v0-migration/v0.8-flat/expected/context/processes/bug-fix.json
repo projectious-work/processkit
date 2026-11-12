@@ -1,0 +1,57 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "ProcessSpecification",
+  "metadata": {
+    "annotations": {
+      "v0.processkit.projectious.work/apiVersion": "\"processkit.projectious.work/v1\"",
+      "v0.processkit.projectious.work/body": "\n# Bug fix\n\nA defect is reproduced, fixed, and reviewed.\n",
+      "v0.processkit.projectious.work/metadata/created": "\"2026-04-07T00:00:00Z\"",
+      "v0.processkit.projectious.work/metadata/id": "\"PROC-bug-fix\"",
+      "v0.processkit.projectious.work/spec/definition_of_done": "\"The defect no longer occurs and the change is reviewed and merged.\\n\"",
+      "v0.processkit.projectious.work/spec/parallel": "false",
+      "v0.processkit.projectious.work/spec/retryable": "true",
+      "v0.processkit.projectious.work/spec/roles": "[\"developer\",\"reviewer\"]",
+      "v0.processkit.projectious.work/spec/steps": "[{\"description\":\"Reproduce the defect and note expected and actual behavior.\",\"name\":\"reproduce\",\"role\":\"developer\",\"uses_skill\":\"event-log\"},{\"description\":\"Make the smallest change that removes the defect.\",\"name\":\"fix\",\"role\":\"developer\"},{\"description\":\"Review the change.\",\"gates\":[\"GATE-code-review-passed\"],\"name\":\"review\",\"role\":\"reviewer\"}]"
+    },
+    "name": "bug-fix"
+  },
+  "spec": {
+    "applicability": {
+      "profiles": [
+        "*"
+      ]
+    },
+    "owner": "Engineering leads",
+    "stateMachine": {
+      "initial": "reported",
+      "states": [
+        {
+          "id": "reported",
+          "title": "Reported"
+        },
+        {
+          "id": "fixed",
+          "terminal": true,
+          "title": "Fixed"
+        }
+      ],
+      "transitions": [
+        {
+          "from": "reported",
+          "roles": [
+            "Role/developer"
+          ],
+          "to": "fixed"
+        }
+      ]
+    },
+    "status": "active",
+    "summary": "Diagnose, reproduce, fix, and verify a defect.",
+    "title": "Bug fix",
+    "triggers": [
+      "bug.reported"
+    ],
+    "version": "1.0.0",
+    "workItemType": "bug"
+  }
+}

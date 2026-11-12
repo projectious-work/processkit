@@ -19,6 +19,7 @@ from processkit.core.ports import (
     LINK,
     SPECIAL,
     AtomicReplaceError,
+    GitError,
 )
 
 FS = LocalFileSystem()
@@ -172,3 +173,104 @@ def test_git_status_fails_closed(repo: Path, monkeypatch) -> None:
     monkeypatch.setattr(GitCli, "_run", lambda self, *a: b" M a\0?? b c\0")
     status = reader.status(str(repo))
     assert status.unstaged == {"a"} and status.untracked == {"b c"}
+
+
+@pytest.mark.req("PK-MIG-013", "PK-STORE-013")
+def test_remove_file_and_remove_dir(tmp_path: Path) -> None:
+    (tmp_path / "d").mkdir()
+    (tmp_path / "d" / "f").write_bytes(b"x")
+    (tmp_path / "real").write_bytes(b"keep")
+    os.symlink(tmp_path / "real", tmp_path / "link")
+    with pytest.raises(OSError):
+        FS.remove_file(str(tmp_path / "link"))
+    assert (tmp_path / "real").read_bytes() == b"keep"
+    assert (tmp_path / "link").is_symlink()
+    with pytest.raises(OSError):
+        FS.remove_file(str(tmp_path / "d"))
+    with pytest.raises(OSError):
+        FS.remove_file(str(tmp_path / "missing"))
+    os.mkfifo(tmp_path / "pipe")
+    with pytest.raises(OSError):
+        FS.remove_file(str(tmp_path / "pipe"))
+    with pytest.raises(OSError):
+        FS.remove_dir(str(tmp_path / "d"))
+    with pytest.raises(OSError):
+        FS.remove_dir(str(tmp_path / "real"))
+    FS.remove_file(str(tmp_path / "d" / "f"))
+    assert not (tmp_path / "d" / "f").exists()
+    os.symlink(tmp_path / "d", tmp_path / "dirlink")
+    with pytest.raises(OSError):
+        FS.remove_dir(str(tmp_path / "dirlink"))
+    with pytest.raises(OSError):
+        FS.remove_file(str(tmp_path / "dirlink" / "f"))
+    FS.remove_dir(str(tmp_path / "d"))
+    assert not (tmp_path / "d").exists()
+
+
+@pytest.mark.req("PK-STORE-013", "PK-SEC-001")
+def test_read_regular_follows_no_link(tmp_path: Path) -> None:
+    (tmp_path / "real").write_bytes(b"0123456789")
+    os.symlink(tmp_path / "real", tmp_path / "link")
+    os.mkfifo(tmp_path / "pipe")
+    assert FS.read_regular(str(tmp_path / "real"), 4) == b"01234"
+    assert FS.read_bytes(str(tmp_path / "link"), 99) == b"0123456789"
+    for name in ("link", "pipe", "missing"):
+        with pytest.raises(OSError):
+            FS.read_regular(str(tmp_path / name), 99)
+
+
+@pytest.mark.req("PK-MIG-008", "PK-STORE-040")
+def test_tracked_lists_the_index_below_a_prefix(repo: Path) -> None:
+    reader = GitCli()
+    context = repo / "context"
+    (context / "notes" / "private").mkdir(parents=True)
+    (context / "b.md").write_text("b", encoding="utf-8")
+    (context / "a\nb.md").write_text("n", encoding="utf-8")
+    (context / "run.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+    os.chmod(context / "run.sh", 0o755)
+    os.symlink("b.md", context / "link.md")
+    (context / "notes" / "private" / "n.md").write_text("p", encoding="utf-8")
+    (context / "untracked.md").write_text("u", encoding="utf-8")
+    (repo / "contextual.md").write_text("o", encoding="utf-8")
+    (repo / ".gitignore").write_text("context/**/private/\n", "utf-8")
+    git(repo, "add", ".gitignore", "contextual.md", "context/b.md")
+    git(repo, "add", "context/a\nb.md", "context/run.sh", "context/link.md")
+    before = git(repo, "status", "--porcelain")
+    found = reader.tracked(str(repo), "context/")
+    assert git(repo, "status", "--porcelain") == before
+    assert [(entry.path, entry.mode) for entry in found] == [
+        ("context/a\nb.md", "100644"),
+        ("context/b.md", "100644"),
+        ("context/link.md", "120000"),
+        ("context/run.sh", "100755"),
+    ]
+    assert [entry.regular for entry in found] == [True, True, False, True]
+    assert reader.tracked(str(repo), "context") == found
+    assert reader.tracked(str(repo), "missing/") == ()
+    git(repo, "add", "-f", "context/notes/private/n.md")
+    paths = [entry.path for entry in reader.tracked(str(repo), "context/")]
+    assert "context/notes/private/n.md" in paths
+    assert "context/untracked.md" not in paths
+    with pytest.raises(GitError):
+        reader.tracked(str(repo / "nowhere"), "context/")
+
+
+@pytest.mark.req("PK-MIG-008")
+def test_tracked_fails_closed_on_an_unmerged_entry(repo: Path) -> None:
+    (repo / "context").mkdir()
+    target = repo / "context" / "a.md"
+    target.write_text("base\n", encoding="utf-8")
+    git(repo, "add", "context/a.md")
+    git(repo, "commit", "-q", "-m", "base")
+    git(repo, "checkout", "-q", "-b", "other")
+    target.write_text("theirs\n", encoding="utf-8")
+    git(repo, "commit", "-q", "-am", "theirs")
+    git(repo, "checkout", "-q", "main")
+    target.write_text("ours\n", encoding="utf-8")
+    git(repo, "commit", "-q", "-am", "ours")
+    done = subprocess.run(
+        ["git", "merge", "other"], cwd=repo, capture_output=True, check=False
+    )
+    assert done.returncode != 0
+    with pytest.raises(GitError):
+        GitCli().tracked(str(repo), "context/")

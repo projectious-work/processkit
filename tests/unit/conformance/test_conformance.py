@@ -125,7 +125,6 @@ def test_later_phase_stubs_are_exactly_the_expected_list() -> None:
             "mcp serve --http",
             "auth whoami",
             "auth can-i",
-            "migrate",
         }
     )
     codes = [c for c in S.catalog.codes() if "command-unavailable" in c]

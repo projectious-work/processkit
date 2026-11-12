@@ -297,9 +297,8 @@ def test_config_view_and_stubs() -> None:
         "mcp serve --http": "PK1-P5",
         "auth whoami": "PK1-P5",
         "auth can-i": "PK1-P5",
-        "migrate": "PK1-P7",
     }
-    stub = unavailable.run(ctx, "migrate")
+    stub = unavailable.run(ctx, "auth can-i")
     assert codes(stub) == ["cli.command-unavailable"]
     assert exit_code(stub.diagnostics) == 3 and stub.data is None
 

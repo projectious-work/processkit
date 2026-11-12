@@ -8,7 +8,7 @@
     {
       "origin": "ontology/source/diagnostics.json",
       "path": "diagnostics.json",
-      "sha256": "16acce3511afeb7c648c3f245dacfb6fe7082d44f28c87695b0f1795a3c33abc"
+      "sha256": "b2d85b23addc99ce2079a2c5f89f7ce8140fe2fd8ecefc89618009fd3f76e478"
     },
     {
       "origin": "fixtures",
@@ -268,7 +268,7 @@
     {
       "origin": "ontology/source/release.json",
       "path": "release.json",
-      "sha256": "7802c1570deca05dbed4ae9a55f68b7b5ec96ef4747d20fe64d1ec52610df80e"
+      "sha256": "d0dbe772c4a7c0760ff1ce985d685e4e33d8658cfb57523774a5a7db604b621c"
     },
     {
       "origin": "spec (frozen schema)",
@@ -989,6 +989,11 @@
       "origin": "spec (example)",
       "path": "templates/standard.template.json",
       "sha256": "ec281cb30d4a2963d9998844f7a5bc7b629c33d35095904b47afc77c1e9ddbcb"
+    },
+    {
+      "origin": "ontology/source/v0-mapping.json",
+      "path": "v0-mapping.json",
+      "sha256": "8f2e4dc10b9182bd135b50ea193e435795c37c0ae934a4e58919f62ac6a18cf8"
     }
   ]
 }

@@ -53,6 +53,9 @@ class ReadOnlyFileSystem:
     def read_bytes(self, path: str, limit: int) -> bytes:
         return self._inner.read_bytes(path, limit)
 
+    def read_regular(self, path: str, limit: int) -> bytes:
+        return self._inner.read_regular(path, limit)
+
     def list_dir(self, path: str) -> list[str]:
         return self._inner.list_dir(path)
 
@@ -63,6 +66,12 @@ class ReadOnlyFileSystem:
         raise PermissionError("the serving filesystem is read-only")
 
     def write_atomic(self, path: str, data: bytes) -> None:
+        raise PermissionError("the serving filesystem is read-only")
+
+    def remove_file(self, path: str) -> None:
+        raise PermissionError("the serving filesystem is read-only")
+
+    def remove_dir(self, path: str) -> None:
         raise PermissionError("the serving filesystem is read-only")
 
 

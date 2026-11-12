@@ -1,0 +1,12 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Role",
+  "metadata": {
+    "name": "developer"
+  },
+  "spec": {
+    "responsibilities": [
+      "Implements and fixes the product."
+    ]
+  }
+}

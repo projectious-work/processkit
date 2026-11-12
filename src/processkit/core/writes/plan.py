@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 from processkit.core import paths
 from processkit.core.kernel.digest import sha256_digest
-from processkit.core.ports import FileSystem
+from processkit.core.ports import FILE, FileSystem
 
 READ_LIMIT = 64 << 20
+DELETE = "delete"
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,9 @@ class Plan:
     confirmation_required: bool
     contents: dict[str, bytes] = field(default_factory=dict)
     directories: tuple[str, ...] = ()
+    # Directory prefix below which the plan may delete files and remove
+    # the directories its deletes leave empty (PK-MIG-013).
+    cleanup: str | None = None
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -78,8 +82,18 @@ def build_plan(
     inputs: Mapping[str, str | None] | None = None,
     always_confirm: bool = False,
     directories: tuple[str, ...] = (),
+    deletes: Sequence[str] = (),
+    cleanup: str | None = None,
+    protected: Sequence[str] = (),
 ) -> Plan:
-    """Bind the root, the operation, the release, and every digest."""
+    """Bind the root, the operation, the release, and every digest.
+
+    ``deletes`` are files the plan removes after every create and
+    replace. Each must be a regular file below the directory
+    ``cleanup`` and outside every ``protected`` directory; anything
+    else is a defect of the caller (``ValueError``). A path that is
+    both written and deleted is written only.
+    """
     bound: dict[str, str | None] = dict(inputs or {})
     changes: list[FileChange] = []
     kept: dict[str, bytes] = {}
@@ -93,6 +107,16 @@ def build_plan(
         action = "create" if before is None else "replace"
         changes.append(FileChange(path, action, before, after))
         kept[path] = data
+    for path in sorted(set(deletes) - set(contents)):
+        if not deletable(path, cleanup, protected):
+            raise ValueError(f"delete outside the cleanup prefix: {path!r}")
+        found = fs.lstat(paths.join(root, path))
+        before = current_digest(fs, root, path)
+        if found is None or found.kind != FILE or before is None:
+            raise ValueError(f"delete of a path that is no file: {path!r}")
+        bound[path] = before
+        changes.append(FileChange(path, DELETE, before, None))
+    changes.sort(key=lambda change: change.path)
     required = bool(changes) and (
         always_confirm or any(change.action != "create" for change in changes)
     )
@@ -105,4 +129,21 @@ def build_plan(
         confirmation_required=required,
         contents=kept,
         directories=directories,
+        cleanup=cleanup,
+    )
+
+
+def deletable(path: str, cleanup: str | None, protected: Sequence[str]) -> bool:
+    """Whether a plan may delete ``path``: normalized, strictly below
+    the cleanup directory, and outside every protected directory."""
+    if not cleanup:
+        return False
+    try:
+        normal = paths.normalize(path)
+    except paths.PathError:
+        return False
+    if normal != path or not path.startswith(cleanup.rstrip("/") + "/"):
+        return False
+    return not any(
+        path.startswith(directory.rstrip("/") + "/") for directory in protected
     )

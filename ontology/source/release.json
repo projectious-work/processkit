@@ -14,7 +14,6 @@
   "laterPhaseCommands": {
     "mcp serve --http": "PK1-P5",
     "auth whoami": "PK1-P5",
-    "auth can-i": "PK1-P5",
-    "migrate": "PK1-P7"
+    "auth can-i": "PK1-P5"
   }
 }

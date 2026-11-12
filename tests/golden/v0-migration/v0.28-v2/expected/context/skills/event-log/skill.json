@@ -1,0 +1,32 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Skill",
+  "metadata": {
+    "name": "event-log"
+  },
+  "spec": {
+    "applicability": {
+      "profiles": [
+        "*"
+      ]
+    },
+    "dependencies": [],
+    "inputs": [],
+    "outputs": [],
+    "parts": [
+      {
+        "path": "SKILL.md",
+        "role": "normative"
+      }
+    ],
+    "requiredMcpServers": [],
+    "safetyConstraints": [],
+    "sideEffects": "project-mutating",
+    "summary": "Append an entry to the event log after a change to an entity.",
+    "title": "Event Log",
+    "triggers": [
+      "Writing or changing an entity"
+    ],
+    "version": "1.2.0"
+  }
+}
