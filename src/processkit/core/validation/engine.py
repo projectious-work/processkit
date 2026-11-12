@@ -155,6 +155,7 @@ class Engine(ExtensionRules, ContainerRules, RelationRules):
         }
         self._references(live, kinds, index, containers)
         self._bindings(live, kinds, registry)
+        self._access_rules(live)
         context = RuleContext(
             self.catalog,
             kinds,

@@ -127,3 +127,96 @@ regenerated `_data` and `docs/reference`, `core/ports.py`,
   evaluator; `server` never imports `adapters/access_local.py`; no
   server or access module writes a file; `core/access` ranks between
   `inheritance` and `serving`.
+
+Gate after wave 0: `uv run pytest -q` 764 passed; ruff and the
+generator check clean; `uv lock --check` clean. Commit `925b7b6d`.
+
+One P2 test changed on purpose (`test_journey_8_configuration`): its
+operator file used an audience with user information to prove
+redaction. With the A5-11 value check such a value is refused, so the
+test now uses a plain audience and asserts that the refusal names the
+key and never the value.
+
+## Wave 1 — WP5-02 to WP5-06
+
+### WP5-02 Principal and authenticator chain
+
+- Requirements: PK-ACC-012, -015, -035, -037, -039 (and the pure
+  parts of PK-ACC-014, -038: the x509 mapping).
+- Files: `server/settings.py` (`ServerSettings`),
+  `server/auth/principal.py` (`make`, `ANONYMOUS`, `PeerFacts`),
+  `chain.py`, `proxy.py`, `x509.py`.
+- Tests: `tests/unit/server/auth/test_chain.py` (all 155 outcome
+  combinations for chains of one to three with anonymous on and off;
+  fail-closed chain; header removal for seven kinds of peers in any
+  letter case and for repeated lines, also when `trusted-proxy` is not
+  listed; proxy identity; acc/J4 on fakes; x509 mapping).
+- Readings: identity header values are decoded as UTF-8 (they arrive
+  as ISO 8859-1 bytes); a value that is not UTF-8, an empty group
+  line, or a value outside the bounds rejects with `invalid-token`
+  (N-07, N-28). With `auth.anonymous = true` a request whose identity
+  headers were removed and that has no other credential is anonymous
+  (PK-ACC-035: every authenticator abstained); the headers are never
+  an identity. An authenticator that raises rejects.
+
+### WP5-03 Rule model, sources, evaluation, access set
+
+- Requirements: PK-ACC-018, -020, -021, -040, -041, -043, -044, -046;
+  PK-MCP-080; PK-INH-030, -031, -060, -061.
+- Files: `core/access/model.py`, `sources.py`, `evaluate.py`,
+  `accessset.py`, `adapters/access_rules.py`, `adapters/access_local.py`.
+- Tests: `tests/unit/access/test_evaluate.py` (J1, J5, J7, J8, J15 on
+  the in-memory fixture `tests/fakes/access.py`; exact matching; scope
+  tree; validity bounds with offsets and fractions; first Binding by
+  code point; additivity property; no clock import),
+  `test_accessset.py` (three hand-computed RFC 8785 digests; one rule
+  base per item list; fail-closed policy), `test_sources.py` (inh/J8
+  steps 1 to 3; N-22; N-37; transitive entry names).
+- Readings: N-20 to N-22 and N-37 as written. A Container with an
+  error contributes no parent link (fewer ancestors, fewer grants);
+  `root` is an ancestor of every Container. A downstream Binding that
+  targets an upstream Role grants nothing (one repository must declare
+  both). Validity bounds keep their fraction of a second (the P2
+  parser drops it).
+
+### WP5-04 Access content validation
+
+- Requirements: PK-ACC-025, -054.
+- Files: `core/validation/relations.py` (`_access_rules`),
+  `core/validation/engine.py`.
+- Tests: `tests/unit/validation/test_access_content.py` (the seven
+  additions of acc/J7 with codes, pointers, and files; offsets; the
+  Role stays served as invalid).
+- Deviations: `ontology.invalid-selector` of a Role rule is reported
+  with category `validation`, scope `item`, next action `fix-content`
+  (the catalog entry describes the `-l` option: usage, invocation).
+  A `grants-role` subject given as a typed reference now gives only
+  `ontology.relation-endpoint`; before, an unresolved reference at the
+  same pointer was reported as well (acc/J7 expects one code).
+
+### WP5-05 HTTP checks, routes, responses
+
+- Requirements: PK-ACC-052, -055; PK-SEC-013, -014, -023, -024, -026,
+  -027; PK-MCP-088.
+- Files: `server/http/checks.py`, `routes.py`, `responses.py`.
+- Tests: `tests/unit/server/http/test_http_rules.py`.
+- Readings: several `Origin` lines never pass; `access_token` is
+  found also percent-encoded, without a value, and after `;`;
+  `OPTIONS` on an unknown path is 405 with `Allow: GET, POST`; only
+  origin-form targets are routed, by exact match without decoding;
+  the response allow-list is `Allow`, `Content-Type`, `Retry-After`,
+  `WWW-Authenticate` plus the three security headers.
+
+### WP5-06 Access limits
+
+- Requirements: PK-ACC-033, -051 (review F-14).
+- Files: `server/limits.py`.
+- Tests: `tests/unit/server/test_limits.py` (acc/J11 sequence; sliding
+  window; `Retry-After`; order of the four checks; refund; identity;
+  idle entries; 16 threads).
+- Reading: `mcp.max-concurrent-requests` is the fourth check of the
+  same admission, so that "all checked, then all counted" holds for it
+  too.
+
+Gate after wave 1: `uv run pytest -q` 864 passed; ruff and the
+generator check clean.
