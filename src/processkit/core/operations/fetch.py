@@ -50,6 +50,10 @@ from processkit.core.writes.plan import build_plan
 
 COMMAND = "fetch"
 CACHE = "cache-directory"
+CACHE_FIX = (
+    "Make .processkit and the directories below it real directories "
+    "inside the repository (remove the link), then run processkit fetch."
+)
 
 
 def _by_name(entry: LockEntry) -> str:
@@ -127,6 +131,10 @@ class _Fetch:
                 {"reason": reason},
                 reason=reason,
             )
+            if reason == CACHE:
+                # The source was never contacted: the fix is about
+                # the local cache directory, not the network.
+                self.found[-1] = replace(self.found[-1], fix=CACHE_FIX)
 
     def check_interrupt(self) -> None:
         signal = self.ctx.interrupt.requested()
