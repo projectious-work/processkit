@@ -21,9 +21,12 @@
     or the classification of PK1-P8 verification round 1.
   - *satisfied under an interim reading*: satisfied only under the
     named reading, which waits for the owner (baseline section 5).
-  - *corrected, closure not independently verified*: a finding of
-    PK1-P5 verification was corrected after the last round; no verifier
-    checked the correction. This is not "satisfied".
+  - *corrected, closure not independently verified*: a finding of a
+    verification was corrected after the last round; no verifier
+    checked the correction. This is not "satisfied". Four rows are
+    findings of PK1-P5 verification (closed by OD-76); five are the
+    rows of the findings V1-01 and V1-06 to V1-09 of PK1-P8
+    verification round 1 (closed by verification round 2).
   - *partially satisfied*: a part is shown and a part is open. Section
     4 names who closes it.
   - *blocked by an owner decision*: the row cannot be closed before
@@ -49,8 +52,10 @@
 - Black-box evidence for every specification is the acceptance suite
   under `tests/acceptance/<area>/`: 1827 tests passed against the
   installed wheel on CPython 3.12, 3.13, and 3.14 on Linux arm64
-  ([`artifact-verification.md`](artifact-verification.md), at
-  `5763ed60`; `src/` is unchanged up to the verified commit). What the
+  ([`artifact-verification.md`](artifact-verification.md), which
+  names the commit of its runs; the runs at `5763ed60` precede the
+  corrections for V1-01 and V1-06 to V1-09 and are repeated on the
+  final candidate). What the
   suite leaves out and why is in `tests/acceptance/DEFERRED-*.md`.
 - One difference to the verification report: it lists PK-CLI-036 among
   the rows whose status stays. The earlier matrix had it as

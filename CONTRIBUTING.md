@@ -12,10 +12,12 @@ Two lines are developed (see [MAINTENANCE.md](MAINTENANCE.md)):
 - **v0.x** on `lts/v0`: the supported release line. Contribute to it
   from a branch of `lts/v0`, following the guide on that branch.
 
-Discuss a larger change in an issue before you write it. v1 is in
-feature freeze preparation: its behavior is fixed by nine frozen
-specifications, so a behavior change needs a specification change
-first (see "What you must not edit").
+Discuss a larger change in an issue before you write it. The behavior
+of v1 is fixed by nine frozen specifications, so a behavior change
+needs a specification change first (see "What you must not edit"). A
+feature freeze for v1 is proposed and not declared; declaring it is
+the product owner's decision
+(`dev-notes/PK1-P8-beta-conformance.md`, "Feature freeze").
 
 ## Quick path
 

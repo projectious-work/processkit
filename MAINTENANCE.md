@@ -5,7 +5,7 @@ processkit has three version lines. Only one of them is supported.
 | Line | Status | Branch | Policy |
 | --- | --- | --- | --- |
 | v0.x | **Supported and default** | `lts/v0` | Receives maintenance releases, compatibility fixes, and security fixes |
-| v1 (`1.0.0-beta.1` development) | Prerelease under development; nothing is published | `main`, through feature branches | For evaluation and review only. Contracts are frozen as nine specifications, but 61 points wait for an owner decision; behavior can change before v1.0.0 |
+| v1 (`1.0.0-beta.1` development) | Prerelease under development; nothing is published | `main`, through feature branches | For evaluation and review only. Contracts are frozen as nine specifications, but owner decisions are open (the list is section 5 of `dev-notes/cycles/PK1-P8/baseline.md`); behavior can change before v1.0.0 |
 | v1 alpha (`v1.0.0-alpha.1` to `alpha.5`) | Ended | — | Not maintained. It was another product; nothing of it carries over into v1 |
 
 v0.x stays the supported and default line until v1.0.0 is released.

@@ -29,15 +29,22 @@ uv run pytest -q tests/unit/release            # fast, part of the default run
 uv run pytest -q -m slow tests/unit/release    # builds on a copy; about 20 s
 ```
 
-Needs: `uv`, Git, the network (package index and advisory database),
-and a committed, clean worktree. `dist/` is ignored by Git. The exit
-code is 0 only when every gate passed. A failed build leaves no
-artifact, only `<commit>-failed/build-record.json`. An existing evidence
-directory is never overwritten (PK-REL-003).
+Needs: `uv`, Git, the network (package index and advisory database), a
+committed, clean worktree, and the freeze tags `spec/<slug>/v<N>` in the
+repository (`git fetch --tags`). The full build needs the package index
+before it builds anything: the gate `locked-digests` asks it for the
+digest of every locked file. `--check-only` works without the index and
+does not run that gate; it still needs the freeze tags. `dist/` is
+ignored by Git. The exit code is 0 only when every gate passed. A failed
+build leaves no artifact, only `<commit>-failed/build-record.json`. An
+existing evidence directory is never overwritten (PK-REL-003).
 
 ## What the build does
 
 1. **Source gates.** All run, so one report names every problem.
+   `--check-only` ends here. The full build then runs
+   `locked-digests`; when a source gate or that gate fails, nothing is
+   built.
 2. **Export.** `git archive` of `HEAD` into a temporary directory. The
    build never reads the worktree, so an ignored or untracked file
    cannot reach an artifact.
@@ -65,9 +72,10 @@ directory is never overwritten (PK-REL-003).
 | `dependency-record` | `docs/dependencies.md` has exactly one row per direct runtime dependency (base and extras) with purpose, license, and review date; the license equals the license review | PK-SEC-011, PK-SEC-031 |
 | `license-review` | Every package of the locked runtime closure has a reviewed, allowed license in `tools/release/licenses.json` | PK-SEC-011 |
 | `generator-drift` | `tools/generate.py --check` | PK-ARCH-013 |
-| `spec-freeze` | Every file listed in a `spec/*/v*/FREEZE.sha256` has its digest | PK-ARCH-013 |
+| `spec-freeze` | Two proofs, both required. Every file listed in a `spec/*/v*/FREEZE.sha256` has its digest. Every frozen version directory equals the tree of its tag `spec/<slug>/v<N>`: each file by its Git blob ID, and no file that only one side has. A version is frozen when it has a digest file or a tag, so dropping the digest file does not leave the gate. A missing tag fails the gate. Records the commit of each tag | PK-ARCH-013 |
 | `version-consistency` | The package version, `_data/release.json`, and `uv.lock` denote one version | PK-OUT-005 |
 | `security-policy` | `SECURITY.md` names the private reporting channel; a test names every advisory in `tools/release/advisories.json` | PK-SEC-012 |
+| `locked-digests` | Full build only, after the source gates and before anything is built; needs the package index. Asks `https://pypi.org/simple` (JSON form of the simple repository API) for the SHA-256 of every file of every locked project and compares every file of `uv.lock` by name, and every digest of `tools/release/build-constraints.txt` and `tools/release/tools-requirements.txt`. A differing digest, a file that the index does not list, and an index that cannot be read each fail the gate. No file is downloaded | PK-SEC-011 |
 | `build` | Both builds finish | PK-REL-001 |
 | `reproducible-build` | The two builds are byte-identical | verification standard |
 | `artifact-content` | Exactly one `py3-none-any` wheel and one source distribution; every member is on the allow-list and every allowed file is present; no forbidden tree, hidden file, link, key file, or secret pattern; the stamp equals the source identity; name, version, dependencies, and long description of the metadata equal `pyproject.toml` and `docs/package-readme.md`; each artifact is below 2 MiB | PK-CLI-047, PK-PROD-002, PK-OUT-005 |
@@ -200,6 +208,11 @@ Not proven here:
   no longer reachable from `main`, so the tree ID is the durable
   identity: the tag tree must equal `source.sourceTree` (M-01, owner
   decision whether the artifact also reports the tree ID).
+- **A moved freeze tag.** `spec-freeze` trusts the tags of the local
+  repository. Who can move a tag there can freeze other content.
+- **The index itself.** `locked-digests` compares the committed
+  digests with what the package index states at build time; it proves
+  that both agree, not that the index is right.
 - **Other platforms**: x86_64 Linux and macOS (PK-CLI-016, -018).
 - **Publication** and post-publication verification.
 - The build environment itself is pinned by digests but is not

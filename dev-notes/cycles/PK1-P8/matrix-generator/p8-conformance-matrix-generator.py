@@ -13,7 +13,10 @@ phase that delivers it ("satisfied" in the per-phase traceability
 matrices and verification reports). The override table is the hand-made
 part; every entry cites its record. The entries follow the section
 "Matrix corrections" of PK1-P8 `verification-1.md` (38 status changes,
-23 evidence corrections, 75 PK1-P5 evidence pointers).
+23 evidence corrections, 75 PK1-P5 evidence pointers). Five rows
+changed after that round: the rows of the findings V1-01 and V1-06 to
+V1-09, which the implementation track corrected and no verifier has
+checked ("corrected, closure not independently verified").
 """
 
 import collections
@@ -26,9 +29,16 @@ ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 os.chdir(ROOT)
 OUT = "dev-notes/cycles/PK1-P8/conformance-matrix.md"
 
-# The commit that PK1-P8 verification round 1 judged. The matrix
-# describes this commit.
+# The commit that PK1-P8 verification round 1 judged. The statuses of
+# the verifier are statements about this commit.
 VERIFIED = "c147aa87"
+# The commit whose product code the matrix describes: the merge of the
+# corrections for V1-01 and V1-06 to V1-09. Later commits of the branch
+# change records and documentation only.
+DESCRIBED = "0c77171a"
+# Who closes a row whose correction after PK1-P8 verification round 1
+# no verifier has checked.
+ROUND2 = "integration owner: PK1-P8 verification round 2"
 TOTAL = 496
 
 
@@ -181,13 +191,28 @@ put(CO, "W-01", "V-02 to V-04 corrected, then W-01 of round 2 "
 put(CO, "W-03", "V-01 fixed in round 2; the revocation bypass through "
     "delta lists (W-03) corrected after it", "PK-ACC-038")
 
+# --- corrected after PK1-P8 verification round 1, not verified ------
+put(CO, "V1-01, V1-07", "FU-01 is closed for the write pipeline and for "
+    "the blob and manifest writes of the upstream cache (re-verified in "
+    + P8V + "). The private Git directory of `fetch` (finding V1-01, "
+    "major) and the directories it left behind (V1-07) were corrected "
+    "after that round (`763c17bb`, `4002c5d3`; implementation log "
+    "section 9). A window remains on platforms without descriptor "
+    "paths (OD-96)", "PK-STORE-013", closer=ROUND2 + "; host: the "
+    "window on macOS (OD-96)")
+put(CO, "V1-06", "P2 R-02 re-verified in " + P8V + " (closure "
+    "verified); the minor finding V1-06 (an internal error under a "
+    "racing swap) was corrected after that round (`71313b43`, "
+    "`9925bfd1`; implementation log section 9)", "PK-CLI-027",
+    "PK-SEC-004", closer=ROUND2)
+put(CO, "V1-09", "gates `lock-check`, `immutable-inputs`, `dependency-"
+    "record`, `license-review`; " + P8V + ", release build; the minor "
+    "finding V1-09 (digests were checked for presence, not truth) was "
+    "corrected after that round by the gate `locked-digests` "
+    "(`7270a398`; implementation log section 9)", "PK-SEC-011",
+    closer=ROUND2)
+
 # --- partially satisfied, each with the one who closes it -----------
-put(PS, "", "FU-01 is closed for the write pipeline and for the blob "
-    "and manifest writes of the upstream cache (re-verified in " + P8V +
-    "); open for the private Git directory of `fetch` (finding V1-01, "
-    "major)", "PK-STORE-013",
-    closer="implementation track: finding V1-01, correction in "
-    "progress on its branch; then PK1-P8 verification round 2")
 put(PS, "Linux arm64 done", "`artifact-verification.md` section 2; "
     "x86_64 Linux and macOS not run", "PK-CLI-016", "PK-CLI-018",
     closer="host: x86_64 Linux and macOS (WP8-10), after the owner's "
@@ -254,12 +279,11 @@ put(SI, "one dry run, N-01 (P7)", "", "PK-MIG-018")
 put(S, "", "P2 R-03 `format` half re-verified in " + P8V +
     " (`cli.plan-stale` on `processkit.toml`)", "PK-CLI-013")
 put(S, "", "P2 R-02 re-verified in " + P8V + " (closure verified)",
-    "PK-SEC-004", "PK-OUT-001", "PK-CLI-055")
-put(S, "", "P2 R-02 re-verified in " + P8V + " (closure verified); "
-    "minor V1-06 open with the implementation track (an internal error "
-    "under a racing swap)", "PK-CLI-027")
+    "PK-OUT-001", "PK-CLI-055")
 put(S, "", "real-signal tests `tests/unit/cli/test_real_signals.py` "
-    "(`52cbcb87`); " + P8V, "PK-CLI-029")
+    "(`52cbcb87`); " + P8V + ". Observed after that round and not "
+    "classified by a verifier: `fetch` interrupted while Git lists "
+    "references ends `failed` with exit 3 (OD-95)", "PK-CLI-029")
 put(S, "", "not a row of WP8-01 (plan review finding 4)",
     "PK-STORE-030")
 put(S, "", "lock half closed in P4 (P4 verification-1 section 6)",
@@ -277,10 +301,6 @@ put(S, "", "`version -o json` of the installed wheel reports the built "
     "commit as `sourceCommit`; the build record binds commit and tree; "
     + P8V + "; the deferral authorization is pending (OD-12) and the "
     "provenance after a squash merge is open (OD-70)", "PK-OUT-005")
-put(S, "", "gates `lock-check`, `immutable-inputs`, `dependency-"
-    "record`, `license-review`; " + P8V + ", release build; minor V1-09 "
-    "open with the implementation track (digests are checked for "
-    "presence, not truth)", "PK-SEC-011")
 put(S, "", "gate `security-policy`; `SECURITY.md`; " + P8V,
     "PK-SEC-012")
 put(S, "", "gate `lock-check` fails on a changed specifier; " + P8V,
@@ -330,10 +350,12 @@ DOC = [
      "item 6; " + V["5"], None),
     ("PK-ARCH-012", "architecture", "P1", S, "", "packaged schemas equal "
      "the frozen ones; P2 verification-1, risks item 6", None),
-    ("PK-ARCH-013", "architecture", "P1", S, "", "`tools/generate.py "
-     "--check`; P2 verification-1, risks item 6; minor V1-08 open with "
-     "the implementation track (the `spec-freeze` gate trusts the "
-     "manifest it checks)", None),
+    ("PK-ARCH-013", "architecture", "P1", CO, "V1-08", "`tools/generate.py "
+     "--check`; P2 verification-1, risks item 6; the minor finding "
+     "V1-08 (the `spec-freeze` gate trusted the manifest it checks) "
+     "was corrected after PK1-P8 verification round 1: the gate also "
+     "compares each frozen version with the tree of its tag "
+     "(`19d8a6e4`; implementation log section 9)", ROUND2),
     ("PK-ARCH-014", "architecture", "P4", S, "",
      "classified in " + P8V + ": the cache under `.processkit/` is "
      "rebuilt by `fetch`; ADR 0003", None),
@@ -426,6 +448,10 @@ def area(i):
 
 
 def show(status, qual, p5):
+    if status == CO and qual.startswith("V1-"):
+        shown = (f"corrected ({qual}), closure not independently "
+                 f"verified (PK1-P8 verification round 2)")
+        return f"{shown}; {Q76}" if p5 else shown
     if status == CO:
         mark = f" ({qual})" if qual else ""
         return f"corrected{mark}, closure not independently verified (OD-76)"
@@ -550,15 +576,21 @@ assert by_m["security"][SI] == 3
 assert sum(by_m["access-control"].values()) == 46 == q_m["access-control"]
 assert by_m["access-control"][SI] == 6 and by_m["access-control"][CO] == 4
 assert by_m["inheritance"][SI] == 10
+P5_CO = 4
+assert tot[CO] - P5_CO == 5
+assert by_m["contract"][CO] == 3 and by_m["security"][CO] == 2
+assert tot[PS] == 6
 
 out = []
 out.append("# PK1-P8 — conformance matrix\n")
-out.append(fragment("matrix-head.md").replace("@VERIFIED@", VERIFIED))
+out.append(fragment("matrix-head.md").replace("@VERIFIED@", VERIFIED)
+           .replace("@DESCRIBED@", DESCRIBED))
 out.append(para(
     f"Bottom line: of {TOTAL} rows, {tot[S]} are satisfied, {tot[SI]} "
     f"are satisfied under an interim reading that waits for the owner, "
     f"{tot[CO]} are corrected without an independent verification of "
-    f"the correction, {tot[PS]} are partially satisfied, {tot[BO]} are "
+    f"the correction ({P5_CO} of PK1-P5, {tot[CO] - P5_CO} after PK1-P8 "
+    f"verification round 1), {tot[PS]} are partially satisfied, {tot[BO]} are "
     f"blocked by an owner decision, {tot[DH]} are deferred to the host "
     f"or to PK1-P10, {tot[SX]} are specification inconsistencies, and "
     f"{tot[NA]} are not applicable. {P5_NAMED} rows are delivered by "
@@ -567,8 +599,8 @@ out.append(para(
     f"{q_t[SI]} satisfied under an interim reading. Every partially "
     f"satisfied row names who closes it (section 4). The matrix is not "
     f"accepted: acceptance needs the second verification round of "
-    f"PK1-P8, the correction of finding V1-01, and the owner's answer "
-    f"on PK1-P5 (OD-76).") + "\n")
+    f"PK1-P8, which has not seen the corrections for V1-01 and V1-06 "
+    f"to V1-09, and the owner's answer on PK1-P5 (OD-76).") + "\n")
 out.append(fragment("matrix-how.md"))
 out.append("## 2. Counts\n")
 out.append("### By status\n")
@@ -634,7 +666,7 @@ for g in specs:
     out.append("")
 text = "\n".join(out).rstrip() + "\n"
 assert "not merged here" not in text
-assert "@VERIFIED@" not in text
+assert "@VERIFIED@" not in text and "@DESCRIBED@" not in text
 with open(OUT, "w", encoding="utf-8") as handle:
     handle.write(text)
 

@@ -34,7 +34,7 @@ branch and a beta candidate:
    matrix (V1-B1), the guide and the release notes (V1-03, V1-04,
    V1-10, V1-11), the owner list and the records (V1-12, V1-13), and
    the dev note with the roadmap links (V1-05).
-3. 94 owner decisions are pending (section 5), and ten ambiguities of
+3. 98 owner decisions are pending (section 5), and ten ambiguities of
    section 6 are the owner's as well. Five of them gate any
    publication: a third verification round of PK1-P5 (OD-76), signing
    (A8-02), the output schema that validating MCP clients reject
@@ -226,9 +226,9 @@ of it builds, checks, or verifies the v1 Python package.
 
 ### Summary for the owner
 
-94 rows, OD-01 to OD-94, and ten ambiguities of section 6 that the
+98 rows, OD-01 to OD-98, and ten ambiguities of section 6 that the
 owner decides (A8-02, -03, -05, -06, -08, -09, -11, -12, -13, -14):
-104 open items. **None is decided.** Every "state in force" is
+108 open items. **None is decided.** Every "state in force" is
 behaviour as built, an interim reading, or a provisional default of
 the integration owner.
 
@@ -253,22 +253,22 @@ these five, no beta can be published, whatever else is decided.
 | OD-55 | Proxy fall-through (V-08) and unreserved `system:` names (V-09): ship as documented residuals, or change in `access-control@v2` | PK-ACC-039; the shared-server limitations |
 
 **Counts per specification.** A row that names several specifications
-counts under each of them (11 rows do), so the column adds up to 110.
+counts under each of them (14 rows do), so the column adds up to 117.
 
 | Specification | Rows |
 |---|---|
 | `ontology@v1` | 6 |
-| `repository-storage@v1` | 5 |
+| `repository-storage@v1` | 6 |
 | `content-kinds@v1` | 5 |
-| `cli@v1` | 12 |
+| `cli@v1` | 13 |
 | `mcp-context-serving@v1` | 16 |
-| `inheritance@v1` | 18 |
+| `inheritance@v1` | 20 |
 | `access-control@v1` | 17 |
-| `security@v1` | 8 |
+| `security@v1` | 9 |
 | `v0-migration@v1` | 11 |
-| `docs/v1` (PK-PROD, PK-REL) | 5 |
-| No specification: roadmap, process, support policy, security standard | 7 |
-| **Rows** | **94** |
+| `docs/v1` (PK-PROD, PK-REL) | 6 |
+| No specification: roadmap, process, support policy, security standard | 8 |
+| **Rows** | **98** |
 
 The remaining rows ask the owner to accept an interim reading or to
 schedule the proposed `@v2` change; they can be answered collectively
@@ -290,10 +290,12 @@ in place, and the rows OD-62 to OD-88 are added in two subsections.
 Revision after verification round 1 (`verification-1.md`, V1-04 and
 V1-12): the rows OD-12, OD-32, OD-54, OD-61, OD-62, OD-71, OD-79, and
 OD-87 are corrected in place, and the rows OD-89 to OD-94 are added in
-the last subsection. No row of this section is decided. Where an earlier record
-says "owner decision" for a choice of the integration owner, read it as
-an interim reading or a provisional default until the product owner
-answers.
+their own subsection. Revision after the corrections for that round
+(`implementation-log.md` section 9): the rows OD-95 to OD-98 are added
+in the last subsection. No row of this section is decided. Where an
+earlier record says "owner decision" for a choice of the integration
+owner, read it as an interim reading or a provisional default until the
+product owner answers.
 
 ### `ontology@v1` (2)
 
@@ -497,19 +499,36 @@ uncommitted-grant mark is OD-81, and the cost of the view-cache bound
 | OD-93 | `mcp-context-serving@v1` | `performance.md` sections 5.7 and 6 (cause C6); P3 baseline, reading N-17 | The two-second window after a change of the working copy | A watched file younger than two seconds counts as possibly changing, and every request loads the repository again until it is older; views are kept per load, not per content digest. The window is a provisional default of PK1-P3, not in the frozen contract. Measured on the development host: a cached stdio call takes about 195 ms for two seconds (objective 50 ms); the shared server at 50 calls per second needs about 13 s to recover, with calls of up to 7.4 s; no stale result and no failed call. PK-PERF-002 and PK-PERF-003 are missed in that time | Owner accepts the window for the beta, or asks for a contract-neutral change (a shorter window, views keyed by content digest), or `mcp-context-serving@v2` states the objective during a change |
 | OD-94 | `mcp-context-serving@v1` PK-PERF-001 to -004 | `performance.md` section 3.1 (every row marked "choice") and section 6 (cause C9) | Points on which `performance.method` is silent | Chosen for the measurement of PK1-P8: seed 1; the split of the corpus over the repository and two direct upstreams; nearest-rank percentile; the arguments of the call; 3 s between corpus and measurement; 5 and 3 repetitions; one TLS connection and one OIDC token per principal; one distinct access set per principal; raised request limits; the log sink; 4 load-generator processes. The load model is OD-71 and the host is A8-03 | Owner confirms the choices or states others; `mcp-context-serving@v2` completes the method |
 
+### Added after the corrections for verification round 1 (4)
+
+Source: `implementation-log.md` section 9 ("Observed, not changed",
+"V1-01", "V1-08", "V1-09", "Gates"), and the runs of the integration
+owner on the merged branch. No verifier has seen these items. OD-97 is
+work of the implementation track, not a decision; it is a row so that
+it is not lost, and the owner decides only whether it gates a release
+candidate.
+
+| ID | Specification | Source | Subject | State in force | Proposed change |
+|---|---|---|---|---|---|
+| OD-95 | `cli@v1` PK-CLI-029, `inheritance@v1` | Implementation log section 9, "Observed, not changed" | `fetch` interrupted while Git lists references | In a repository without a lock, SIGINT or SIGTERM during the listing of the references of the only upstream ends the run with `inheritance.upstream-unreachable` (reason `interrupted`), outcome `failed`, exit 3, and not with `cli.interrupted`, outcome `cancelled`, exit 130 or 143. With a lock the run is `cancelled`. The same holds for the wheel of `c147aa87`. `fetch` looks for an interrupt only at the start of an upstream and of a commit. Not changed, because the correction changes an exit code | Owner: have it corrected toward PK-CLI-029 as a conformance correction before the release candidate (an observable change of an exit code and an outcome), or accept it as a stated limitation. Verification round 2 classifies the row PK-CLI-029 |
+| OD-96 | `repository-storage@v1` PK-STORE-013, `inheritance@v1` | Implementation log section 9, "V1-01", "Remaining window"; `docs/reference/inheritance.md`, "Private directory" | The scratch directory of `fetch` on platforms without descriptor paths (macOS) | On Linux, Git reaches the private directory through descriptor paths. Without them Git turns `.` into an absolute path at its start and writes its lock files by that path; a component that becomes a link while that Git process runs can redirect those writes, if the directories exist behind the link. The check after each Git process then fails the run: the escape is detected afterwards, not prevented. Not tested on macOS; the fallback is tested on Linux by forcing it | To be verified in the host phase on macOS (WP8-10). Then the owner accepts the residual for macOS with the statement in the reference, or requires a prevention (another way to run Git there) before macOS is a tested target |
+| OD-97 | — (test quality) | Implementation log section 9, "Gates" (7 failures in `tests/unit/server/test_serve_process.py` in one full run at `b4d61ef4`; the file passed alone and in later runs); the integration owner's runs on the merged branch (`tests/unit/server/test_serve_modes.py` as well) | Intermittent failures of two unit test files under machine load | Both files start real server processes and depend on timing. They fail in some full runs when the machine is loaded and pass alone. The cause was not looked for, so a product defect behind them is not excluded | Owner of the work: the implementation track, before the release candidate (find the cause; make the tests independent of load, or show a product defect). The product owner decides only whether an open flake gates a release candidate |
+| OD-98 | `docs/v1` PK-REL-001, `security@v1` PK-SEC-011 | Implementation log section 9, "V1-08", "V1-09", "For the integration owner" item 3; `docs/release-build.md` | New needs of the release build | The full build now needs the package index before it builds anything (gate `locked-digests`: every locked digest is compared with `https://pypi.org/simple`; an index that cannot be read fails the build), and every build mode needs the freeze tags `spec/<slug>/v<N>` in the repository (gate `spec-freeze`; a clone without the tags builds nothing). `--check-only` does not check the locked digests. A tag moved in the local repository is not detected | Owner accepts both needs for the release procedure (the host or the build environment must have index access and the tags), or asks for an offline mode with a recorded digest snapshot. `host-handover.md` names the tags as an input |
+
 Totals: 53 decisions from the plan amendments and the P2 closure
 (ontology 2, repository-storage 3, content-kinds 2, cli 6, security 2,
 mcp-context-serving 9, inheritance 11, access-control 5, v0-migration
 10, roadmap and process 3), 8 recorded elsewhere (OD-54 to OD-61), 14
 rows for the plan-review items (OD-62 to OD-75), 13 added during
-PK1-P8 (OD-76 to OD-88), and 6 added after verification round 1 (OD-89
-to OD-94): **94 rows, OD-01 to OD-94, none decided.** The numbering is
+PK1-P8 (OD-76 to OD-88), 6 added after verification round 1 (OD-89
+to OD-94), and 4 added after the corrections for that round (OD-95 to
+OD-98): **98 rows, OD-01 to OD-98, none decided.** The numbering is
 stable: no row was renumbered or removed, and later rows are appended.
 
 The ambiguities of PK1-P8 itself are in section 6. Ten of them have
 the product owner as decider and are owner decisions as well: A8-02,
 A8-03, A8-05, A8-06, A8-08, A8-09, A8-11, A8-12, A8-13, and A8-14.
-With them the owner has 104 open items.
+With them the owner has 108 open items.
 
 ## 6. Unresolved ambiguities for PK1-P8 itself
 
@@ -525,7 +544,7 @@ A8-02, and A8-11 are stop conditions for the parts they name.
 | A8-05 | PK-CLI-047 and a pure wheel. `py3-none-any` installs on Windows | "No release artifacts for Windows" means no Windows-specific artifact, no Windows test, and no support claim; the notes say so. The build gate checks that only the wheel and the source distribution exist | Owner, if he wants the program to refuse to start on Windows (a behaviour change) |
 | A8-06 | Is a beta "a release" for PK-CLI-018 and PK-SEC-030? Both say "every release" | Yes. A published beta needs the full platform matrix and signatures. The container reaches "beta candidate ready" only (section 3) | Owner may accept a beta with a stated partial matrix; that needs a recorded exception |
 | A8-07 | Where the version changes. The package is `1.0.0b1.dev0`; the Git standard puts the version and the final changelog entry into the one commit of `release/v1.0.0-beta.1` | PK1-P8 keeps `1.0.0b1.dev0`, writes `release-notes/v1.0.0-beta.1.md` and the `Unreleased` changelog section as drafts; the release commit finalizes both | Integration owner |
-| A8-08 | Feature freeze against 94 open decisions (61 at the baseline), many of which propose `@v2` | The freeze covers features. A decision that changes behaviour after the freeze creates a `@v2` version through the small-change path or a cycle and a new beta number | Owner |
+| A8-08 | Feature freeze against 98 open decisions (61 at the baseline), many of which propose `@v2` | The freeze covers features. A decision that changes behaviour after the freeze creates a `@v2` version through the small-change path or a cycle and a new beta number | Owner |
 | A8-09 | "Previous release" for PK-COMPAT-002, -004, -005. The last published prerelease, `v1.0.0-alpha.5` (per `CHANGELOG.md`; this clone has tags up to alpha.4), is another product (entity API v2, installer, gateway) | The notes declare the five contracts new at version 1, state under `Breaking changes` that nothing of the alpha line carries over, and name `processkit migrate --from v0` as the only migration. Whether alpha installs can be migrated is not specified | Owner |
 | A8-10 | Message texts. WP8-06 changes message and fix texts of diagnostics. The specifications fix codes and conditions, not texts (`ontology/source/diagnostics.json` is release data); the acceptance track may still pin a text | Texts are not contract. The integration owner runs the acceptance suite after WP8-06 and classifies failures (cycle §6) | Integration owner |
 | A8-11 | PK1-P6 cannot become `done`: its dogfooding half is not done, and PK1-P7 and PK1-P8 depend on it in `roadmap.yaml` | The owner splits the dogfooding into its own roadmap item, or gives the go-ahead (OD-58). PK1-P8 does not convert any repository | Owner |

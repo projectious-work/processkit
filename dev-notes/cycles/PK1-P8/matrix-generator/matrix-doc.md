@@ -1,7 +1,8 @@
 What each matrix needs before it passes:
 
-- **contract:** the implementation track closes PK-STORE-013 (finding
-  V1-01) and verification round 2 confirms it; the owner decides OD-19
+- **contract:** verification round 2 checks the corrections of
+  PK-STORE-013 (findings V1-01, V1-07), PK-CLI-027 (V1-06), and
+  PK-ARCH-013 (V1-08); the owner decides OD-19
   (output schema, release journey 5, PK-PROD-004), OD-60 (PK-CLI-012),
   OD-69 (PK-COMPAT-002), and OD-58 (PK-PROD-013), and answers the 22
   interim readings and the 6 specification inconsistencies.
@@ -9,8 +10,8 @@ What each matrix needs before it passes:
   wait for the owner.
 - **security:** PK-SEC-010 and -030 need the signing decision (A8-02);
   three interim readings (PK-SEC-019, -021, -025); the PK1-P5 rows
-  need OD-76. The minor finding V1-09 (PK-SEC-011) is with the
-  implementation track.
+  need OD-76. Verification round 2 checks the corrections of
+  PK-SEC-011 (V1-09) and PK-SEC-004 (V1-06).
 - **access-control:** the owner's answer on PK1-P5 (OD-76: a third
   verification round, or written acceptance) for all 46 rows, four of
   which have no other status; OD-55 (V-08, V-09, PK-ACC-039); six
@@ -18,7 +19,8 @@ What each matrix needs before it passes:
 - **inheritance:** ten interim readings wait for the owner (among them
   OD-89, the R-01 reading). `ssh` sources and a real remote are host
   evidence. The findings V1-01 and V1-07 concern `fetch`; their row is
-  PK-STORE-013 in the contract matrix.
+  PK-STORE-013 in the contract matrix. `fetch` interrupted while Git
+  lists references ends `failed` (OD-95).
 - **platform:** x86_64 Linux and macOS on the host (WP8-10, after
   OD-75); the reference host and the load model (A8-03, OD-71); the
   tag and the signatures (A8-02); the release candidates (PK1-P9).
@@ -44,7 +46,7 @@ row. The corrections are not yet verified; that is verification round
 | CLI reference, `docs/reference/cli.md` and the generated pages | current (generated; `tools/generate.py --check` passes) | — |
 | MCP server and tools reference | current (generated) | — |
 | MCP setup per harness, `docs/guide/mcp-setup.md` | current; harnesses were registered, no session ran | host or PK1-P9 |
-| Inheritance reference, `docs/reference/inheritance.md` | partial: the statement that the private Git directory of `fetch` "is removed afterwards" does not hold after a failed run (finding V1-07) | implementation track: V1-07 |
+| Inheritance reference, `docs/reference/inheritance.md` | current, regenerated with the correction of V1-01 and V1-07 (section "Private directory"; the remaining window on platforms without descriptor paths is stated); not verified | integration owner: verification round 2; host: the window on macOS (OD-96) |
 | Shared-server operation, `docs/guide/shared-server.md`, `docs/reference/shared-server.md` | current, corrected for V1-03 (anonymous access is no authenticator) and V1-04 (performance) | — |
 | Security and threat model, `docs/guide/security.md`, `docs/reference/shared-server-security.md` | current, corrected for V1-11: every residual is worded as open | owner: the residuals (OD-40, OD-55, OD-78, OD-81, OD-90) |
 | Migration guide, `docs/guide/migration.md`, `docs/reference/migration.md` | partial: no page states that a `SKILL.md` changed after the last write of a run is not refused (FU-11, OD-87) | integration owner, before the final candidate |
@@ -52,11 +54,12 @@ row. The corrections are not yet verified; that is verification round
 | `CHANGELOG.md` | draft entry `Unreleased` for the beta; the alpha history below it keeps a second `[Unreleased]` heading | release commit (A8-07) |
 | Release notes `release-notes/v1.0.0-beta.1.md` | draft, corrected for V1-04 and V1-12 | release commit (A8-07) |
 | `SECURITY.md` (supported versions, reporting) | current for the prerelease | — |
-| `MAINTENANCE.md`, `CONTRIBUTING.md` | not current in two statements: `MAINTENANCE.md` still counts "61 points" that wait for an owner decision (the list has 94 rows; V1-10), and `CONTRIBUTING.md` says "feature freeze preparation" | integration owner: `MAINTENANCE.md`; owner: the feature freeze (A8-08) |
+| `MAINTENANCE.md`, `CONTRIBUTING.md` | current, corrected for V1-10: `MAINTENANCE.md` refers to the list of open decisions without a count; `CONTRIBUTING.md` says that the feature freeze is proposed and not declared | owner: the feature freeze (A8-08) |
+| Release build description, `docs/release-build.md` | current: the gates `locked-digests` and `spec-freeze` (freeze tags) are described | — |
 | `docs/dependencies.md` | current; checked by the release gate `dependency-record` | — |
 | `docs/v1/README.md` | current | — |
 | Documentation site `docs-site/` | not current: describes the alpha product | owner: A8-14; host |
 | Roadmap evidence links | present for PK1-P0 to PK1-P8 with the dev note of PK1-P8; no status was changed | owner: statuses after the merge (A8-12) |
 | Dev note of PK1-P8 | present: `dev-notes/PK1-P8-beta-conformance.md` | — |
 
-Counts: 21 surfaces; current 15, draft 2, partial 2, not current 2.
+Counts: 22 surfaces; current 18, draft 2, partial 1, not current 1.
