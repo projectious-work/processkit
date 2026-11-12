@@ -52,3 +52,27 @@ on the golden-corpus control of finding 2, with the re-derivation done by
 an agent outside the implementation track. PK1-P7 starts from the PK1-P4
 code, in parallel with PK1-P5. None of this is an owner approval; every
 item stays open for the owner.
+
+## Checkpoint C1 — golden corpora frozen (2026-11-12)
+
+The implementation track authored the six corpora by hand before any
+reader or converter code existed (commit `3cd34838`). A separate agent
+(Claude Opus 5.5, `claude-opus-5-5`, Anthropic) that saw only the
+specifications, the interim readings, and the `input/` trees re-derived
+every `expected/` tree and every `expected-diagnostics.json`.
+
+Result of the comparison by the integration owner: zero differences.
+The three `expected/` trees (15, 14, and 17 files) are byte-identical,
+all six diagnostics files are byte-identical, and both sides have no
+`expected/` for the three blocked corpora.
+
+The re-derivation named eleven points where the specification leaves a
+choice (body after a rationale, body without a rationale, annotation of
+`null` and `[]` values, front-matter framing, and the pointers of five
+diagnostics). Both derivations chose the same result for each; they are
+recorded in each corpus README and go to the owner as proposals for
+`v0-migration@v2`.
+
+`tests/golden/v0-migration/GOLDEN.sha256` freezes the 131 files. From
+here on only a commit of the integration owner changes a golden file,
+and it cites the `field_mapping` row or requirement.
