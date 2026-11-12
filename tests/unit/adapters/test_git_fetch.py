@@ -130,6 +130,13 @@ def calls(log: Path) -> list[dict]:
     return [json.loads(line) for line in log.read_text().splitlines()]
 
 
+def leftovers(serving: Path) -> list[Path]:
+    """What a run left in the cache: nothing, not even a directory it
+    created itself (verification round 1, F-05)."""
+    root = serving / ".processkit"
+    return sorted(root.rglob("*")) if root.exists() else []
+
+
 def tmp_dir(serving: Path) -> Path:
     return serving / ".processkit" / "upstreams" / "v1" / "tmp"
 
@@ -152,7 +159,7 @@ def test_export_gives_the_independently_computed_digest(
     assert contents[b"link"] == b"context/a.json"
     assert contents[b"--upload-pack=x"] == b"option\n"
     assert contents[b"new\nline.md"] == b"n\n"
-    assert list(tmp_dir(serving).iterdir()) == []
+    assert leftovers(serving) == []
 
 
 @pytest.mark.req("PK-INH-035")
@@ -206,7 +213,7 @@ def test_missing_and_unreachable_are_told_apart(
             with fetcher.export(bad, head(source)):
                 pass
         assert caught.value.kind == UNREACHABLE
-    assert list(tmp_dir(serving).iterdir()) == []
+    assert leftovers(serving) == []
 
 
 @pytest.mark.req("PK-INH-036")
@@ -469,14 +476,14 @@ def test_a_slow_source_ends_at_the_time_limit(
     with pytest.raises(FetchFailure) as caught:
         fetcher.list_refs(str(git_env / "x"), ["refs/heads/main"])
     assert (caught.value.kind, caught.value.reason) == (UNREACHABLE, "timeout")
-    assert list(tmp_dir(serving).iterdir()) == []
+    assert leftovers(serving) == []
     stopped = GitFetcher(
         str(serving), environ=environ, interrupted=lambda: True
     )
     with pytest.raises(FetchFailure) as caught:
         stopped.list_refs(str(git_env / "x"), ["refs/heads/main"])
     assert caught.value.reason == "interrupted"
-    assert list(tmp_dir(serving).iterdir()) == []
+    assert leftovers(serving) == []
 
 
 @pytest.mark.req("PK-SEC-003")

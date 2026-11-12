@@ -245,15 +245,15 @@ class _Staged:
                 directory, _, name = blob_path(sha256).rpartition("/")
                 target = _descend(self._root, directory)
                 try:
-                    try:
-                        os.stat(name, dir_fd=target, follow_symlinks=False)
-                    except FileNotFoundError:
-                        os.replace(
-                            str(number),
-                            name,
-                            src_dir_fd=self._folder,
-                            dst_dir_fd=target,
-                        )
+                    # Always replace: a stored file of that name may be
+                    # damaged, and the staged one was just hashed. A
+                    # link in its place is replaced, never followed.
+                    os.replace(
+                        str(number),
+                        name,
+                        src_dir_fd=self._folder,
+                        dst_dir_fd=target,
+                    )
                 finally:
                     os.close(target)
             _publish(

@@ -19,6 +19,11 @@ _URL_USER = re.compile(
     r"(?<![A-Za-z0-9+.-])([A-Za-z][A-Za-z0-9+.-]{0,31}://)[^/\s@]{1,2048}@"
 )
 
+# The query and the fragment of a URL may carry a token.
+_URL_SECRET = re.compile(
+    r"([A-Za-z][A-Za-z0-9+.-]*://[^\s?#\"'<>]*)[?#][^\s\"'<>]*"
+)
+
 
 class Redactor:
     """Replaces bearer material, PEM blocks, URL user information, and
@@ -38,6 +43,7 @@ class Redactor:
         for pattern in _BUILT_IN:
             text = pattern.sub(REPLACEMENT, text)
         text = _URL_USER.sub(r"\1" + REPLACEMENT + "@", text)
+        text = _URL_SECRET.sub(r"\1?" + REPLACEMENT, text)
         for pattern in self._operator:
             text = pattern.sub(REPLACEMENT, text)
         return text

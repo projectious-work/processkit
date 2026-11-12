@@ -425,3 +425,39 @@ Reading for IL4-06, applied to every case:
 - Health: an unparsable lock fails the check `lock` with the parser's
   code (`security.malformed-input`), as review F-08 gives one
   diagnostic per unusable lock.
+
+## Verification round 1
+
+Findings returned by the independent verification, with the decisions
+of the integration owner on the observations. Tests:
+`tests/unit/inheritance/test_verify1.py` (fakes) and the
+`test_verify1_*` tests of `tests/unit/cli/test_lock_fetch.py` (real
+temporary Git repositories).
+
+| Finding | Status | Change |
+|---|---|---|
+| F-01 transitive digest of the serving lock in `fetch` | fixed | Cause: the digest that an upstream's own lock names for an entry overwrote the digest of the serving lock for the same entry name. `fetchplan.Need` now keeps the digests of the serving lock apart from those an upstream's lock names (`hints`); a hint never replaces a serving digest. Digests are judged once, when every entry that needs a commit is known (`_Fetch.finish`): each differing entry gets `inheritance.digest-mismatch` (`expected` from the serving lock), the commit is reported `failed` for it, and it is not kept when no named digest matches |
+| F-02 undeclared lock entries | fixed | Resolver: at every depth only entries that the upstream declares (name, source, ref) are read; when the entries below an upstream differ from the own lock of one of its upstreams, that upstream is `inheritance.upstream-lock-invalid` (reason `outdated`) and contributes its own items only. `lock`: the own lock of a new upstream is checked recursively before anything is copied. `fetch`: commits are reached only by following declarations (`_Fetch.expand`); transitive entries of the serving lock are fetched only where the upstream on their path declares them. An entry that is never asked for is not reported as not fetched |
+| F-03 damaged cache files | fixed | Cause: sealing a commit skipped a blob whose file name already existed, so a damaged stored blob survived a new fetch. The staged blob now always replaces the stored file (atomic, never through a link). `fetch` already verified the manifest and every blob of a commit it reports as `present` |
+| F-04 scheme letter case | fixed | The credential rules apply to the scheme in any letter case; only lowercase schemes are accepted forms |
+| F-05 `fetch --dry-run=server` | fixed | The Git adapter removes every cache directory that the run created and that is still empty; a dry run leaves no directory |
+| F-06 linked cache directory | fixed | A cache directory that is a link, or cannot be used, gives `inheritance.upstream-unreachable` (environment, reason `cache-directory`) for each upstream; no internal error; nothing is written through the link |
+| F-07 development note | done | `dev-notes/PK1-P4-inheritance.md` updated; `roadmap.yaml` is left to the integration owner, as instructed |
+| O-2 query or fragment in a source | fixed | The contract's source forms allow a URL with a query, so it is accepted; `kernel.sources.display` and the `Redactor` replace the query and the fragment by `[REDACTED]` in `fetch` data, text notes, logs, diagnostics, `config view`, and `status.provenance`. The lock keeps the source exactly as declared (`lock.schema.json`) |
+| O-3 item-scoped `inheritance.upstream-invalid` | fixed | A finding with `evidence.item` follows the IL4-06 rule: an error in `validate`; absent from a single-item read of another item; a warning on results with many items; for the item it concerns, an error when the item is not served and a warning when another upstream still provides it. An upstream error without an item stays an error of every command |
+| O-6 URL components that start with `-` | fixed | user, host, port, and the first path segment are checked; a port must be a number |
+| O-1, O-4, O-5, O-7 | not changed | owner items by decision of the integration owner; their text is in the verification report, which this track did not receive |
+
+Readings added:
+
+- After a digest mismatch of a commit, nothing below that entry is
+  fetched: what the commit declares is not trusted (F-02 with
+  PK-INH-037). Before this round the locked transitive commits were
+  still fetched.
+- `lock` after such a `fetch`: the commit is not in the cache, so a
+  kept entry is not compared (N-09) and the run changes nothing; the
+  mismatch stays reported by `fetch` and reads stay
+  `cli.upstream-not-fetched` for that entry.
+- N-01 narrowed: `cli.upstream-not-fetched` is reported for the
+  entries the resolution asked for, not for entries below a missing
+  one.
