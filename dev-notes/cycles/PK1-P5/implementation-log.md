@@ -260,3 +260,253 @@ Consequences for this cycle:
 - The item-scoped findings of the merge (`_item_scoped`) are never
   shown to a non-local principal: `names_item` drops every finding of
   the resolution that has an `item` member in its evidence.
+
+## Wave 2 — details
+
+### WP5-07 Enforcement points
+
+- Requirements: PK-PROD-011; PK-ACC-017, -023, -024, -049; PK-MCP-044,
+  -045, -054, -091.
+- Files: `core/operations/common.py` (`find_item`, `tables`,
+  `item_status`, `decide`, `decide_candidates`, `names_item`),
+  `get_item.py`, `list_items.py`, `get_context.py`, `briefing.py`,
+  `resources.py`, `ontology.py`, `validate.py`, `health.py`,
+  `repository.py` (draft filter), `core/serving/session.py`,
+  `core/serving/health.py`, `core/operations/context.py`.
+- Tests: `tests/unit/serving/test_enforcement.py` (18): the mask-free
+  differential oracle over 40 requests of every tool, resource,
+  prompt, and the briefing for six variants of unreadable content and
+  for an unreadable OntologyExtension; warm-cache isolation of two
+  principals; the reduced-repository oracle; acc/J1, J6; N-32; mcp/J6;
+  mcp/J8 step 4; drafts; health; diagnostics.
+- Enforcement per row of plan section 4.9, as found in the real code:
+
+| Surface | State before | Change |
+|---|---|---|
+| `list`, `get_context`, briefing, `resources/list`, `prompts/list` | filtered by the access set | candidates recorded; resources of a kind the principal cannot resolve are left out |
+| `get`, `explain`, `resources/read`, `prompts/get` | snapshot search, then access check | access-set lookup first; nothing else depends on existence |
+| references (N-17) | resolved for every caller | unresolved without `origin` when the target is not readable |
+| item diagnostics (N-18) | served whole | reduced to the code when they name another file or item |
+| result diagnostics | every finding of the resolution | findings that name an item, a file other than the two root files, or the operator configuration are not shown to a non-local principal |
+| kind table, `ontology` (N-19) | every extension | release entries plus the extensions the principal may get |
+| `validate` draft | checked against every item, resolved with the draft | checked against readable items, and the Containers of namespaces with a readable item; the draft joins after the resolution |
+| health (N-34) | code of any item | code only from a readable item; state global |
+| cache | keyed by digest and pins | unchanged |
+
+- Readings: N-32 for drafts: a namespace is known when the principal
+  may get its Container or an item in it. A draft with
+  `spec.overrides` is not resolved against upstreams for a non-local
+  principal (it would probe unreadable upstream items); it is
+  validated as a plain item. Decision records for the kind table: one
+  `get` per OntologyExtension, in every request that resolves a kind.
+
+### WP5-08 Operation declarations and audit records
+
+- Requirements: PK-ACC-022, -026, -045, -053; PK-OUT-003, -008.
+- Files: `core/access/declarations.py`, `records.py`,
+  `adapters/log_sinks.py` (`LockedSink` moved here, `AuditSink`),
+  `mcp/protocol.py` (declared methods only), `mcp/jsonrpc.py`
+  (`Reply`), `mcp/handlers.py`, `mcp/endpoint.py`.
+- Tests: `tests/unit/access/test_operation_declarations.py`,
+  `test_records.py` (acc/J16; once per request, also on a cache hit;
+  failing audit; level-independent sink; N-33 shapes; no bearer
+  material; batch equals single records).
+- Reading (N-16): acc/J16 says "one record ... for the first call";
+  with the reference of `eng-std` to the existing `fin-std` the `get`
+  writes a second record (`get`, `fin-std`, deny). The baseline
+  default is used; an acceptance test that counts records per call
+  must allow it.
+
+### WP5-09 OIDC authenticator
+
+- Requirements: PK-ACC-013, -036.
+- Files: `server/auth/oidc.py`, `adapters/jwt_pyjwt.py`,
+  `adapters/oidc_http.py`.
+- Tests: `tests/unit/server/auth/test_oidc_claims.py`,
+  `tests/unit/adapters/test_jwt_verifier.py` (real libraries: eight
+  algorithms; `none`, HMAC, unlisted; HS256 with the RSA public key
+  as secret in PEM and DER; key type and curve; `use`, `alg`,
+  `key_ops`; `oct`, private, and 1024-bit keys; tampering; foreign
+  key with a known `kid`; `jku`, `x5u`, `jwk`, `x5c`; `crit`;
+  malformed and 1 MiB tokens), `test_oidc_http.py` (in-process HTTPS
+  issuer: unreachable, untrusted, status, redirects, issuer mismatch,
+  `http`, `file`, `ftp`, `data` URLs, oversized, slow, bounded key
+  set, refresh spacing and single flight, proxy variables,
+  `SSL_CERT_FILE`).
+- Deviation: the fetch uses `http.client.HTTPSConnection`, not
+  `urllib.request`: there is no opener, so no redirect, proxy, or
+  other scheme handler exists. A refresh never waits: a caller that
+  finds a fetch running gets the current keys.
+- Readings: unknown `kid` after the refresh is logged as
+  `bad-signature`; a `kid` whose key does not fit the algorithm as
+  `rejected-algorithm`; a token without `kid` and without exactly one
+  fitting key as `invalid-token`; non-finite numeric dates reject.
+
+### WP5-10 TLS, client certificates, credential files
+
+- Requirements: PK-ACC-014, -038; PK-SEC-016, -029.
+- Files: `server/tls.py`, `server/credfile.py`, `server/auth/x509.py`,
+  `adapters/x509_leaf.py`.
+- Tests: `tests/unit/server/test_tls.py` (loopback; 22 with Python
+  3.13, 21 and one skip with 3.12).
+- **Deviation from baseline N-27 (TLS 1.2 and 1.3): the server offers
+  TLS 1.3 only.** Measured: with `OP_NO_TICKET` and `num_tickets = 0`
+  a TLS 1.2 client still resumes a session by its ID
+  (`session_reused` true), and the standard library has no public way
+  to switch the server's session cache off. Review F-02 requires that
+  a resumption attempt yields a full handshake with verification.
+  With TLS 1.3 and no tickets this holds (tested). Proposed change:
+  `access-control@v2` or `security@v2` states the protocol versions.
+- Readings: trust anchors are self-signed roots (no partial chains);
+  verification flags are set as a whole, so Python 3.12 and 3.13
+  verify alike (no strict RFC 5280 flag: the test CA of the
+  acceptance track needs no special profile); a leaf that cannot be
+  parsed is refused as `untrusted`.
+- R-03 as decided: no private `ssl` API. On Python 3.12 `x509` and
+  `trusted-proxy` with different bundles are refused at start
+  (`access.file-unusable`, key `auth.trusted-proxy.ca-bundle`); with
+  3.13 the trust anchor of `get_verified_chain()` decides (tested on
+  3.13.5).
+
+### WP5-11 HTTP/1.1 connections and transport limits
+
+- Requirements: PK-SEC-004, -020, -021, -022, -025.
+- Files: `server/http11.py`, `server/listener.py`, `server/listen.py`.
+- Tests: `tests/unit/server/test_http11.py` (34; raw TLS client, fake
+  handler; 22 malformed or ambiguous requests).
+- Readings: the header timeout of a new connection runs from the
+  accept; on a kept-alive connection the idle timeout runs until the
+  first byte of the next request and the header timeout from that
+  byte (sec/J9 step 4 needs an idle close without a record after the
+  header timeout has long passed). Pipelined requests are not served:
+  the response to a request that arrived with more bytes closes the
+  connection. A request with a truncated body gets 400 or a plain
+  close. Lingering close only after a response that leaves input
+  unread.
+
+## Wave 3 — WP5-13, WP5-12
+
+Commit `82b94bf6`.
+
+### WP5-13 `auth whoami` and `auth can-i`
+
+- Requirements: PK-ACC-027, -042, -047, -048 (and PK-ACC-037, review
+  F-21: `os.geteuid()`).
+- Files: `core/operations/auth.py`, `cli/auth.py`,
+  `cli/render/text.py`, `adapters/identity_os.py`.
+- Tests: `tests/unit/cli/test_auth_commands.py` (acc/J9, acc/J14
+  through the real CLI; order of N-23; audit failure exits 5).
+- Reading: `can-i` keeps `needs_root = false` in the command table and
+  selects the repository itself after the privilege check, so that
+  the order of N-23 holds (without the privilege the answer does not
+  depend on a repository).
+
+### WP5-12 Shared-server command and request pipeline
+
+- Requirements: PK-ACC-030, -031, -032, -050; PK-MCP-002, -040, -041,
+  -051, -057, -071, -077, -081; PK-PROD-004, -005; PK-INH-059.
+- Files: `server/serve.py`, `startup.py`, `pipeline.py`, `events.py`,
+  `adapters/pin_groups.py`, `cli/main.py`, `cli/table.py`,
+  `ontology/source/release.json`.
+- Tests: `tests/unit/server/test_startup.py`,
+  `test_request_pipeline.py`, `test_serve_process.py`,
+  `test_serve_modes.py` (real process over TLS: acc/J1 to J5, J10,
+  J11, J12, J16; sec/J6, J7, J9; mcp/J8 steps 4 to 6, mcp/J11;
+  SIGTERM).
+- Readings: the request time is read once at the start of the
+  pipeline and also decides the certificate validity of review F-02.
+  A JSON array body is 400 and is refunded (F-03 with F-14: it counts
+  at most once, here not at all). `GET /healthz` reads the state of
+  the current generation per request (F-25): on the perf corpus (601
+  files) the cost is the change detection of one request; no memo
+  was needed. The extra is checked after the repository is selected.
+  `--listen` with port 0 or a malformed value is
+  `cli.invalid-option-value` before any configuration check.
+- Changed earlier tests: the later-phase stub list (now `migrate`
+  only) in `test_conformance.py` and `test_read_operations.py`;
+  `test_stdio_process.py` expects `access.tls-not-configured` for
+  `mcp serve --http` without configuration.
+- `security.credential-file-permissions` names the mode in its
+  message, because `mcp serve` has no `-o json` and the evidence is
+  not shown in text.
+- Not done: the import warning at start
+  (`inheritance.import-unknown-upstream`) is announced on standard
+  error and logged, but has no real-process test (it needs an
+  upstream cache on disk); the unit tests of PK1-P4 cover the
+  finding itself.
+
+## Wave 4 — WP5-14
+
+- Requirements: PK-ACC-001, -010, -016; PK-SEC-001, -005, -012, -015;
+  PK-MODEL-050; PK-PERF-003; PK-TEST-006, -007, -008.
+- Files: `tests/unit/server/test_serve_conformance.py`,
+  `tools/perf/server_smoke.py`, `tools/gen/server.py`,
+  `tools/gen/pages/shared-server-security.md`,
+  `docs/reference/shared-server.md`,
+  `docs/reference/shared-server-security.md`, `README.md`,
+  `CHANGELOG.md`, `dev-notes/PK1-P5-shared-server-and-access-control.md`.
+- PK-TEST-006 matrix: every cell has a test; the map is in the
+  development note.
+- Timing (`filtering.timing`): 100 warm-up, 1000 forbidden
+  interleaved with 1000 missing `get` requests on one kept-alive
+  connection; medians within 2 ms in six parallel suite runs on this
+  host (8 CPUs, loaded). The measurement needs raised limits: the
+  default `limits.principal-requests-per-minute = 600` rejects it.
+- Smoke (not a gate), this host (Linux aarch64, 8 CPUs, Python
+  3.12.11), seed 1, corpus `5d1427dc…`, 50 principals with 60
+  requests each on kept-alive connections: 112 requests per second,
+  no failure, 384 decision records per request; `initialize` p50
+  435 ms, p95 698 ms, max 2022 ms; `get_context` p50 422, p95 520, max
+  1801; `list` p50 382, p95 465, max 831. One principal alone:
+  `initialize` p50 9.6 ms, `get_context` 6.6 ms, `list` 7.4 ms. Before
+  the two optimizations below the 50-principal p50 was about 1 s.
+- Optimizations that keep the observable behavior: the rule policy
+  keeps one immutable access set per list of grants that bind a
+  principal at the request time (key: Binding references; no
+  identity, no time); the records of one request are built in one
+  pass and equal the single records (tested).
+- The hand-written threat model lives in `tools/gen/pages/` and is
+  copied by the generator, because `docs/reference/` is a generated
+  directory (its drift check removes other files).
+- Gate at the end: 1027 passed, 1 skipped (Python 3.12: the dual-bundle
+  membership test); six runs of the whole suite in parallel, six times
+  green; `ruff`, `tools/generate.py --check`, `uv lock --check`,
+  freeze check of eight specifications, traceability check (97 rows,
+  25 handed over, each in its owning `requirements.md`) clean.
+  Server, adapter, access, and auth tests also pass on Python 3.13.5
+  (229) and with the lower bounds `cryptography 50.0.0`,
+  `pyjwt 2.15.0`, `h11 0.16.0` in a clean environment (228, 1 skip).
+  In an environment with `jsonschema` and `pyyaml` only, every
+  non-server command runs, no server module is loaded, and
+  `mcp serve --http` reports `cli.server-extra-missing` (exit 3).
+
+## Contract defects and proposed specification changes
+
+| # | Reference | Finding | Reading used |
+|---|---|---|---|
+| D5-01 | review F-02 against baseline N-27 | no resumption cannot be had with TLS 1.2 through the public `ssl` API | TLS 1.3 only |
+| D5-02 | `filtering.timing.measurement` against `limits` defaults | 2100 requests of one principal exceed 600 per minute | the measurement raises the limits |
+| D5-03 | acc/J16 against `decision_log.granularity` (N-16) | "one record for the first call" while the reference of `eng-std` decides `fin-std` too | N-16 |
+| D5-04 | `security@v1` `credential_files.on_refusal` | `evidence.mode` is not observable for `mcp serve` (no `-o json`) | the message names the mode |
+| D5-05 | PK-SEC-025 `transport.header-timeout-seconds` "from the end of the previous request" against sec/J9 step 4 | a kept-alive connection would be closed with a rejection record before the idle timeout | idle timeout until the first byte, header timeout from it |
+| D5-06 | acc/J7 `ontology.relation-endpoint` | PK1-P2 reported an unresolved reference at the same pointer as well | only `relation-endpoint` |
+| D5-07 | PK1-P4 reading D-05 | a direct lock entry that the served repository does not declare is still served under an outdated lock | not changed; such an entry is never a rule source |
+| D5-08 | E-01, E-02, E-03, N-17, N-34 | as in the baseline and the review | interim readings |
+| D5-09 | `operator_configuration` `auth.oidc.audience` "https URL" | user information, query, and fragment are refused here | stricter value check |
+
+## Not satisfied or only in part
+
+- PK-PERF-003: smoke only; the measurement on the reference host is
+  PK1-P8.
+- PK-SEC-010, -030: PK1-P8 (deferred rows).
+- PK-SEC-012: no security defect was reported in this cycle; the
+  negative tests above are permanent.
+- Review F-02 test "renegotiation attempt": not executable (TLS 1.3
+  has no renegotiation; `OP_NO_RENEGOTIATION` is asserted). "A
+  keep-alive connection across `notAfter`" is tested in the pipeline
+  with a settable clock, not with a real certificate that expires
+  during the test.
+- PK-INH-059: the warning at shared-server start has no real-process
+  test.
+- macOS and OpenSSL 3.5 were not available; evidence is PK1-P8.
+- The acceptance suite was never read or run by this track.

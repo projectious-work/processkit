@@ -132,20 +132,44 @@ class Recorder:
         redactor: Redactor,
         operation: str | None = None,
     ) -> list[Mapping[str, Any]]:
-        """Log records of the rows decided since the last call."""
-        return [
-            decision(
-                time=time,
-                correlation_id=correlation_id,
-                redactor=redactor,
-                principal=self.principal,
-                verb=row[0],
-                kind=row[1],
-                namespace=row[2],
-                name=row[3],
-                outcome=outcome,
-                binding=binding,
-                operation=operation,
-            )
-            for row, outcome, binding in self.drain()
-        ]
+        """Log records of the rows decided since the last call. Equal
+        to one ``decision`` call per row; the parts that do not vary
+        within a request are built and redacted once."""
+        rows = self.drain()
+        if not rows:
+            return []
+        first, outcome, binding = rows[0]
+        template = decision(
+            time=time,
+            correlation_id=correlation_id,
+            redactor=redactor,
+            principal=self.principal,
+            verb=first[0],
+            kind=first[1],
+            namespace=first[2],
+            name=first[3],
+            outcome=outcome,
+            binding=binding,
+            operation=operation,
+        )
+        seen: dict[str | None, str | None] = {None: None}
+
+        def clean(value: str | None) -> str | None:
+            if value not in seen:
+                seen[value] = redactor.redact(value)  # type: ignore[arg-type]
+            return seen[value]
+
+        out: list[Mapping[str, Any]] = [template]
+        for row, outcome, binding in rows[1:]:
+            fields = dict(template["fields"])
+            fields["verb"] = row[0]
+            fields["kind"] = clean(row[1])
+            fields["namespace"] = clean(row[2])
+            fields["name"] = clean(row[3])
+            fields["outcome"] = outcome
+            fields["binding"] = clean(binding) if outcome == ALLOW else None
+            record = dict(template)
+            record["message"] = f"access {outcome}"
+            record["fields"] = fields
+            out.append(record)
+        return out

@@ -254,3 +254,32 @@ def test_no_record_contains_bearer_material() -> None:
         binding=None,
     )
     assert secret not in json.dumps(made)
+
+
+@pytest.mark.req("PK-ACC-053")
+def test_the_batch_equals_one_record_per_row() -> None:
+    """The records of a request are built in one pass; each equals
+    the record built alone."""
+    shared = Shared(fixture.common())
+    rc = shared.request(CI_BOT)
+    shared.session.resources_list(rc)
+    batch = list(shared.audit.records)
+    assert len(batch) > 5
+    for record in batch:
+        fields = record["fields"]
+        alone = records.decision(
+            time=record["time"],
+            correlation_id=record["correlationId"],
+            redactor=Redactor(),
+            principal=CI_BOT,
+            verb=fields["verb"],
+            kind=fields["kind"],
+            namespace=fields["namespace"],
+            name=fields["name"],
+            outcome=fields["outcome"],
+            binding=fields["binding"],
+            operation="resources/list",
+        )
+        assert record == alone
+        RECORD.validate(record)
+    assert {r["fields"]["outcome"] for r in batch} == {"allow", "deny"}

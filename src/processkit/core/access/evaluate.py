@@ -118,16 +118,12 @@ def decide_kind(
     return DENY
 
 
-def access_set(
-    base: RuleBase,
-    principal: Principal,
-    time: float,
-    items: Iterable[Item],
-    imported: Iterable[str] = (),
+def granted_rows(
+    base: RuleBase, grants: Sequence[Grant], items: Iterable[Item]
 ) -> GrantedSet:
-    """Every row the principal may read at ``time`` over the served
-    items, valid or not (baseline N-20)."""
-    grants = grants_of(base, principal, time, imported)
+    """The access set that a list of grants gives over the served
+    items. It depends on the grants and the items only, never on who
+    holds the grants."""
     granted: dict[Row, str] = {}
     if not grants:
         return GrantedSet(granted)
@@ -140,3 +136,16 @@ def access_set(
                 row = (verb, item.kind or "", item.namespace, item.name or "")
                 granted[row] = found.binding
     return GrantedSet(granted)
+
+
+def access_set(
+    base: RuleBase,
+    principal: Principal,
+    time: float,
+    items: Iterable[Item],
+    imported: Iterable[str] = (),
+) -> GrantedSet:
+    """Every row the principal may read at ``time`` over the served
+    items, valid or not (baseline N-20)."""
+    grants = grants_of(base, principal, time, imported)
+    return granted_rows(base, grants, items)

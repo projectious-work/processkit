@@ -12,6 +12,7 @@ from processkit.core.access import evaluate, model, sources
 from processkit.core.ports import AccessSet, ItemIdentity, Principal
 
 LOCAL = "local"
+MAX_SETS = 1024
 
 
 class RuleAccess:
@@ -25,6 +26,8 @@ class RuleAccess:
         self._lock = threading.Lock()
         self._items: tuple[Any, ...] = ()
         self._base: model.RuleBase | None = None
+        self._sets: dict[tuple[str, ...], AccessSet] = {}
+        self._sets_of: model.RuleBase | None = None
         self.builds = 0
 
     def rule_base(self, items: Sequence[Any]) -> model.RuleBase:
@@ -58,6 +61,22 @@ class RuleAccess:
         base = self.rule_base(items)
         # Only entries below a declared upstream are rule sources.
         imports = sources.importable(self._imports, declared)
-        return evaluate.access_set(
-            base, principal, request_time, items, imports
-        )
+        grants = evaluate.grants_of(base, principal, request_time, imports)
+        # The set is a function of the rule base and of the grants
+        # that bind the principal at the request time, so equal grant
+        # lists share one immutable set. The key holds no identity
+        # and no time (review F-07; PK-ACC-043).
+        key = tuple(grant.binding for grant in grants)
+        with self._lock:
+            if self._sets_of is not base:
+                self._sets = {}
+                self._sets_of = base
+            found = self._sets.get(key)
+        if found is None:
+            found = evaluate.granted_rows(base, grants, items)
+            with self._lock:
+                if self._sets_of is base:
+                    if len(self._sets) >= MAX_SETS:
+                        self._sets.clear()
+                    self._sets[key] = found
+        return found

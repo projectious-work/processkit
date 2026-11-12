@@ -82,3 +82,27 @@ def test_the_rule_policy_fails_closed() -> None:
         policy.access_set(Principal("tester"), items, NOW)
     with pytest.raises(ValueError):
         policy.access_set(ALICE, items)
+
+
+@pytest.mark.req("PK-ACC-044", "PK-ACC-043", "PK-MCP-080")
+def test_equal_grants_share_one_set_and_nothing_else_does() -> None:
+    """Review F-07: the memo of the rule policy is keyed by the grants
+    that bind the principal at the request time, never by identity or
+    time."""
+    items = fixture.snapshot(fixture.common()).served()
+    policy = RuleAccess()
+    first = policy.access_set(ALICE, items, NOW)
+    assert policy.access_set(ALICE, items, NOW + 30) is first
+    twin = Principal("bob", ("engineering@example.com", "x"), "x509")
+    assert policy.access_set(twin, items, NOW) is first
+    other = policy.access_set(CI_BOT, items, NOW)
+    assert other is not first and other.digest != first.digest
+    nobody = policy.access_set(Principal("zed", (), "oidc"), items, NOW)
+    assert len(nobody) == 0
+    # After the Binding ends the principal gets another set.
+    late = policy.access_set(ALICE, items, 4102444800.0)
+    assert late is not first and len(late) == 0
+    # A new item list starts a new memo.
+    again = fixture.snapshot(fixture.common()).served()
+    assert policy.access_set(ALICE, again, NOW) is not first
+    assert policy.access_set(ALICE, again, NOW).digest == first.digest
