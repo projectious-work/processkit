@@ -104,6 +104,8 @@ class Context:
     # Set per request by a serving session (``serving.session``): the
     # snapshot, the access set, and the pinned profiles of the request.
     request: Any = None
+    # The kind table and registry of a non-local request (N-19).
+    visible: Any = None
     cache: Any = None
     sink: LogSink | None = None
     correlation_id: str = "-"
@@ -123,7 +125,7 @@ class Context:
     def for_request(self, **changes: Any) -> Context:
         """A context of one request: own diagnostics, shared services."""
         changes.setdefault("config_diagnostics", list(self.config_diagnostics))
-        return replace(self, diagnostics=[], **changes)
+        return replace(self, diagnostics=[], visible=None, **changes)
 
     def log(
         self,

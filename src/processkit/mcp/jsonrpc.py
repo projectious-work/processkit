@@ -137,6 +137,25 @@ def error_response(
     return response
 
 
+class Reply(bytes):
+    """An encoded error response that also tells its JSON-RPC code
+    and its diagnostic code, so that the shared server can choose the
+    HTTP status without parsing its own output (baseline N-12). It is
+    a ``bytes`` value: the stdio transport writes it unchanged."""
+
+    rpc_code: int | None = None
+    diagnostic: str | None = None
+
+
+def error_reply(
+    identifier: str | int | None, code: int, diagnostic: Diagnostic
+) -> Reply:
+    made = Reply(encode(error_response(identifier, code, diagnostic)))
+    made.rpc_code = code
+    made.diagnostic = diagnostic.code
+    return made
+
+
 def encode(message: dict[str, Any]) -> bytes:
     """One line of UTF-8 JSON without a line break."""
     return json.dumps(

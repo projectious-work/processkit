@@ -165,6 +165,7 @@ THREADING_IN_CORE = {
     "core/serving/session.py",
     "core/serving/snapshot.py",
     "core/serving/cache.py",
+    "core/access/records.py",
 }
 
 

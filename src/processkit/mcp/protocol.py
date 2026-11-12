@@ -52,6 +52,7 @@ class Protocol:
         methods: Mapping[str, Method],
         instructions: Callable[[Any], str],
         lifecycle: bool = True,
+        declared: Callable[[str], bool] | None = None,
     ) -> None:
         self._release = release
         self._manifest = manifest
@@ -61,6 +62,7 @@ class Protocol:
         self._methods = dict(methods)
         self._instructions = instructions
         self._lifecycle = lifecycle
+        self._declared = declared
         self._lock = threading.Lock()
         self.state = NEW if lifecycle else READY
 
@@ -83,7 +85,7 @@ class Protocol:
         return self.error(None, jsonrpc.INVALID_REQUEST, made)
 
     def error(self, identifier: Any, code: int, made: Diagnostic) -> bytes:
-        return jsonrpc.encode(jsonrpc.error_response(identifier, code, made))
+        return jsonrpc.error_reply(identifier, code, made)
 
     def internal(self, identifier: Any, error: BaseException) -> bytes:
         made = self._catalog.make(
@@ -145,6 +147,13 @@ class Protocol:
                 self.invalid("params", "it is not an object"),
             )
         params = params or {}
+        if self._declared is not None and not self._declared(method):
+            # A method without an operation declaration is never
+            # dispatched (PK-ACC-045; PK1-P5 review F-03).
+            raise Rejection(
+                jsonrpc.METHOD_NOT_FOUND,
+                self.invalid("method", "the server has no such method"),
+            )
         if method == INITIALIZE:
             versions = list(self._release["mcpProtocolVersions"])
             return {

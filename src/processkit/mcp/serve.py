@@ -6,18 +6,17 @@ command (amendment F-11)."""
 from __future__ import annotations
 
 import sys
-import threading
-from collections.abc import Callable, Mapping, Sequence
-from typing import Any, BinaryIO
+from collections.abc import Callable, Sequence
+from typing import BinaryIO
 
 from processkit.adapters.clock_system import SystemTimer
+from processkit.adapters.log_sinks import LockedSink
 from processkit.adapters.pin_static import StaticPins
 from processkit.adapters.probe_local import LocalProbe
 from processkit.core.kernel.diagnostics import Diagnostic
 from processkit.core.operations.context import Context
 from processkit.core.operations.repository import open_snapshot
 from processkit.core.operations.serve import ServingBackend
-from processkit.core.ports import LogSink
 from processkit.core.serving import profiles
 from processkit.core.serving.session import ServingSession
 from processkit.core.serving.snapshot import SnapshotManager
@@ -27,25 +26,6 @@ from processkit.mcp.stdio import StdioServer
 REQUEST_BYTES = "mcp.max-request-bytes"
 CONCURRENT = "mcp.max-concurrent-requests"
 TIMEOUT = "mcp.request-timeout-seconds"
-
-
-class _LockedSink:
-    """One log record at a time from the request threads."""
-
-    def __init__(self, inner: LogSink) -> None:
-        self._inner = inner
-        self._lock = threading.Lock()
-        self._closed = False
-
-    def emit(self, record: Mapping[str, Any]) -> None:
-        with self._lock:
-            if not self._closed:
-                self._inner.emit(record)
-
-    def close(self) -> None:
-        """Drop later records; an emit in progress ends first."""
-        with self._lock:
-            self._closed = True
 
 
 def unknown_profiles(ctx: Context, pinned: Sequence[str]) -> list[Diagnostic]:
@@ -85,7 +65,7 @@ def build(
 ) -> StdioServer:
     """Wire the stdio server over the context of the invocation."""
     if ctx.sink is not None:
-        ctx.sink = _LockedSink(ctx.sink)
+        ctx.sink = LockedSink(ctx.sink)
     ctx.component = "mcp"
     assert ctx.root is not None
     services = ctx.services
@@ -139,7 +119,7 @@ def run(
         server.run()
     finally:
         sys.stdout = previous
-        if isinstance(ctx.sink, _LockedSink):
+        if isinstance(ctx.sink, LockedSink):
             ctx.sink.close()
     if not server.interrupted:
         return 0

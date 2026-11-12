@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from typing import Any
 
@@ -10,11 +10,14 @@ from processkit.core.config.project import FILE_NAME, LOCK_NAME
 from processkit.core.inheritance.declarations import typed_name
 from processkit.core.kernel.diagnostics import Diagnostic, ordered
 from processkit.core.kernel.result import OperationResult
-from processkit.core.ontology.kinds import KindInfo
+from processkit.core.ontology.kinds import KindInfo, KindTable
+from processkit.core.ontology.references import ROOT, is_name, parse_ref
+from processkit.core.ontology.registry import Registry
 from processkit.core.operations.context import Context
 from processkit.core.ports import AccessSet
 from processkit.core.repository.itemset import Item, Snapshot
 from processkit.core.repository.revision import read_state
+from processkit.core.serving.status import full_status
 from processkit.core.writes.pipeline import Written
 from processkit.core.writes.plan import Plan
 
@@ -46,7 +49,13 @@ def result(
         signal = written.signal
         changes = tuple(change.to_json() for change in written.changes)
     if snapshot is not None:
-        found += repository_diagnostics(snapshot, command, addressed)
+        shown = repository_diagnostics(snapshot, command, addressed)
+        if is_remote(ctx):
+            # A finding of the resolution that names an item is never
+            # shown to a non-local principal: the item may be one it
+            # cannot read (PK-ACC-023, ``filtering.surfaces``).
+            shown = [made for made in shown if not names_item(made)]
+        found += shown
     if command == "validate":
         # PK-INH-045 with review F-07: an error in every form of
         # ``validate``, also when no snapshot could be opened.
@@ -107,6 +116,169 @@ def repository_diagnostics(
         else:
             out.append(replace(made, severity="warning"))
     return out
+
+
+LOCAL = "local"
+EXTENSION = "OntologyExtension"
+ROOT_FILES = (FILE_NAME, LOCK_NAME)
+
+
+def is_remote(ctx: Context) -> bool:
+    """Whether the request acts for a non-local principal: only then
+    Roles and Bindings decide and unreadable items must not be
+    observable (PK-ACC-046, PK-PROD-011)."""
+    return ctx.request is not None and not ctx.request.local
+
+
+def names_item(made: Diagnostic) -> bool:
+    """Whether a finding of the resolution names an item: by scope,
+    by an ``item`` member of its evidence, or by a file other than
+    the two root files."""
+    if made.scope == "item" or "item" in (made.evidence or {}):
+        return True
+    return made.file is not None and made.file not in ROOT_FILES
+
+
+def decide(
+    ctx: Context, verb: str, kind: str, namespace: str, name: str
+) -> None:
+    """Note one access decision of the request for the audit log
+    (PK-ACC-053); nothing for the ``local`` principal."""
+    request = ctx.request
+    if request is not None and request.decisions is not None:
+        request.decisions.decide(verb, kind, namespace, name)
+
+
+def decide_candidates(
+    ctx: Context,
+    snapshot: Snapshot,
+    verb: str,
+    kinds: Sequence[str] | None = None,
+    namespace: str | None = None,
+    only: Callable[[Item], bool] | None = None,
+) -> None:
+    """Note the decision for every candidate of an operation: every
+    served item of its kinds and namespace scope, before selector,
+    profiles, pin, matching, and paging (baseline N-16)."""
+    request = ctx.request
+    if request is None or request.decisions is None:
+        return
+    for item in snapshot.served():
+        if kinds is not None and item.kind not in kinds:
+            continue
+        if namespace is not None and item.namespace != namespace:
+            continue
+        if only is not None and not only(item):
+            continue
+        request.decisions.decide(
+            verb, item.kind or "", item.namespace, item.name or ""
+        )
+
+
+def tables(ctx: Context, snapshot: Snapshot) -> tuple[KindTable, Registry]:
+    """The kind table and the registry of the request. For a
+    non-local principal they hold the release entries and the entries
+    of the OntologyExtensions the principal may ``get``; a kind of
+    another extension is an unknown kind (baseline N-19). The tables
+    are a function of the snapshot and of the set of readable
+    extensions, so equal access gives equal tables."""
+    if not is_remote(ctx):
+        return snapshot.kinds, snapshot.registry
+    if ctx.visible is not None and ctx.visible[0] is snapshot:
+        return ctx.visible[1], ctx.visible[2]
+    access = access_of(ctx, snapshot)
+    readable = set()
+    for item in snapshot.served():
+        if item.kind != EXTENSION:
+            continue
+        decide(ctx, "get", EXTENSION, item.namespace, item.name or "")
+        if access.may("get", EXTENSION, item.namespace, item.name or ""):
+            readable.add(item.name)
+    kinds = KindTable(
+        [
+            info
+            for info in snapshot.kinds.kinds
+            if not getattr(info, "extension", None)
+            or info.extension in readable
+        ],
+        snapshot.kinds.reserved,
+    )
+    wanted = {f"{EXTENSION}/{name}" for name in readable}
+    document = dict(snapshot.registry.document)
+    for member in ("concepts", "relationTypes"):
+        document[member] = [
+            entry
+            for entry in document[member]
+            if "extension" not in entry or entry["extension"] in wanted
+        ]
+    registry = Registry(document)
+    ctx.visible = (snapshot, kinds, registry)
+    return kinds, registry
+
+
+def reference_target(
+    snapshot: Snapshot, text: Any
+) -> tuple[str, str, str] | None:
+    """The identity a typed reference names (PK-MODEL-071)."""
+    ref = parse_ref(text)
+    if ref is None:
+        return None
+    info = snapshot.kinds.get(ref.kind)
+    if info is not None and not info.namespaced:
+        return (ref.kind, ROOT, ref.name)
+    return (ref.kind, ref.namespace or ROOT, ref.name)
+
+
+def item_status(ctx: Context, snapshot: Snapshot, item: Item) -> dict[str, Any]:
+    """The full status of a single-item result. For a non-local
+    principal a reference to an item it may not ``get`` is unresolved
+    and carries nothing of the target (PK-ACC-024, baseline N-17), and
+    a diagnostic that names another file or item is reduced to its
+    code (baseline N-18)."""
+    status = full_status(item, snapshot.revision["commit"])
+    if not is_remote(ctx):
+        return status
+    access = access_of(ctx, snapshot)
+    references = []
+    for entry in status["references"]:
+        target = reference_target(snapshot, entry.get("ref"))
+        if entry.get("resolved") and target is not None:
+            decide(ctx, "get", *target)
+            if access.may("get", *target):
+                references.append(entry)
+                continue
+        references.append(
+            {
+                "pointer": entry.get("pointer"),
+                "ref": entry.get("ref"),
+                "resolved": False,
+            }
+        )
+    status["references"] = references
+    own = {item.path, *item.file_digests}
+    own.update(path for path, _ in item.override_files)
+    if item.amended_by is not None:
+        own.add(item.amended_by.path)
+        own.update(item.amended_by.file_digests)
+    typed = {item.typed_name()}
+    ordered_found = sorted(item.diagnostics, key=lambda made: made.sort_key())
+    shown = []
+    for made in ordered_found:
+        named = (made.evidence or {}).get("item")
+        foreign = (made.file is not None and made.file not in own) or (
+            isinstance(named, str)
+            and named not in typed
+            and reference_target(snapshot, named) != item.key
+        )
+        if foreign:
+            bare = ctx.catalog.make(
+                made.code, severity=made.severity, category=made.category
+            )
+            shown.append(bare.to_json())
+        else:
+            shown.append(made.to_json())
+    status["validation"]["diagnostics"] = shown
+    return status
 
 
 def access_of(ctx: Context, snapshot: Snapshot) -> AccessSet:
@@ -193,7 +365,7 @@ def resolve_kind(
 ) -> tuple[KindInfo | None, list[Diagnostic]]:
     """Resolve a TYPE operand (PK-CLI-049), or with ``exact`` the
     case-sensitive ``kind`` argument of a tool (PK-CONT-019)."""
-    kinds = snapshot.kinds
+    kinds, _ = tables(ctx, snapshot)
     info = kinds.get(token) if exact else kinds.resolve(token)
     if info is None:
         return None, [
@@ -223,10 +395,13 @@ def invalid_argument(ctx: Context, argument: str, reason: str) -> Diagnostic:
 def find_item(
     ctx: Context, snapshot: Snapshot, kind: str, namespace: str, name: str
 ) -> Item | None:
-    """Find a served item the principal may get; a forbidden item and
-    a missing item take the same path (PK-ACC-023)."""
-    item = snapshot.find(kind, namespace, name)
+    """Find a served item the principal may get. The key is looked up
+    in the access set first and nothing else depends on whether the
+    item exists, so a forbidden item and a missing item take the same
+    path (PK-ACC-023, PK-ACC-049; invariant I-41)."""
     access = access_of(ctx, snapshot)
-    if item is None or not access.may("get", kind, namespace, name):
+    if is_name(namespace) and is_name(name):
+        decide(ctx, "get", kind, namespace, name)
+    if not access.may("get", kind, namespace, name):
         return None
-    return item
+    return snapshot.find(kind, namespace, name)

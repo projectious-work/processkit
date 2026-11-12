@@ -28,6 +28,8 @@ class Call:
     principal: Principal
     interrupt: Interrupt
     correlation_id: str
+    # The one clock reading of a shared-server request (PK-ACC-043).
+    request_time: float | None = None
 
 
 class Handlers:
@@ -58,7 +60,10 @@ class Handlers:
 
     def _request(self, call: Call) -> RequestContext:
         return self._session.request(
-            call.principal, call.correlation_id, call.interrupt
+            call.principal,
+            call.correlation_id,
+            call.interrupt,
+            call.request_time,
         )
 
     @staticmethod

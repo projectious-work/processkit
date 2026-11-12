@@ -12,14 +12,19 @@ import threading
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from processkit.core.access.records import Recorder
+from processkit.core.kernel.redaction import Redactor
 from processkit.core.kernel.result import OperationResult
 from processkit.core.ports import (
     AccessPolicy,
     AccessSet,
+    AuditLog,
+    Clock,
     Interrupt,
     PinPolicy,
     Principal,
 )
+from processkit.core.serving import health
 from processkit.core.serving.cache import ResultCache
 from processkit.core.serving.snapshot import Served, SnapshotManager
 
@@ -34,6 +39,17 @@ class RequestContext:
     principal: Principal
     correlation_id: str
     interrupt: Interrupt
+    # The decisions of the request; None for the ``local`` principal,
+    # for which no record is written (PK-ACC-046).
+    decisions: Recorder | None = None
+
+    @property
+    def local(self) -> bool:
+        """Whether the request acts for the ``local`` principal."""
+        return self.principal.authenticator == LOCAL
+
+
+LOCAL = "local"
 
 
 class Backend(Protocol):
@@ -74,36 +90,86 @@ class ServingSession:
         pins: PinPolicy,
         backend: Backend,
         cache: ResultCache | None = None,
+        *,
+        audit: AuditLog | None = None,
+        clock: Clock | None = None,
+        redactor: Redactor | None = None,
     ) -> None:
         self._manager = manager
         self._access = access
         self._pins = pins
         self._backend = backend
+        self._audit = audit
+        self._clock = clock
+        self._redactor = redactor or Redactor()
         self._lock = threading.Lock()
         self.cache = cache if cache is not None else ResultCache()
 
     def request(
-        self, principal: Principal, correlation_id: str, interrupt: Interrupt
+        self,
+        principal: Principal,
+        correlation_id: str,
+        interrupt: Interrupt,
+        request_time: float | None = None,
     ) -> RequestContext:
-        """Start a request: check for changes, then authorize once."""
+        """Start a request: check for changes, then authorize once.
+        ``request_time`` is the one clock reading of the request; it
+        reaches the access policy and nothing else (PK-ACC-043)."""
         state = self._manager.current()
         with self._lock:
             self.cache.retain(state.generation, state.source_digest)
         snapshot = state.snapshot
         items = snapshot.served() if snapshot is not None else ()
-        access = self._access.access_set(principal, items)
+        access = self._access.access_set(principal, items, request_time)
         pinned = tuple(sorted(set(self._pins.pinned_profiles(principal))))
+        decisions = None
+        if principal.authenticator != LOCAL and self._audit is not None:
+            decisions = Recorder(principal, access)
         return RequestContext(
-            state, access, pinned, principal, correlation_id, interrupt
+            state,
+            access,
+            pinned,
+            principal,
+            correlation_id,
+            interrupt,
+            decisions,
         )
+
+    def state(self) -> str:
+        """The health state of the current generation, read without a
+        principal (``GET /healthz``, PK-MCP-088)."""
+        return health.report(self._manager.current().loaded)["state"]
+
+    def flush(self, rc: RequestContext, operation: str | None = None) -> None:
+        """Hand the decisions of the request to the audit log, in one
+        call, before its response is released. A failure raises: the
+        request then fails closed (baseline N-24). Decisions made
+        before a time-out or a cancellation are written as well."""
+        if rc.decisions is None or self._audit is None:
+            return
+        time = self._clock.now_utc() if self._clock else ""
+        records = rc.decisions.records(
+            time=time,
+            correlation_id=rc.correlation_id,
+            redactor=self._redactor,
+            operation=operation,
+        )
+        if records:
+            self._audit.write(records)
 
     def call(
         self, rc: RequestContext, tool: str, arguments: Any
     ) -> OperationResult:
-        return self._backend.call(rc, self.cache, tool, arguments)
+        try:
+            return self._backend.call(rc, self.cache, tool, arguments)
+        finally:
+            self.flush(rc, tool)
 
     def briefing(self, rc: RequestContext) -> str:
-        return self._backend.briefing(rc)
+        try:
+            return self._backend.briefing(rc)
+        finally:
+            self.flush(rc, "briefing")
 
     def health(self, rc: RequestContext) -> dict[str, Any]:
         return self._backend.health(rc)
@@ -111,17 +177,29 @@ class ServingSession:
     def resources_list(
         self, rc: RequestContext, cursor: Any = None
     ) -> tuple[list[dict[str, Any]], str | None]:
-        return self._backend.resources_list(rc, cursor)
+        try:
+            return self._backend.resources_list(rc, cursor)
+        finally:
+            self.flush(rc, "resources/list")
 
     def resource_read(self, rc: RequestContext, uri: Any) -> str:
-        return self._backend.resource_read(rc, uri)
+        try:
+            return self._backend.resource_read(rc, uri)
+        finally:
+            self.flush(rc, "resources/read")
 
     def prompts_list(
         self, rc: RequestContext, cursor: Any = None
     ) -> tuple[list[dict[str, Any]], str | None]:
-        return self._backend.prompts_list(rc, cursor)
+        try:
+            return self._backend.prompts_list(rc, cursor)
+        finally:
+            self.flush(rc, "prompts/list")
 
     def prompt_get(
         self, rc: RequestContext, name: Any
     ) -> tuple[str | None, str]:
-        return self._backend.prompt_get(rc, name)
+        try:
+            return self._backend.prompt_get(rc, name)
+        finally:
+            self.flush(rc, "prompts/get")

@@ -116,7 +116,9 @@ def open_snapshot(
     reader = fs or ctx.fs
     loader = make_loader(ctx, fs)
     items = loader.load(ctx.project.document_sources)
-    if draft is not None:
+    request = ctx.request
+    remote = draft is not None and request is not None and not request.local
+    if draft is not None and not remote:
         items = [
             item
             for item in items
@@ -154,6 +156,43 @@ def open_snapshot(
             found.diagnostics,
             found.profiles,
         )
+    if remote:
+        # A non-local principal's draft is checked against the items
+        # it may ``get`` and nothing else: an unreadable item is no
+        # reference target, no duplicate, no Container, and no
+        # extension for it (access-control@v1 ``validate``; N-19).
+        # The draft joins after the resolution, so it cannot probe an
+        # upstream item through an override either.
+        access = request.access
+
+        def readable(item: Item) -> bool:
+            return access.may(
+                "get", item.kind or "", item.namespace, item.name or ""
+            )
+
+        kept = [
+            item
+            for item in items
+            if item.identified
+            and not (draft.identified and item.key == draft.key)
+            and readable(item)
+        ]
+        # A namespace is known to the principal when it may get the
+        # Container or an item in it (review F-05, N-32): such a
+        # Container stays, so that the namespace of a readable item
+        # is no unknown one for the draft.
+        known = {item.namespace for item in kept}
+        kept += [
+            item
+            for item in items
+            if item.identified
+            and item.kind == "Container"
+            and item.name in known
+            and not readable(item)
+            and not (draft.identified and item.key == draft.key)
+        ]
+        items = kept
+        items.append(draft)
     validated = make_engine(ctx, profiles).validate(items)
     _attribute(items)
     stored = [item for item in items if not item.draft]
