@@ -61,6 +61,17 @@ def source(tmp_path_factory: pytest.TempPathFactory) -> Path:
     git(root, "init", "-q", "-b", "main")
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "copy")
+    # The freeze tags of the specifications, which the gate
+    # ``spec-freeze`` compares the frozen versions with (V1-08).
+    git(
+        root,
+        "fetch",
+        "-q",
+        "--no-tags",
+        "--depth=1",
+        str(REPO),
+        "refs/tags/spec/*:refs/tags/spec/*",
+    )
     return root
 
 
@@ -298,3 +309,53 @@ def test_a_version_mismatch_builds_nothing(
     code, target = build.run(clone, tmp_path / "out", "3.12")
     assert code == 1 and target is not None
     assert {"version-consistency", "lock-check"} <= failed_gates(target)
+
+
+@pytest.mark.req("PK-ARCH-013", "PK-REL-001")
+def test_v108_a_frozen_file_edited_with_its_digest_builds_nothing(
+    source: Path, tmp_path: Path
+) -> None:
+    """PK1-P8 verification round 1, V1-08 (``attack.sh``): a
+    requirement is appended to a frozen file and the new digest is
+    written into ``FREEZE.sha256`` in the same commit."""
+    import hashlib
+
+    clone = tmp_path / "clone"
+    git(tmp_path, "clone", "-q", str(source), str(clone))
+    frozen = clone / "spec/cli/v1/requirements.md"
+    with frozen.open("a", encoding="utf-8") as handle:
+        handle.write("\n- **PK-CLI-999:** one more requirement.\n")
+    digest = hashlib.sha256(frozen.read_bytes()).hexdigest()
+    freeze = clone / "spec/cli/v1/FREEZE.sha256"
+    lines = [
+        f"{digest}  requirements.md"
+        if line.endswith("  requirements.md")
+        else line
+        for line in freeze.read_text("utf-8").splitlines()
+    ]
+    freeze.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    git(clone, "commit", "-q", "-am", "edit a frozen specification")
+    run = build.Build(clone, "3.12")
+    assert run.check_source() is False
+    (failed,) = [g for g in run.gates if not g.ok]
+    assert failed.id == "spec-freeze"
+    assert not any("its digest" in problem for problem in failed.problems)
+    assert any("tree of tag spec/cli/v1" in p for p in failed.problems)
+    code, target = build.run(clone, tmp_path / "out", "3.12")
+    assert code == 1 and target is not None
+    assert failed_gates(target) == {"spec-freeze"}
+
+
+@pytest.mark.req("PK-ARCH-013")
+def test_v108_a_checkout_without_the_freeze_tags_builds_nothing(
+    source: Path, tmp_path: Path
+) -> None:
+    clone = tmp_path / "clone"
+    git(tmp_path, "clone", "-q", "--no-tags", str(source), str(clone))
+    code, target = build.run(clone, tmp_path / "out", "3.12")
+    assert code == 1 and target is not None
+    assert failed_gates(target) == {"spec-freeze"}
+    record = json.loads((target / "build-record.json").read_text("utf-8"))
+    (gate,) = [g for g in record["gates"] if g["id"] == "spec-freeze"]
+    assert len(gate["problems"]) == 9
+    assert all("is missing in this repository" in p for p in gate["problems"])

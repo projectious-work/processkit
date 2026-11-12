@@ -119,6 +119,7 @@ _PIN = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]*)==([A-Za-z0-9.!+_-]+)")
 _PEP440 = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:(a|b|rc)(\d+))?(?:\.dev(\d+))?")
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _HEX40 = re.compile(r"[0-9a-f]{40}")
+_FREEZE_TAG = re.compile(r"spec/[a-z0-9][a-z0-9-]*/v[0-9]+")
 
 
 @dataclass(frozen=True)
@@ -532,8 +533,80 @@ def generator_check(repo: Path) -> Gate:
     return gate("generator-drift", "PK-ARCH-013", problems)
 
 
+def _blob_id(data: bytes, digits: int) -> str:
+    """The Git object ID of a blob (SHA-1 or SHA-256 repository)."""
+    digest = hashlib.sha1 if digits == 40 else hashlib.sha256  # noqa: S324
+    return digest(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def _tagged_files(repo: Path, tag: str, directory: str) -> dict | None:
+    """Path and blob ID of every file of ``directory`` in the tree of
+    the tag ``tag``; None when the repository has no such tag."""
+    ref = f"refs/tags/{tag}"
+    if _git(repo, "rev-parse", "--verify", "--quiet", ref).returncode != 0:
+        return None
+    listed = _git(repo, "ls-tree", "-r", "-z", "--full-tree", ref, directory)
+    if listed.returncode != 0:
+        return None
+    files = {}
+    for row in listed.stdout.split("\0"):
+        if not row:
+            continue
+        head, _, path = row.partition("\t")
+        files[path] = head.split(" ")[2]
+    return files
+
+
+def _freeze_tag(repo: Path, directory: str, problems: list[str]) -> str | None:
+    """Compare a frozen version with the tree of its freeze tag
+    ``spec/<slug>/v<N>``; return the commit of the tag.
+
+    The digest file of a version is no proof of its own: a frozen file
+    and its digest can be edited together (PK1-P8 verification round 1,
+    V1-08). The tag fixes the version. Without the tag nothing is
+    proven, so the gate fails.
+    """
+    tag = directory
+    tagged = _tagged_files(repo, tag, directory)
+    if tagged is None:
+        problems.append(
+            f"tag {tag} is missing in this repository, so the frozen "
+            f"version {directory} cannot be compared with it (fetch the "
+            "tags: git fetch --tags)"
+        )
+        return None
+    if not tagged:
+        problems.append(f"tag {tag} holds no file below {directory}")
+    digits = len(next(iter(tagged.values()), "0" * 40))
+    found = {}
+    base = repo / directory
+    for path in sorted(base.rglob("*")) if base.is_dir() else ():
+        rel = path.relative_to(repo).as_posix()
+        if path.is_symlink():
+            found[rel] = _blob_id(os.fsencode(os.readlink(path)), digits)
+        elif path.is_file():
+            found[rel] = _blob_id(path.read_bytes(), digits)
+    for rel in sorted(set(tagged) | set(found)):
+        if rel not in found:
+            problems.append(f"frozen file {rel} of tag {tag} is missing")
+        elif rel not in tagged:
+            problems.append(f"file {rel} is not in tag {tag}")
+        elif found[rel] != tagged[rel]:
+            problems.append(
+                f"frozen file {rel} differs from the tree of tag {tag}"
+            )
+    commit = _git(repo, "rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}")
+    return commit.stdout.strip() or None
+
+
 def spec_freeze(repo: Path) -> Gate:
-    """Every ``FREEZE.sha256`` of the frozen specifications holds."""
+    """Every frozen specification version is what its freeze fixes.
+
+    Two proofs, both required: every ``FREEZE.sha256`` holds, and every
+    version directory equals the tree of its tag ``spec/<slug>/v<N>``.
+    A version is frozen when it has a digest file or a tag; a tagged
+    version cannot leave the gate by dropping its digest file.
+    """
     problems: list[str] = []
     files = 0
     freezes = sorted(repo.glob("spec/*/v*/FREEZE.sha256"))
@@ -551,11 +624,24 @@ def spec_freeze(repo: Path) -> Gate:
                 problems.append(f"frozen file {rel} differs from its digest")
     if not freezes:
         problems.append("no spec/*/v*/FREEZE.sha256 found")
+    versions = {f.parent.relative_to(repo).as_posix() for f in freezes}
+    listed = _git(repo, "tag", "--list", "spec/*/v*")
+    if listed.returncode != 0:
+        problems.append("Git cannot list the freeze tags")
+    versions.update(
+        name for name in listed.stdout.split() if _FREEZE_TAG.fullmatch(name)
+    )
+    tags = {}
+    for directory in sorted(versions):
+        commit = _freeze_tag(repo, directory, problems)
+        if commit is not None:
+            tags[directory] = commit
     evidence = {
         "specifications": [
             f.parent.relative_to(repo).as_posix() for f in freezes
         ],
         "files": files,
+        "tags": tags,
     }
     return gate("spec-freeze", "PK-ARCH-013", problems, evidence)
 
