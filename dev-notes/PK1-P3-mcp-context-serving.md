@@ -101,7 +101,7 @@ reference host with two locked upstreams belongs to PK1-P8.
   `get_context`, `list`, and `validate`; loading a snapshot is not
   interruptible, and `get`, `explain`, and `ontology` check only at
   the start of the call.
-- Owner decisions recorded in
+- Open owner decisions, recorded in
   `cycles/PK1-P3/plan-amendments.md`: the self-contained output
   schema (V-03), the fallback briefing against the budget (V-05), the
   interim code `mcp-context-serving.working-copy-changing`, and the

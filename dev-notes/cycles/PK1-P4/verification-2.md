@@ -19,7 +19,8 @@ integration owner's closure item.
 ## 1. Basis and method
 
 Contract as in round 1 (`verification-1.md` section 1), plus the
-integration owner's decisions for this round, taken as given:
+integration owner's interim readings for this round, taken as given
+(none is a decision of the product owner):
 (a) "store versus follow": `fetch` stores every commit the serving lock
 names, each verified against the serving lock's digest; a source that
 appears only in an upstream's own lock without a declaration on its path
@@ -260,3 +261,12 @@ Phrased against the contract only.
 
 Repeat after correction: the reproduction of R-01 at depths 1 and 2 and
 with a swapped source.
+
+## Correction note (PK1-P8)
+
+Added on 2026-11-12 under PK1-P8 plan review finding 6 (rows 3 and 9 of
+"Owner decisions missing from the list"). Section 1 called the readings
+(a) to (d) "the integration owner's decisions". The product owner has
+not decided them (OD-61). Until the owner answers, each is an interim
+reading of the integration owner. Only the wording was corrected;
+nothing else in this record was changed.
