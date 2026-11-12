@@ -26,6 +26,7 @@ from processkit.core.operations.common import (
     result,
 )
 from processkit.core.operations.context import Context, read_project
+from processkit.core.operations.disclosure import blocked_for_remote
 from processkit.core.operations.repository import open_snapshot
 from processkit.core.ports import (
     DIRECTORY,
@@ -263,7 +264,11 @@ class ServingBackend:
         if loaded.working_copy.outcome != PASSED:
             return OperationResult(
                 command=command,
-                diagnostics=tuple(loaded.blocking),
+                diagnostics=tuple(
+                    loaded.blocking
+                    if rc.local
+                    else blocked_for_remote(loaded.blocking, ctx.catalog)
+                ),
                 root=ctx.root,
             )
         try:

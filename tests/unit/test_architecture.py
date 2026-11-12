@@ -580,3 +580,109 @@ def test_the_server_and_the_access_core_write_no_file() -> None:
         path = SRC / "adapters" / f"{name}.py"
         if path.is_file():
             assert not _writes(path.read_text("utf-8")), path
+
+
+# -- PK1-P5 delta review DR-03: the reviewed read sites ------------------
+SNAPSHOT_ACCESSORS = {
+    "served",
+    "find",
+    "all_diagnostics",
+    "items",
+    "diagnostics",
+}
+# (module, function, accessor): every place outside the repository
+# loader, the validation, and the inheritance packages that reads
+# items or findings from a snapshot. Each was reviewed for the access
+# set (plan section 4.9; ``plan-review-delta.md`` section 2). A new
+# site fails this test until it is reviewed and listed.
+REVIEWED_READ_SITES = {
+    # Enforcement points of the serving operations.
+    ("core/operations/common.py", "access_of", "served"),
+    ("core/operations/common.py", "decide_candidates", "served"),
+    ("core/operations/common.py", "find_item", "find"),
+    ("core/operations/common.py", "repository_diagnostics", "diagnostics"),
+    ("core/operations/common.py", "repository_diagnostics", "find"),
+    ("core/operations/common.py", "tables", "served"),
+    ("core/operations/get_context.py", "build", "served"),
+    ("core/operations/resources.py", "get_prompt", "find"),
+    ("core/operations/resources.py", "list_prompts", "served"),
+    ("core/operations/resources.py", "list_resources", "served"),
+    ("core/serving/briefing.py", "build", "served"),
+    ("core/serving/health.py", "content_outcome", "all_diagnostics"),
+    ("core/serving/health.py", "content_outcome", "items"),
+    ("core/serving/listing.py", "select", "served"),
+    ("core/serving/session.py", "request", "served"),
+    # ``auth can-i``: a local invocation behind the impersonate
+    # privilege.
+    ("core/operations/auth.py", "can_i", "served"),
+    # CLI-only operations of the local principal.
+    ("core/operations/apply.py", "_place", "items"),
+    ("core/operations/create.py", "run", "items"),
+    ("core/operations/planned.py", "bound_inputs", "items"),
+    ("core/operations/planned.py", "validate_planned", "items"),
+    ("core/operations/selection.py", "_declared", "items"),
+    ("core/operations/selection.py", "select_items", "items"),
+    # Start of the shared server: warnings for the operator only.
+    ("server/serve.py", "run", "diagnostics"),
+}
+READ_PACKAGES = (
+    "core/operations",
+    "core/serving",
+    "core/access",
+    "mcp",
+    "server",
+    "adapters",
+    "cli",
+)
+
+
+def _is_snapshot(node: ast.AST) -> bool:
+    if isinstance(node, ast.Name):
+        return node.id in ("snapshot", "shot")
+    return isinstance(node, ast.Attribute) and node.attr == "snapshot"
+
+
+def read_sites(source: str, module: str) -> set[tuple[str, str, str]]:
+    found: set[tuple[str, str, str]] = set()
+
+    def visit(node: ast.AST, function: str) -> None:
+        for child in ast.iter_child_nodes(node):
+            inner = function
+            if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef):
+                inner = child.name
+            if (
+                isinstance(child, ast.Attribute)
+                and child.attr in SNAPSHOT_ACCESSORS
+                and _is_snapshot(child.value)
+            ):
+                found.add((module, function, child.attr))
+            visit(child, inner)
+
+    visit(ast.parse(source), "<module>")
+    return found
+
+
+def test_detects_an_unreviewed_read_of_the_snapshot() -> None:
+    sample = (
+        "def leak(ctx, snapshot):\n"
+        "    return [item.name for item in snapshot.served()]\n"
+        "def other(rc):\n"
+        "    return rc.state.snapshot.find('a', 'b', 'c')\n"
+    )
+    assert read_sites(sample, "core/operations/new.py") == {
+        ("core/operations/new.py", "leak", "served"),
+        ("core/operations/new.py", "other", "find"),
+    }
+    assert not read_sites("def f(data):\n    return data.items()\n", "x.py")
+
+
+@pytest.mark.req("PK-ACC-017", "PK-ACC-023", "PK-PROD-011")
+def test_only_reviewed_sites_read_items_from_a_snapshot() -> None:
+    """Delta review DR-03: the access set is enforced at call sites,
+    so the call sites are pinned."""
+    found: set[tuple[str, str, str]] = set()
+    for package in READ_PACKAGES:
+        for path in sorted((SRC / package).rglob("*.py")):
+            found |= read_sites(path.read_text("utf-8"), relative(path))
+    assert found - REVIEWED_READ_SITES == set()
+    assert REVIEWED_READ_SITES - found == set()

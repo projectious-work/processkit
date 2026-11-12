@@ -8,7 +8,7 @@ import threading
 from collections.abc import Sequence
 from typing import Any
 
-from processkit.core.access import evaluate, model, sources
+from processkit.core.access import evaluate, model
 from processkit.core.ports import AccessSet, ItemIdentity, Principal
 
 LOCAL = "local"
@@ -26,7 +26,7 @@ class RuleAccess:
         self._lock = threading.Lock()
         self._items: tuple[Any, ...] = ()
         self._base: model.RuleBase | None = None
-        self._sets: dict[tuple[str, ...], AccessSet] = {}
+        self._sets: dict[tuple, AccessSet] = {}
         self._sets_of: model.RuleBase | None = None
         self.builds = 0
 
@@ -59,14 +59,18 @@ class RuleAccess:
         if request_time is None:
             raise ValueError("the rule policy needs the request time")
         base = self.rule_base(items)
-        # Only entries below a declared upstream are rule sources.
-        imports = sources.importable(self._imports, declared)
-        grants = evaluate.grants_of(base, principal, request_time, imports)
+        # Rule sources and grants are assembled by the one function
+        # that ``auth can-i`` uses too (delta review DR-11).
+        grants = evaluate.bound_grants(
+            base, principal, request_time, self._imports, declared
+        )
         # The set is a function of the rule base and of the grants
         # that bind the principal at the request time, so equal grant
-        # lists share one immutable set. The key holds no identity
-        # and no time (review F-07; PK-ACC-043).
-        key = tuple(grant.binding for grant in grants)
+        # lists share one immutable set. The key names every grant by
+        # its Binding and its source, so it determines the value
+        # without relying on a validation rule; it holds no identity
+        # and no time (review F-07, DR-04; PK-ACC-043).
+        key = tuple((grant.binding, grant.source) for grant in grants)
         with self._lock:
             if self._sets_of is not base:
                 self._sets = {}

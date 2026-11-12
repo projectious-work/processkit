@@ -21,10 +21,22 @@ PRINCIPAL = S.schemas.validator(
     "access-control/principal.schema.json"
 )
 NOW = 1794355200.0
+
+
+def peer(*facts):
+    """Peer facts of a certificate that is valid at ``NOW``, unless
+    the validity bounds are given."""
+    padded = [*facts, (), (), False, False][: max(4, len(facts))]
+    padded[: len(facts)] = facts
+    if len(padded) == 4:
+        padded += [NOW - 10, NOW + 10]
+    return PeerFacts(*padded)
+
+
 SETTINGS = ServerSettings(
     authenticators=("trusted-proxy", "oidc"), proxy_names=("proxy-p",)
 )
-PROXY_PEER = PeerFacts(("proxy-p",), (), False, True)
+PROXY_PEER = peer(("proxy-p",), (), False, True)
 
 
 @pytest.mark.req("PK-ACC-037")
@@ -147,12 +159,12 @@ HEADERS = (
     "peer",
     [
         None,
-        PeerFacts(("other",), (), True, False),
-        PeerFacts(("other",), (), True, True),
-        PeerFacts(("proxy-p", "other"), (), False, True),
-        PeerFacts((), (), False, True),
-        PeerFacts(("proxy-p",), (), True, False),
-        PeerFacts(("Proxy-P",), (), False, True),
+        peer(("other",), (), True, False),
+        peer(("other",), (), True, True),
+        peer(("proxy-p", "other"), (), False, True),
+        peer((), (), False, True),
+        peer(("proxy-p",), (), True, False),
+        peer(("Proxy-P",), (), False, True),
     ],
 )
 def test_identity_headers_are_removed_from_other_connections(peer) -> None:
@@ -262,9 +274,7 @@ def test_journey_4_a_valid_token_wins_after_the_removal() -> None:
     assert chain.authenticate(authenticators, facts, NOW, False) == Rejected(
         "untrusted-proxy-header"
     )
-    facts = proxy.strip(
-        HEADERS, PeerFacts(("other",), (), False, True), SETTINGS
-    )
+    facts = proxy.strip(HEADERS, peer(("other",), (), False, True), SETTINGS)
     assert chain.authenticate(authenticators, facts, NOW, False) == Rejected(
         "untrusted-proxy-header"
     )
@@ -286,16 +296,33 @@ def test_the_x509_mapping() -> None:
         return run(RequestFacts(peer=peer), NOW)
 
     assert outcome(None) is None
-    assert outcome(PeerFacts(("proxy-p",), (), False, True)) is None
+    assert outcome(peer(("proxy-p",), (), False, True)) is None
     assert outcome(
-        PeerFacts(("ci-bot",), ("ops", "release", "ops"), True, False)
+        peer(("ci-bot",), ("ops", "release", "ops"), True, False)
     ) == Accepted(Principal("ci-bot", ("ops", "release"), "x509"))
-    assert outcome(PeerFacts(("a", "b"), (), True)) == Rejected("missing-user")
-    assert outcome(PeerFacts((), ("ops",), True)) == Rejected("missing-user")
-    assert outcome(PeerFacts(("u" * 300,), (), True)) == Rejected(
+    assert outcome(peer(("a", "b"), (), True)) == Rejected("missing-user")
+    assert outcome(peer((), ("ops",), True)) == Rejected("missing-user")
+    assert outcome(peer(("u" * 300,), (), True)) == Rejected("invalid-token")
+    expired = peer(("ci-bot",), (), True, False, NOW - 10, NOW - 1)
+    assert outcome(expired) == Rejected("invalid-token")
+    future = peer(("ci-bot",), (), True, False, NOW + 1, NOW + 10)
+    assert outcome(future) == Rejected("invalid-token")
+
+
+@pytest.mark.req("PK-ACC-014", "PK-ACC-046")
+def test_dr_07_defaults_fail_closed() -> None:
+    """Delta review DR-07: peer facts without validity bounds are
+    valid at no time, and the allow-all policy serves only the local
+    principal."""
+    from processkit.adapters.access_local import LocalAccess
+
+    bare = PeerFacts(("ci-bot",), ("ops",), True, False)
+    assert not bare.not_before <= NOW <= bare.not_after
+    assert x509.authenticator()(RequestFacts(peer=bare), NOW) == Rejected(
         "invalid-token"
     )
-    expired = PeerFacts(("ci-bot",), (), True, False, NOW - 10, NOW - 1)
-    assert outcome(expired) == Rejected("invalid-token")
-    future = PeerFacts(("ci-bot",), (), True, False, NOW + 1, NOW + 10)
-    assert outcome(future) == Rejected("invalid-token")
+    policy = LocalAccess()
+    assert policy.access_set(Principal("tester"), []).digest
+    for authenticator in ("oidc", "x509", "trusted-proxy", "anonymous"):
+        with pytest.raises(ValueError):
+            policy.access_set(Principal("alice", (), authenticator), [])

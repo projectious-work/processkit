@@ -408,3 +408,37 @@ def test_no_record_holds_a_header_or_a_body() -> None:
         if record["event"] == "security.origin-rejected"
     ]
     assert len(origin[0]) == 256
+
+
+@pytest.mark.req("PK-ACC-052", "PK-ACC-033")
+def test_dr_08_health_is_read_at_most_once_per_second() -> None:
+    """Delta review DR-08: the unauthenticated, uncounted endpoint
+    does not run a change check per request."""
+    h = Harness()
+
+    class Counting:
+        calls = 0
+
+        def state(self) -> str:
+            self.calls += 1
+            return "degraded" if self.calls > 1 else "healthy"
+
+    counting = Counting()
+    h.pipeline._health = counting
+
+    def health() -> bytes:
+        return h.request(method="GET", target="/healthz", token=None).body
+
+    for _ in range(50):
+        assert health() == b'{"state":"healthy"}'
+    assert counting.calls == 1
+    h.timer.now += 0.99
+    health()
+    assert counting.calls == 1
+    h.timer.now += 0.02
+    assert health() == b'{"state":"degraded"}'
+    assert counting.calls == 2
+    # A clock that steps back reads again instead of trusting the memo.
+    h.timer.now -= 50
+    health()
+    assert counting.calls == 3

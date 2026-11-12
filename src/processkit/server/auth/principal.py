@@ -36,8 +36,10 @@ class PeerFacts:
     organizations: tuple[str, ...] = ()
     in_x509_bundle: bool = False
     in_proxy_bundle: bool = False
-    not_before: float = float("-inf")
-    not_after: float = float("inf")
+    # Without bounds from the TLS layer the certificate is valid at
+    # no time (delta review DR-07).
+    not_before: float = float("inf")
+    not_after: float = float("-inf")
 
 
 def _checked(value: object) -> str:

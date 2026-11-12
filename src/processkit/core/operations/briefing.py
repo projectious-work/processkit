@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from processkit.core.operations.common import decide_candidates
+from processkit.core.operations.common import decide_candidates, verb_of
 from processkit.core.operations.context import Context
 from processkit.core.serving import briefing
 
@@ -27,11 +27,16 @@ def run(ctx: Context) -> str:
     if state.snapshot is not None:
         # Candidates (baseline N-16): every indexed item with ``list``
         # and every always-on Standard with ``get``, before the pin.
-        decide_candidates(ctx, state.snapshot, "list", briefing.INDEX_KINDS)
         decide_candidates(
             ctx,
             state.snapshot,
-            "get",
+            verb_of("briefing index"),
+            briefing.INDEX_KINDS,
+        )
+        decide_candidates(
+            ctx,
+            state.snapshot,
+            verb_of("briefing rules of always-on standards"),
             ("Standard",),
             only=lambda item: item.valid and item.spec.get("alwaysOn") is True,
         )

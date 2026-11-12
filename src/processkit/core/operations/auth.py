@@ -11,7 +11,7 @@ import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from processkit.core.access import evaluate, model, records, sources
+from processkit.core.access import evaluate, model, records
 from processkit.core.inheritance import access_import
 from processkit.core.kernel.result import OperationResult
 from processkit.core.ontology.references import ROOT, is_name
@@ -122,21 +122,20 @@ def can_i(
     # The principal of the decision is the impersonated one; the only
     # authenticator of a CLI invocation is ``local`` (review F-06).
     impersonated = Principal(request.user, groups, "local")
-    imports = sources.importable(
-        ctx.settings.operator.get(access_import.KEY, ()), snapshot.upstreams
+    # The same assembly of rule sources and grants as the shared
+    # server (delta review DR-11).
+    found = evaluate.explain(
+        base,
+        items,
+        impersonated,
+        request_time,
+        ctx.settings.operator.get(access_import.KEY, ()),
+        snapshot.upstreams,
+        request.verb,
+        info.kind,
+        namespace,
+        request.name,
     )
-    grants = evaluate.grants_of(base, impersonated, request_time, imports)
-    if request.name is None:
-        found = evaluate.decide_kind(
-            grants, base, request.verb, info.kind, namespace
-        )
-    else:
-        item = snapshot.find(info.kind, namespace, request.name)
-        found = (
-            evaluate.DENY
-            if item is None
-            else evaluate.decide(grants, base, request.verb, item)
-        )
     audit.write(
         [
             records.decision(

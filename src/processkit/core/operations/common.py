@@ -6,6 +6,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from typing import Any
 
+from processkit.core.access import declarations
 from processkit.core.config.project import FILE_NAME, LOCK_NAME
 from processkit.core.inheritance.declarations import typed_name
 from processkit.core.kernel.diagnostics import Diagnostic, ordered
@@ -14,6 +15,7 @@ from processkit.core.ontology.kinds import KindInfo, KindTable
 from processkit.core.ontology.references import ROOT, is_name, parse_ref
 from processkit.core.ontology.registry import Registry
 from processkit.core.operations.context import Context
+from processkit.core.operations.disclosure import names_item
 from processkit.core.ports import AccessSet
 from processkit.core.repository.itemset import Item, Snapshot
 from processkit.core.repository.revision import read_state
@@ -125,10 +127,9 @@ def repository_diagnostics(
 
 LOCAL = "local"
 EXTENSION = "OntologyExtension"
-ROOT_FILES = (FILE_NAME, LOCK_NAME)
-# Findings about the operator's configuration: for the operator (the
-# start of the server and its log), never for a remote caller.
-OPERATOR_FINDINGS = frozenset({"inheritance.import-unknown-upstream"})
+# The verb of ``get``, ``explain``, ``resources/read``, ``prompts/get``
+# and of the OntologyExtension lookup behind ``ontology``.
+GET = declarations.operation("get").verb or ""
 
 
 def is_remote(ctx: Context) -> bool:
@@ -138,16 +139,14 @@ def is_remote(ctx: Context) -> bool:
     return ctx.request is not None and not ctx.request.local
 
 
-def names_item(made: Diagnostic) -> bool:
-    """Whether a finding of the resolution must stay away from a
-    non-local principal: it names an item (by scope, by an ``item``
-    member of its evidence, or by a file other than the two root
-    files), or it concerns the operator configuration."""
-    if made.scope == "item" or "item" in (made.evidence or {}):
-        return True
-    if made.code in OPERATOR_FINDINGS:
-        return True
-    return made.file is not None and made.file not in ROOT_FILES
+def verb_of(operation: str) -> str:
+    """The verb an operation requires, from the one registry
+    (PK-ACC-045; delta review DR-03). An operation without a verb
+    reads no stored item and must not ask for one."""
+    verb = declarations.operation(operation).verb
+    if verb is None:
+        raise KeyError(operation)
+    return verb
 
 
 def decide(
@@ -202,8 +201,8 @@ def tables(ctx: Context, snapshot: Snapshot) -> tuple[KindTable, Registry]:
     for item in snapshot.served():
         if item.kind != EXTENSION:
             continue
-        decide(ctx, "get", EXTENSION, item.namespace, item.name or "")
-        if access.may("get", EXTENSION, item.namespace, item.name or ""):
+        decide(ctx, GET, EXTENSION, item.namespace, item.name or "")
+        if access.may(GET, EXTENSION, item.namespace, item.name or ""):
             readable.add(item.name)
     kinds = KindTable(
         [
@@ -254,8 +253,9 @@ def item_status(ctx: Context, snapshot: Snapshot, item: Item) -> dict[str, Any]:
     for entry in status["references"]:
         target = reference_target(snapshot, entry.get("ref"))
         if entry.get("resolved") and target is not None:
-            decide(ctx, "get", *target)
-            if access.may("get", *target):
+            verb = verb_of("reference resolution")
+            decide(ctx, verb, *target)
+            if access.may(verb, *target):
                 references.append(entry)
                 continue
         references.append(
@@ -422,7 +422,7 @@ def find_item(
     path (PK-ACC-023, PK-ACC-049; invariant I-41)."""
     access = access_of(ctx, snapshot)
     if is_name(namespace) and is_name(name):
-        decide(ctx, "get", kind, namespace, name)
-    if not access.may("get", kind, namespace, name):
+        decide(ctx, GET, kind, namespace, name)
+    if not access.may(GET, kind, namespace, name):
         return None
     return snapshot.find(kind, namespace, name)

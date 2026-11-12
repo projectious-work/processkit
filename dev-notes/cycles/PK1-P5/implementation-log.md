@@ -46,25 +46,34 @@ readable item both give an empty page with the same bytes; `get`,
 for both. N-32 therefore holds by construction; WP5-07 pins it with
 tests.
 
-Cache and memo inventory (review F-07):
+Cache and memo inventory (review F-07; replaced after the delta
+review, finding DR-04, by the inventory re-derived there):
 
-| State | Where | Key | Class |
-|---|---|---|---|
-| result cache | `core/serving/cache.py` | cache key (release, tool, arguments with pinned profiles, generation, access-set digest) and source digest | keyed by digest and pins |
-| served snapshot | `core/serving/snapshot.py` `SnapshotManager` | stamps of the inputs | principal-independent |
-| file and Git answers | `RecordingFileSystem`, `FrozenGit` | path, method | principal-independent (file content, not a projection) |
-| release data, schemas, kind table of the release | `Services` | none | principal-independent |
-| upstream cache | `adapters/upstream_cache_fs.py` | source, commit | principal-independent |
-| rule base (new) | `adapters/access_rules.py` | identity of the served item list | principal-independent |
-| reduced kind table and registry (new) | `core/operations/common.py` | names of the readable OntologyExtensions | principal-independent key; equal sets give equal tables |
-| issuer keys (new) | `adapters/oidc_http.py` | none | no caller data |
-| parsed signing keys (new) | `adapters/jwt_pyjwt.py` | the JWK | no caller data |
-| limiter windows (new) | `server/limits.py` | authenticator and user | per principal by design |
+| State | Location | Key | Lifetime | Class |
+|---|---|---|---|---|
+| Result cache | `core/serving/cache.py` `ResultCache` | (cache key, source digest); cache key = release, tool, arguments with pinned profiles, generation, access-set digest | generation | keyed by digest and pins |
+| Access-set memo | `adapters/access_rules.py` `RuleAccess._sets` | tuple of (Binding reference, source) of the grants that bind the principal at the request time | rule base | principal-independent value (function of rule base, grants, items) |
+| Rule base | `RuleAccess._base`, `_items` | identity of the served item list | snapshot | principal-independent |
+| Served snapshot | `core/serving/snapshot.py` `SnapshotManager._served` | input stamps | until a change | principal-independent |
+| File and Git answers | `RecordingFileSystem._memo`, `FrozenGit._memo` | method, path | snapshot | principal-independent (raw content) |
+| Reduced kind table and registry | `Context.visible`, set by `common.tables` | snapshot identity | one request | per request; never crosses requests |
+| Schema validators | `core/kernel/schemas.py` `SchemaStore._validators` | schema id | process | principal-independent |
+| Kind token index | `core/ontology/kinds.py` `KindTable._by_token` | token | table | principal-independent |
+| Path helper | `core/paths.py` `lru_cache` | path text | process | pure function |
+| Decision recorder | `core/access/records.py` `Recorder` | row | one request | per request |
+| Issuer keys | `adapters/oidc_http.py` `HttpIssuerKeys._keys` | none | process | no caller data |
+| Parsed signing keys | `adapters/jwt_pyjwt.py` `PyJwtVerifier._parsed` | JWK and algorithm | process, bounded | no caller data |
+| Group pins | `adapters/pin_groups.py` `GroupPins._profiles` | group | process | configuration |
+| Health state memo | `server/pipeline.py` `Pipeline._health_memo` | none (one second) | one second | global state, no caller data |
+| Limiter windows | `server/limits.py` `Limiter` | (authenticator, user) | idle sweep | per principal by design |
+| Connections, threads | `server/listener.py`, `ThreadRunner` | connection | connection | per connection |
+| P3 scheduler | `mcp/scheduler.py` | client id | — | not wired on HTTP |
 
 No cache stores a principal-dependent projection under a key without
-the digest. The projections of N-17, N-18, N-19 and the health code
-are computed per request after every cache without the digest; the
-two cached tools (`list`, `get_context`) key by the digest and pins.
+the digest and pins. Every principal-dependent projection (N-17, N-18,
+N-19, the health code, the filter of result diagnostics, excluded
+reports) is computed per request, after the principal-independent
+caches.
 
 These deltas touch A5-01 to A5-05 and A5-07. Under review finding F-11
 the integration owner requests a delta review of plan sections 4.2,
@@ -530,3 +539,63 @@ Evidence: before the fixes 3 failures in 4 parallel runs and 1 in 12;
 after them eight runs of `tests/unit/server` and `tests/unit/mcp` at
 the same time, eight times green (209 passed, 1 skipped), and the
 whole suite once more (below).
+
+
+## Delta plan review (`plan-review-delta.md`) — DR-01 to DR-11
+
+The integration owner merged `feat/pk1-p4-inheritance-impl` again
+(`cc992b86`; 1032 unit tests before this work). All eleven findings
+are fixed; each has a negative test written with the fix.
+
+| Finding | Status | Change | Tests |
+|---|---|---|---|
+| DR-01 (major) | fixed | `server/startup.py`: a revocation-list file that holds anything but `X509 CRL` PEM blocks fails check 5 (`access.file-unusable`, key `auth.x509.revocation-list`, "it holds something other than revocation lists") before the TLS context is built; after it is built, the number of certificates the context trusts (`tls.trusted_certificates`, `cert_store_stats()["x509"]`) must equal the number of distinct certificates of the listed bundles, else the same failure. The second check also covers a file that changes between the check and the load, and any loader that adds an anchor | `test_startup.py::test_dr_01_*` (2), `test_tls.py::test_dr_01_a_ca_in_the_revocation_file_never_authenticates` (real files: the hazard, the refusal for `x509` and for `trusted-proxy`, the raced file, a bundle read differently), `test_serve_modes.py::test_journey_10_start_up_conditions` (real process refuses) |
+| DR-02 | fixed | `core/operations/disclosure.py` (`names_item`, `blocked_for_remote`); applied to the blocking findings in `open_snapshot` (all operations, the `Refused` paths of resources and prompts) and in `ServingBackend._call`. A blocked state keeps a reason: when every finding had to go, the bare code of the first error stays | `test_delta_review.py::test_dr_02_*` (2; unfetched upstream with an import list naming an unknown entry, ten surfaces) |
+| DR-03 | fixed | (a) `test_architecture.py::test_only_reviewed_sites_read_items_from_a_snapshot` pins the 23 call sites that read items or findings from a snapshot, in both directions; (b) the operations take their verb from `core/access/declarations.py` (`common.verb_of`) and `test_dr_03_recorded_verbs_equal_the_declarations` compares the verbs of the written records with the registry for every MCP operation | as named |
+| DR-04 | fixed | the inventory above; the memo key is the tuple of (Binding reference, source) pairs | `test_dr_04_the_memo_key_names_binding_and_source` |
+| DR-05 | reading recorded | N-38 in `baseline.md`: a filter of an operation declared `verb: none` (`validate`, the health resource) is a projection, not a decision, and writes no record. Reason: the operations return nothing of a stored item, and one record per served item on every `validate` call would bury the decisions that release content. Proposed sentence for `access-control@v2` | `test_dr_03_*` asserts no record for both |
+| DR-06 | fixed | `open_snapshot`: a remote draft with `spec.overrides` joins the resolution when the principal may `get` the inherited item of the draft's identity (the only item an override reads); otherwise it gets the findings of `overrides.apply` for a target that does not exist. A plain draft named like an unreadable inherited item still joins after the resolution (no conflict finding) | `test_dr_06_override_drafts_resolve_readable_targets_only` (readable equals the local answer; unreadable equals missing byte for byte) |
+| DR-07 | fixed | `LocalAccess` raises for an authenticator other than `local`; `PeerFacts` defaults to an empty validity interval | `test_chain.py::test_dr_07_defaults_fail_closed` |
+| DR-08 | fixed | `SnapshotManager.current_or_last()` (non-blocking lock attempt, else the last served snapshot) behind `ServingSession.state()`; `Pipeline._state` reads the state at most once per second | `test_dr_08_health_never_queues_behind_a_change_check`, `test_request_pipeline.py::test_dr_08_health_is_read_at_most_once_per_second` |
+| DR-09 | fixed | `CERT_NONE` when neither `x509` nor `trusted-proxy` is listed | `test_tls.py::test_bundle_membership` (clients with any certificate connect, no peer facts, no rejection record) |
+| DR-10 | fixed | `HttpIssuerKeys._get` runs the exchange on a helper thread and shuts its socket down at one absolute deadline that covers connect, handshake, request, status line, headers, and body | `test_oidc_http.py::test_dr_10_*` (dripped header bytes; a peer that never answers) |
+| DR-11 | fixed | `core/access/evaluate.py` `bound_grants` (imports, declared upstreams, grants) and `explain`; `RuleAccess` and `auth can-i` both use them | `test_dr_11_can_i_agrees_with_the_server_for_every_item` (property over random principals, every served item, both verbs, same granting Binding), `test_dr_11_both_use_the_same_imports` |
+
+Found on the way and fixed: the remote draft branch of `open_snapshot`
+reused the name `known`, which also holds whether the Git state is
+known, for a set of namespaces; the uncommitted marks of a draft
+validation could be wrong for a principal without readable items. The
+variable is renamed (`namespaces`). A test race in
+`test_journey_11_concurrency_and_mcp_journey_11` (a poll admitted just
+before the slow request was turned away) is removed: `slow_post`
+returns only when the server holds the request.
+
+### Loader audit (DR-01, same class of defect)
+
+Every place where a file of the operator or a response of the issuer
+reaches a library loader:
+
+| Input | Loader | Can it add a trust anchor or widen identity? | Guard |
+|---|---|---|---|
+| `auth.x509.revocation-list` | `SSLContext.load_verify_locations(cafile=...)` | yes: every certificate block in the file (measured: `x509` count 2 with one bundle) | file must hold `X509 CRL` blocks only; trusted-certificate count after the build |
+| `auth.x509.ca-bundle`, `auth.trusted-proxy.ca-bundle` | same loader; parsed by `cryptography` for the start-up facts | the library also reads `TRUSTED CERTIFICATE` and `X509 CERTIFICATE` blocks that the parser does not; a CRL in a bundle is loaded as a list | the count check: the context must trust exactly the certificates the parser found, so a block the two read differently refuses the start; an extra list only revokes |
+| `tls.certificate` | `load_cert_chain` | no: chain certificates are sent to clients and are not added to the verification store (the count check would catch it) | count check |
+| `tls.private-key` | `load_cert_chain` with a failing password callback | no; the file is read for the key only | owner-only rule on the resolved path |
+| bare server context | `SSLContext(PROTOCOL_TLS_SERVER)` | no default CA paths are loaded (count 0, tested for an oidc-only server) | count check |
+| issuer discovery document, key set | `json.loads`, `RSAAlgorithm.from_jwk`, `ECAlgorithm.from_jwk` | no certificate loader is involved; `x5c`, `x5u`, `jku`, `jwk` are never read; private, symmetric, short, and wrong-curve keys never verify | `_fits`, tests of `test_jwt_verifier.py` |
+| issuer TLS trust | `ssl.create_default_context()` (platform store, `SSL_CERT_FILE`) | a separate context for the outbound connection only; it is never used for client certificates | interim reading E-03 |
+| operator and project TOML | bounded TOML parser | no | key catalog |
+| client certificate (leaf) | `cryptography` parser, after OpenSSL verified it | reads names, validity, usage only | verification stays with OpenSSL |
+
+No second defect of this class was found.
+
+### Gate after the delta review
+
+`uv run pytest -q`: 1048 passed, 1 skipped (Python 3.12). `ruff`,
+`tools/generate.py --check`, `uv lock --check`, and the freeze check
+are clean. Eight runs of `tests/unit/server`, `tests/unit/mcp`, and
+the issuer tests at the same time: eight times 221 passed, 1 skipped;
+four runs of the whole suite at the same time: see the hand-over
+report. The server, access, and delta-review tests also pass at the
+lower bounds of the three dependencies (238, 1 skip) and on Python
+3.13.5 (224).

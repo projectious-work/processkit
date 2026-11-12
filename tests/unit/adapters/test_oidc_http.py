@@ -239,3 +239,68 @@ def test_proxy_variables_are_ignored_and_the_trust_store_is_the_default(
     with pytest.raises(IssuerUnavailable):
         HttpIssuerKeys(issuer.url).load()
     assert json.dumps(issuer.keys)
+
+
+@pytest.mark.req("PK-ACC-036", "PK-ACC-050")
+def test_dr_10_one_absolute_deadline_also_for_dripped_headers() -> None:
+    """Delta review DR-10: an issuer that sends its status line and
+    then one header byte at a time cannot hold the fetch beyond the
+    deadline, although every single read succeeds in time."""
+    import socket
+
+    issued = identity.authority().server()
+    files = identity._material(issued)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(*files)
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(4)
+    port = listener.getsockname()[1]
+    stop = threading.Event()
+
+    def drip() -> None:
+        while not stop.is_set():
+            try:
+                raw, _ = listener.accept()
+            except OSError:
+                return
+            try:
+                conn = context.wrap_socket(raw, server_side=True)
+                conn.recv(4096)
+                conn.sendall(b"HTTP/1.1 200 OK\r\nX-Slow: ")
+                while not stop.is_set():
+                    conn.sendall(b"a")
+                    time.sleep(0.05)
+            except OSError:
+                pass
+
+    thread = threading.Thread(target=drip, daemon=True)
+    thread.start()
+    try:
+        made = HttpIssuerKeys(
+            f"https://127.0.0.1:{port}", context=trusting(), timeout=0.6
+        )
+        started = time.monotonic()
+        assert reason(made) == "timeout"
+        assert time.monotonic() - started < 2.5
+        # The same bound holds for a peer that never answers at all.
+        silent = socket.socket()
+        silent.bind(("127.0.0.1", 0))
+        silent.listen(1)
+        quiet = HttpIssuerKeys(
+            f"https://127.0.0.1:{silent.getsockname()[1]}",
+            context=trusting(),
+            timeout=0.5,
+        )
+        started = time.monotonic()
+        assert reason(quiet) == "timeout"
+        assert time.monotonic() - started < 2.5
+        silent.close()
+    finally:
+        stop.set()
+        try:
+            listener.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+        listener.close()
+        thread.join(3)

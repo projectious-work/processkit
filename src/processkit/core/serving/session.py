@@ -141,7 +141,7 @@ class ServingSession:
     def state(self) -> str:
         """The health state of the current generation, read without a
         principal (``GET /healthz``, PK-MCP-088)."""
-        return health.report(self._manager.current().loaded)["state"]
+        return health.report(self._manager.current_or_last().loaded)["state"]
 
     def flush(self, rc: RequestContext, operation: str | None = None) -> None:
         """Hand the decisions of the request to the audit log, in one

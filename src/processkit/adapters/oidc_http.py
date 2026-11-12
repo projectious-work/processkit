@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import socket
 import ssl
 import threading
 import time
@@ -105,11 +106,45 @@ class HttpIssuerKeys:
 
     # -- transport ----------------------------------------------------
     def _get(self, url: str) -> bytes:
+        """One response under one absolute deadline that covers the
+        connection, the TLS handshake, the request, the status line,
+        the headers, and the body (delta review DR-10). The exchange
+        runs on a helper thread; at the deadline its socket is shut
+        down and the fetch fails with ``timeout``."""
         host, port, target = _checked_url(url)
-        deadline = time.monotonic() + self._timeout
         connection = http.client.HTTPSConnection(
             host, port, timeout=self._timeout, context=self._context()
         )
+        box: list[bytes | IssuerUnavailable] = []
+
+        def exchange() -> None:
+            try:
+                box.append(self._exchange(connection, target))
+            except IssuerUnavailable as failure:
+                box.append(failure)
+            except BaseException:  # noqa: BLE001 - one typed failure
+                box.append(IssuerUnavailable(UNREACHABLE))
+
+        worker = threading.Thread(target=exchange, daemon=True)
+        worker.start()
+        worker.join(self._timeout)
+        if worker.is_alive():
+            sock = connection.sock
+            if sock is not None:
+                try:
+                    sock.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+            worker.join(1.0)
+            raise IssuerUnavailable(TIMEOUT)
+        found = box[0] if box else IssuerUnavailable(UNREACHABLE)
+        if isinstance(found, IssuerUnavailable):
+            raise found
+        return found
+
+    def _exchange(
+        self, connection: http.client.HTTPSConnection, target: str
+    ) -> bytes:
         try:
             connection.request(
                 "GET",
@@ -128,11 +163,6 @@ class HttpIssuerKeys:
             chunks: list[bytes] = []
             size = 0
             while True:
-                left = deadline - time.monotonic()
-                if left <= 0:
-                    raise IssuerUnavailable(TIMEOUT)
-                if connection.sock is not None:
-                    connection.sock.settimeout(left)
                 chunk = response.read1(65536)
                 if not chunk:
                     break

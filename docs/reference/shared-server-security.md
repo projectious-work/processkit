@@ -37,7 +37,7 @@ outbound HTTPS path).
 |---|---|
 | Identities | consumed, never managed: `oidc`, `x509`, `trusted-proxy`, optional anonymous principal; one principal per request, from the request and its connection only; no tool argument, header, session, environment variable, or repository item changes it |
 | Authorization | deny by default; additive Roles bound by `grants-role` Bindings scoped to Containers; one access set per request; every read surface filters before order, count, and page; `get` looks the key up in the access set first, so missing and forbidden take one path; the shared server can only wire the rule policy |
-| TLS | TLS 1.3 only, operator-supplied certificate and key, no plain listener, no redirect; client certificate requested, verified by OpenSSL (chain, validity, purpose, revocation); no session tickets, no renegotiation, no compression; certificate validity checked again on every request |
+| TLS | TLS 1.3 only, operator-supplied certificate and key, no plain listener, no redirect; a client certificate is requested only while `x509` or `trusted-proxy` is listed, and verified by OpenSSL (chain, validity, purpose, revocation); trust anchors for client certificates come from `auth.x509.ca-bundle` and `auth.trusted-proxy.ca-bundle` only: the revocation-list file must hold revocation lists and nothing else, and the server starts only when the TLS context trusts exactly the certificates of the listed bundles; no session tickets, no renegotiation, no compression; certificate validity checked again on every request |
 | Origins | a request with an `Origin` that is not listed in `transport.allowed-origins` is refused before authentication; no CORS headers are ever sent |
 | Request isolation | stateless transport: no sessions, `Mcp-Session-Id` refused; no state keyed by a client-chosen JSON-RPC id; a cancellation notification has no effect; one frozen request context per request; caches keyed by the access-set digest and the pinned profiles |
 | Rate and concurrency limits | per principal (authenticator and user) and per server in sliding 60-second windows; concurrency per principal and per server; header size, header timeout, idle timeout, connection count; request size and time; every bound has a ceiling and none can be switched off; limits come from the operator file only |
@@ -52,11 +52,12 @@ outbound HTTPS path).
 
 | Threat | Example | Control | Tests |
 |---|---|---|---|
+| Spoofing | a CA certificate inside the revocation-list file | the file is refused at start; the count of trusted certificates is compared with the bundles | `test_tls.py`, `test_startup.py`, `test_serve_modes.py` |
 | Spoofing | forged token; algorithm confusion; token of another issuer or audience; client certificate of another CA; identity headers sent directly | signature verification by PyJWT and `cryptography` under an allow-list with key type checks; claim checks with the request time; OpenSSL chain verification; header removal on every connection that is no configured proxy | `test_jwt_verifier.py`, `test_oidc_claims.py`, `test_tls.py`, `test_chain.py`, `test_serve_process.py` |
 | Tampering | request smuggling behind a proxy; oversized or malformed requests | `h11` parser plus refusal of both length headers, repeated `Content-Length`, other transfer codings, bare line feeds, folded lines; no pipelining; exact size limits | `test_http11.py` |
 | Repudiation | a caller denies a read | decision records per item and verb with the correlation ID of the request | `test_records.py` |
 | Information disclosure | counts, cursors, order, diagnostics, error texts, kind names, namespaces, references, health, timing, logs | section "Non-disclosure" below | `test_enforcement.py`, `test_serve_conformance.py` |
-| Denial of service | slow headers, slow bodies, many connections, unknown key IDs, large tokens | absolute deadlines, connection limit with bounded overflow handshakes, per-principal and server limits, one key refresh per 60 seconds without waiting callers, bounded key set and token size | `test_http11.py`, `test_limits.py`, `test_oidc_http.py`, `test_serve_modes.py` |
+| Denial of service | slow headers, slow bodies, many connections, unknown key IDs, large tokens, a flood of health requests, a slow issuer | absolute deadlines, connection limit with bounded overflow handshakes, per-principal and server limits, one key refresh per 60 seconds without waiting callers, bounded key set and token size; `GET /healthz` reads the state at most once per second and never waits for a change check; one absolute deadline for each issuer response, headers included | `test_http11.py`, `test_limits.py`, `test_oidc_http.py`, `test_serve_modes.py` |
 | Elevation of privilege | content that grants itself access; an upstream that adds rules; an invalid Role or Binding; impersonation | content has no authority over configuration; rule sources are admitted by the operator only; invalid access content grants nothing; impersonation is an operator-granted privilege of `auth can-i` and never changes a served request | `test_evaluate.py`, `test_sources.py`, `test_auth_commands.py` |
 
 ## OWASP Top 10 (2021) for the HTTP interface
@@ -94,6 +95,15 @@ resource (no code from an unreadable item); rejection bodies
 repositories that differ only in unreadable items, apart from the
 generation, the cache key, and the cursor string.
 
+A blocked server (for example an upstream that is not fetched) shows
+a non-local principal the reason without any finding that names an
+item or the operator configuration. A draft with `spec.overrides` is
+resolved against its upstream target only when the principal may get
+that target; otherwise the answer is the one for a target that does
+not exist. `validate` and the health resource filter by the access
+set without writing decision records (baseline N-38): they return
+nothing of a stored item.
+
 ## Residual risks, accepted or open for the owner
 
 | Residual | Why it remains | Proposed change |
@@ -113,6 +123,9 @@ generation, the cache key, and the cursor string.
 
 - A client certificate without an extended key usage extension is
   refused, although RFC 5280 treats absence as any usage.
+- `auth.x509.revocation-list` must hold `X509 CRL` blocks only. A
+  file that concatenates CA certificates with their lists is refused:
+  the TLS library would trust those certificates.
 - CA bundles must hold self-signed roots; a bundle with only an
   intermediate trusts nothing. Clients send their intermediates.
 - When one CA is in both bundles and `x509` precedes `trusted-proxy`,

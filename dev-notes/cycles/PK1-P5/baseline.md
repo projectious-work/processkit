@@ -480,6 +480,19 @@ P3 probe; bounded only by the transport limits.
 accepting, lets requests in progress finish within
 `mcp.request-timeout-seconds`, closes, and exits with code 0.
 
+**N-38 — Filters of operations declared `verb: none` (delta review
+DR-05).** `operation_declarations` gives `validate` and the health
+resource `verb: none`; both ask the access set which items the
+principal may `get` (the draft is checked against readable items; the
+health `content` code comes from a readable item). PK-ACC-026 and
+PK-ACC-053 ask for a record per item and verb "that a request
+decides". Default: such a filter is a projection, not a decision, and
+writes no record: the operation returns nothing of a stored item, and
+a record per served item on every `validate` call would bury the
+decisions that release content. Proposed sentence for
+`access-control@v2`: "An operation declared with verb none writes no
+access decision record."
+
 ## 6. Blockers
 
 E-01 to E-03 are essential; under the cycle standard they stop plan

@@ -16,6 +16,7 @@ from processkit.core.operations.common import (
     resolve_kind,
     result,
     tables,
+    verb_of,
 )
 from processkit.core.operations.context import Context
 from processkit.core.operations.repository import open_snapshot
@@ -96,7 +97,9 @@ def run(ctx: Context, request: ListRequest) -> OperationResult:
         ctx.release, TOOL, arguments, snapshot.generation, access
     )
     # Every candidate is decided, also when the cache answers (N-16).
-    decide_candidates(ctx, snapshot, "list", (info.kind,), request.namespace)
+    decide_candidates(
+        ctx, snapshot, verb_of(TOOL), (info.kind,), request.namespace
+    )
     kinds, _ = tables(ctx, snapshot)
 
     def build() -> OperationResult:
