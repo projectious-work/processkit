@@ -143,6 +143,41 @@ def test_build_plan_refuses_other_deletes(path: str) -> None:
     assert deletable(OLD, "context", ()) and not deletable(OLD, "", ())
 
 
+@pytest.mark.req("PK-CLI-013", "PK-CLI-027", "PK-MIG-004")
+@pytest.mark.parametrize("now", ["missing", "directory", "link"])
+def test_v106_a_source_that_changed_kind_after_it_was_read_is_stale(
+    now: str,
+) -> None:
+    """PK1-P8 verification round 1, V1-06: the caller read a source
+    and binds its digest (``known``); before the plan is built a
+    racing writer removes the file or its directory, or puts something
+    else in its place. That is no defect of the caller: the plan is
+    built with the digest that was read, and the run finds it stale
+    and changes nothing."""
+    fs, git = setup()
+    known = {OLD: sha256_digest(f"v0 {OLD}".encode())}
+    fs.remove(f"/repo/{OLD}")
+    if now == "directory":
+        fs.mkdir(f"/repo/{OLD}")
+    elif now == "link":
+        fs.link(f"/repo/{OLD}", "/repo/context/logs/LOG-1.md")
+    plan = plan_of(fs, deletes=(OLD,), known=known)
+    (change,) = [c for c in plan.changes if c.action == "delete"]
+    assert (change.path, change.digest_before) == (OLD, known[OLD])
+    assert dict(plan.inputs)[OLD] == known[OLD]
+    done, _ = run(fs, git, plan)
+    if now == "link":
+        # The containment check comes first, as for every link.
+        assert codes(done) == [("storage.symlink-escape", OLD)]
+    else:
+        assert exit_code(done.diagnostics) == 4
+        assert ("cli.plan-stale", OLD) in codes(done)
+    assert fs.written == [] and fs.removed == [] and done.changes == []
+    # Without a digest that was read, such a delete stays a defect.
+    with pytest.raises(ValueError):
+        plan_of(fs, deletes=(OLD,))
+
+
 @pytest.mark.req("PK-MIG-013")
 def test_writes_then_deletes_then_removes_emptied_directories() -> None:
     fs, git = setup()

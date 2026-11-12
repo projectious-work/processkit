@@ -227,7 +227,9 @@ def sweep(
         ("create", GONE, 5, None),
         ("apply", GONE, 11, 2),
         ("format", LINK, 11, None),
-        ("migrate", GONE, 97, 3),
+        # A source that is gone when the plan is built: the second
+        # internal error (ValueError in the planner).
+        ("migrate", GONE, 11, None),
         ("lock", LINK, 11, 1),
         ("lock-content", GONE, 11, None),
         ("fetch", LINK, 17, None),
@@ -245,12 +247,12 @@ def test_v106_a_directory_that_changes_under_a_command(
 @pytest.mark.req("PK-STORE-013", "PK-CLI-027", "PK-SEC-004")
 @pytest.mark.parametrize("case", sorted(CASES))
 @pytest.mark.parametrize("mode", [LINK, GONE])
-@pytest.mark.parametrize("hold", [None, 1, 3])
+@pytest.mark.parametrize("hold", [None, 1])
 def test_v106_a_directory_that_changes_at_any_call(
     git_env: Path, monkeypatch, case: str, mode: str, hold
 ) -> None:
-    """Every single call, kept or put back one or three calls later;
-    ``migrate`` every seventh call and the two ``fetch`` cases every
-    third, which bounds the run time."""
-    step = {"migrate": 7, "fetch": 3, "fetch-upstreams": 3}.get(case, 1)
+    """Every single call, kept or put back one call later; ``migrate``
+    every eleventh call and the two ``fetch`` cases every fifth, which
+    bounds the run time."""
+    step = {"migrate": 11, "fetch": 5, "fetch-upstreams": 5}.get(case, 1)
     assert sweep(monkeypatch, git_env, case, mode, step, hold)

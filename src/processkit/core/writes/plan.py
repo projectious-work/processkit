@@ -98,7 +98,10 @@ def build_plan(
     ``known`` maps a path to the digest of the bytes the caller read
     and built the plan from. That digest, not a second read, is bound
     for the path and is the ``digest_before`` of its change, so a file
-    that changed after the caller read it makes the plan stale.
+    that changed after the caller read it makes the plan stale. That
+    holds also for a delete whose file is gone or is no regular file
+    any more when the plan is built: the caller read it, so this is
+    no defect of the caller, and the run finds the plan stale.
     """
     known = known or {}
     bound: dict[str, str | None] = dict(inputs or {})
@@ -118,8 +121,10 @@ def build_plan(
         if not deletable(path, cleanup, protected):
             raise ValueError(f"delete outside the cleanup prefix: {path!r}")
         found = fs.lstat(paths.join(root, path))
-        before = known.get(path) or current_digest(fs, root, path)
-        if found is None or found.kind != FILE or before is None:
+        read = known.get(path)
+        before = read or current_digest(fs, root, path)
+        usable = found is not None and found.kind == FILE and before
+        if not usable and read is None:
             raise ValueError(f"delete of a path that is no file: {path!r}")
         bound[path] = before
         changes.append(FileChange(path, DELETE, before, None))
