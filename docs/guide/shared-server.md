@@ -126,8 +126,12 @@ Rules for these files:
   (`X509 CRL` blocks). A file that also holds a CA certificate is
   refused at start, because the TLS library would trust that
   certificate.
-- When `auth.x509.revocation-list` is set, it needs a list for every
-  CA of the bundles, and it applies to every client certificate.
+- When `auth.x509.revocation-list` is set, it applies to every
+  certificate of a client's chain. It needs exactly one full, current
+  list for every CA of the bundles and for every intermediate CA that
+  clients send; a chain with a CA without a list is refused. A file
+  with a delta list, or with more than one list for one CA, is refused
+  at start (`access.file-unusable`).
 - The list is read at start. A new list needs a restart. Prefer
   short-lived certificates.
 
@@ -320,9 +324,11 @@ no restart is needed.
 This includes access content, committed or not. In the run for this
 page, a Binding file that granted `support` the Container
 `engineering` was written into the working copy and not committed.
-The next `list` call of `bob` returned both Standards, with
-`"revision": {"uncommitted": true}`. After the file was removed, the
-next call returned one again. So:
+The next `list` call of `bob` returned both Standards. After the file
+was removed, the next call returned one again. The result does not
+mark such a change: `revision.uncommitted` of a caller covers the
+items that the caller may read and the two root files, and `bob`
+cannot read the Binding. So:
 
 - Treat write access to the served working copy as the right to grant
   access. Serve a checkout that only a reviewed process updates.
@@ -413,8 +419,9 @@ also one that was issued for a proxy.
 Operator mitigation: **use separate CAs for proxy certificates and for
 client certificates** (which needs Python 3.13 or later), and make the
 proxy remove `X-Remote-User` and `X-Remote-Group` from the requests of
-its clients. When one CA is in both bundles and `x509` stands before
-`trusted-proxy`, the server logs `access.proxy-bundle-shared` at start.
+its clients. When one CA is in both bundles, the server logs
+`access.proxy-bundle-shared` at start, in either order of the
+authenticators.
 
 ### Reserved names
 

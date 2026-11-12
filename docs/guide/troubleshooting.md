@@ -151,7 +151,7 @@ from the reference.
 | Authenticated, and every list is empty | no Binding grants the caller a Role in the Container of the items | `processkit auth can-i ...`; check group names exactly, they are case-sensitive |
 | `access.impersonation-denied` (exit 3) from `auth can-i` | your user is not in `access.impersonators` | add it to an operator file and pass `--config` |
 | `access.file-unusable ... need Python 3.13 or later` (exit 3) | `x509` and `trusted-proxy` with different CA bundles on Python 3.12 | run the server on Python 3.13 or later |
-| The start is refused for the revocation-list file | the file holds something other than `X509 CRL` blocks, or lacks a list for a CA of the bundles | put only revocation lists into it, one per CA |
+| The start is refused for the revocation-list file | the file holds something other than `X509 CRL` blocks, a delta list, more than one list for one CA, or lacks a list for a CA of the bundles | put only full revocation lists into it, exactly one per CA |
 | `security.credential-file-permissions` (exit 3) | the private key file is readable by others | `chmod 600` |
 | `access.oidc-unavailable` (exit 3) | the issuer's discovery document or keys cannot be fetched, or its certificate is not trusted | check the issuer URL; for a private CA set `SSL_CERT_FILE` |
 | HTTP 429 `access.principal-limit` | one principal over its request limit | raise `limits.principal-requests-per-minute` in the operator file |
