@@ -373,3 +373,41 @@ def test_fu01_a_path_outside_the_root_is_refused(tmp_path: Path) -> None:
         with pytest.raises(OSError):
             FS.make_dirs(path, root=base)
     assert names(tmp_path) == ["other", "root"]
+
+
+@pytest.mark.req("PK-CLI-027", "PK-SEC-004")
+def test_v106_real_path_survives_a_component_that_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """PK1-P8 verification round 1, V1-06: a racing writer turns a
+    link back into a directory (or removes it) between the two steps
+    of the resolution. The path is resolved again; it never raises."""
+    real = tmp_path / "real"
+    real.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    link = tmp_path / "context"
+    link.symlink_to(outside)
+    readlink = os.readlink
+    swaps = []
+
+    def racing(path, *args, **kwargs):
+        if not swaps:
+            # The writer puts the directory back before the link is read.
+            swaps.append(path)
+            link.unlink()
+            real.rename(link)
+        return readlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "readlink", racing)
+    assert FS.real_path(str(link)) == str(link)
+    assert swaps == [str(link)]
+
+    def gone(path, *args, **kwargs):
+        raise FileNotFoundError(path)
+
+    link.rename(real)
+    link.symlink_to(outside)
+    monkeypatch.setattr(os, "readlink", gone)
+    # A path that keeps changing is inside no repository.
+    assert FS.real_path(str(link)) == "/"

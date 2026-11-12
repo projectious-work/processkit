@@ -243,3 +243,30 @@ def test_v101_the_pin_is_chosen_by_what_the_platform_offers(
     finally:
         run.close()
     assert private(repo) == []
+
+
+@pytest.mark.req("PK-CLI-027", "PK-SEC-004")
+def test_v106_a_failing_scratch_file_is_a_cache_failure(
+    repo: Path, git_env: Path, monkeypatch
+) -> None:
+    """An operating-system error of the private directory is reported
+    as the fetch failure ``cache-directory``, never raised."""
+    source = make_source(git_env)
+    fetcher = GitFetcher(str(repo))
+    real = os.open
+
+    def failing(path, flags, *args, **kwargs):
+        if isinstance(path, str) and path.startswith(("out-", "err-")):
+            raise FileNotFoundError(path)
+        return real(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", failing)
+    for call in (
+        fetcher.probe,
+        lambda: fetcher.list_refs(str(source), ["refs/heads/main"]),
+        lambda: export(fetcher, source, head(source)),
+    ):
+        with pytest.raises(FetchFailure) as caught:
+            call()
+        assert (caught.value.kind, caught.value.reason) == (UNREACHABLE, CACHE)
+    assert private(repo) == []
