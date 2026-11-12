@@ -133,6 +133,8 @@ def page(
         if not isinstance(cursor, str) or not _CURSOR.fullmatch(cursor):
             raise listing.CursorError(False)
         position = listing.decode_cursor(cursor, generation, arguments, access)
+        if position >= len(items):
+            raise listing.CursorError(False)
     following = position + size
     more = (
         listing.encode_cursor(generation, arguments, access, following)

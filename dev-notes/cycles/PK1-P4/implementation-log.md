@@ -385,3 +385,43 @@ inputs.
 - The plan's `tests/component` and `tests/conformance` directories are
   folded into `tests/unit` (task brief); the acceptance suite was never
   read or run by this track.
+
+## Integration loop 1
+
+Base: `git merge feat/pk1-p3-mcp-impl` (commit `e41ef9cf`; merge commit
+`a3abbcad`); conflicts in `docs/dependencies.md` (both sides added
+text; both kept) and the generated `MANIFEST.json` (regenerated). The
+PK1-P3 defect D-11 (abort at shutdown) is closed by that branch.
+
+| Finding | Status | Change | Tests (`tests/unit/inheritance/test_loop1.py`) |
+|---|---|---|---|
+| IL4-01 `lock` and a cached digest mismatch | fixed | `locking.new_lock` compares every kept entry, and the entries below it, with the digest recorded for its cached commit; a difference is `inheritance.digest-mismatch` (environment, `expected`, `actual`), `data` is null, nothing is written. An absent commit stays no failure for a kept entry (N-09) | `test_il4_01_*` (direct and transitive entry, real and dry run) |
+| IL4-02 commit-ID ref the source lacks | fixed | `data.refs[].commit` is null when the ref is a commit ID and the commit could not be read at its source; no resolution is stored | `test_il4_02_*` |
+| IL4-05 severity of `lock-outdated` in `validate` | fixed | `common.result` raises the severity for the command `validate` on every path, also without a snapshot (blocked state, serving session, draft) | `test_il4_05_*` (repository, draft, MCP tool; `list` keeps the warning) |
+| IL4-06 item-scoped findings | fixed | `common.repository_diagnostics` with the addressed identity of `get TYPE NAME` and `describe` | `test_il4_06_*` |
+| health check `lock` (PK1-P3 F-14) | verified | no change: the check comes from the lock state of the resolution | `test_the_lock_health_check_evaluates_the_lock` |
+
+Reading for IL4-06, applied to every case:
+
+- Findings an item carries (`inheritance.conflict`, a rejected or stale
+  override) are in that item's `status.validation` and are result
+  diagnostics only in `validate`. This was so before the loop.
+- `inheritance.winner-missing` (scope `item`, no served item carries
+  it): an error in `validate`; reported by `get TYPE NAME`, `describe`,
+  and the MCP tools `get` and `explain` only when they address that
+  identity (then next to `item-not-found`); a warning in results with
+  many items (`get TYPE`, `get context`, the MCP tools `list` and
+  `get_context`), so the missing item is not left out silently and the
+  command succeeds.
+- Repository-scoped findings keep their reporting on every command:
+  lock invalid or outdated, upstream not fetched, and also
+  `inheritance.upstream-invalid`, `inheritance.upstream-lock-invalid`,
+  and `inheritance.winner-invalid` (scopes `upstream` and
+  `configuration`). Open for the owner: an `upstream-invalid` that
+  concerns one item of one upstream is still an error of every read.
+- Reading for IL4-02: a commit-ID ref also resolves to null when its
+  source is unreachable; `fetch --dry-run=server` contacts no source
+  for a commit-ID ref and reports the ID.
+- Health: an unparsable lock fails the check `lock` with the parser's
+  code (`security.malformed-input`), as review F-08 gives one
+  diagnostic per unusable lock.

@@ -77,6 +77,8 @@ class _Fetch:
         self.needs = Needs()
         self.found: list[Diagnostic] = []
         self.unusable: FetchFailure | None = None
+        # Commits that could not be read at their source.
+        self.unread: set[tuple[str, str]] = set()
 
     # -- diagnostics -------------------------------------------------
     def report(
@@ -239,12 +241,14 @@ class _Fetch:
             return None
         need.result = FAILED
         if self.unusable is not None:
+            self.unread.add((need.source, need.commit))
             self.failed(first, self.unusable)
             return None
         self.ctx.confirmer.note([f"fetch: reading {need.source}"])
         try:
             record, staged, blobs = self.export(need)
         except FetchFailure as failure:
+            self.unread.add((need.source, need.commit))
             self.failed(first, failure, commit=need.commit)
             return None
         self.mismatch(need, record.digest)
@@ -334,6 +338,13 @@ class _Fetch:
                 if commit and self.cache.record(decl.source, commit):
                     # A resolution is stored only with its commit (N-06).
                     self.cache.put_resolution(decl.source, decl.ref, commit)
+        for row in rows:
+            # A commit-ID ref resolves only when the source has that
+            # commit (PK-INH-035, PK-INH-036): null when it could not
+            # be read there (integration loop 1, IL4-02).
+            by_id = row["ref"] == row["commit"]
+            if by_id and (row["source"], row["commit"]) in self.unread:
+                row["commit"] = None
         only = None if self.writes else (PRESENT,)
         return {"refs": rows, "commits": self.needs.rows(only)}
 

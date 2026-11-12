@@ -91,7 +91,7 @@ def build(
     services = ctx.services
     backend = ServingBackend(ctx, {})
     manager = SnapshotManager(
-        ctx.fs, ctx.git, LocalProbe(), ctx.root, backend.load
+        ctx.fs, ctx.git, LocalProbe(), ctx.root, backend.load, backend.unsettled
     )
     session = ServingSession(manager, ctx.access, StaticPins(pinned), backend)
     endpoint = McpEndpoint(

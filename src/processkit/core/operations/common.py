@@ -7,6 +7,7 @@ from dataclasses import replace
 from typing import Any
 
 from processkit.core.config.project import FILE_NAME, LOCK_NAME
+from processkit.core.inheritance.declarations import typed_name
 from processkit.core.kernel.diagnostics import Diagnostic, ordered
 from processkit.core.kernel.result import OperationResult
 from processkit.core.ontology.kinds import KindInfo
@@ -33,8 +34,10 @@ def result(
     written: Written | None = None,
     names: Iterable[str] = (),
     text: dict[str, Any] | None = None,
+    addressed: tuple[str, str, str] | None = None,
 ) -> OperationResult:
-    """Build the result with diagnostics in the order of I-03."""
+    """Build the result with diagnostics in the order of I-03.
+    ``addressed`` is the identity a single-item command names."""
     found = list(diagnostics)
     signal = None
     changes = () if command in WRITING_COMMANDS else None
@@ -43,7 +46,16 @@ def result(
         signal = written.signal
         changes = tuple(change.to_json() for change in written.changes)
     if snapshot is not None:
-        found += repository_diagnostics(snapshot, command)
+        found += repository_diagnostics(snapshot, command, addressed)
+    if command == "validate":
+        # PK-INH-045 with review F-07: an error in every form of
+        # ``validate``, also when no snapshot could be opened.
+        found = [
+            replace(made, severity="error")
+            if made.code == LOCK_OUTDATED
+            else made
+            for made in found
+        ]
     revision = snapshot.revision if snapshot else basic_revision(ctx)
     return OperationResult(
         command=command,
@@ -63,19 +75,38 @@ def result(
 LOCK_OUTDATED = "inheritance.lock-outdated"
 
 
+SINGLE_ITEM_COMMANDS = frozenset({"get item", "describe"})
+
+
 def repository_diagnostics(
-    snapshot: Snapshot, command: str
+    snapshot: Snapshot,
+    command: str,
+    addressed: tuple[str, str, str] | None = None,
 ) -> list[Diagnostic]:
-    """Findings of the resolution that no item carries: the lock, the
-    winners, the upstreams. ``inheritance.lock-outdated`` is an error
-    in every form of ``validate`` (also the MCP tool, review F-07) and
-    a warning elsewhere (PK-INH-045)."""
-    return [
-        replace(made, severity="error")
-        if command == "validate" and made.code == LOCK_OUTDATED
-        else made
-        for made in snapshot.diagnostics
-    ]
+    """Findings of the resolution that no served item carries.
+
+    Repository-scoped findings (the lock, the upstreams, the winners
+    and lists of the configuration) are reported by every command; in
+    ``validate`` an outdated lock is an error (PK-INH-045, F-07).
+
+    An item-scoped finding (``inheritance.winner-missing``) belongs to
+    the identity in its evidence (integration loop 1, IL4-06):
+    ``validate`` reports it as an error; a single-item command reports
+    it only when it addresses that identity; a command that returns
+    many items reports it as a warning, so that the item is not left
+    out silently and one unresolved identity does not fail the
+    command."""
+    wanted = typed_name(addressed) if addressed else None
+    out = []
+    for made in snapshot.diagnostics:
+        if made.scope != "item" or command == "validate":
+            out.append(made)
+        elif command in SINGLE_ITEM_COMMANDS:
+            if (made.evidence or {}).get("item") == wanted:
+                out.append(made)
+        else:
+            out.append(replace(made, severity="warning"))
+    return out
 
 
 def access_of(ctx: Context, snapshot: Snapshot) -> AccessSet:

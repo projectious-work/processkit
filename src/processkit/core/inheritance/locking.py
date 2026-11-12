@@ -122,8 +122,19 @@ def new_lock(
             and decl.name not in update
         ):
             prefix = decl.name + "/"
-            entries.append(kept)
-            entries += [e for e in current.entries if e.name.startswith(prefix)]
+            group = [kept]
+            group += [e for e in current.entries if e.name.startswith(prefix)]
+            for entry in group:
+                # PK-INH-004, PK-INH-037: a cached commit that does not
+                # match its locked digest fails the run, also when
+                # nothing is resolved. An absent commit is no failure
+                # here: a kept entry needs no cached data (N-09).
+                stored = cache.record(entry.source, entry.commit)
+                if stored is not None and stored.digest != entry.digest:
+                    out.diagnostics.append(
+                        _mismatch(env, entry.name, entry.digest, stored.digest)
+                    )
+            entries += group
             continue
         entries += _resolve(env, cache, decl, out)
     if len(entries) > MAX_ENTRIES:
