@@ -159,10 +159,11 @@ def test_get_context_maps_every_option(governed: Path, client: Client) -> None:
     text = cli("get", "context", "--task", "ticket", cwd=governed)
     assert text.returncode == 0 and "always-on" in text.stdout
     http = cli(
-        "mcp", "serve", "--http", "--listen", "127.0.0.1:0", cwd=governed
+        "mcp", "serve", "--http", "--listen", "127.0.0.1:8443", cwd=governed
     )
-    assert http.returncode == 3 and http.stdout == ""
-    assert "cli.command-unavailable" in http.stderr
+    # PK1-P5: the shared server refuses to start without TLS material.
+    assert http.returncode == 1 and http.stdout == ""
+    assert "access.tls-not-configured" in http.stderr
     outside = cli("get", "context", "-o", "json", cwd=governed.parent)
     assert outside.returncode == 3
     assert json.loads(outside.stdout)["diagnostics"][0]["code"] == (

@@ -492,7 +492,12 @@ def test_nothing_but_the_shared_server_loads_the_server_modules() -> None:
         for name in imports_of(main)
         if name.startswith("processkit.server")
     }
-    assert used <= {"processkit.server", "processkit.server.serve"}, used
+    assert used <= {
+        "processkit.server",
+        "processkit.server.serve",
+        "processkit.server.listen",
+        "processkit.server.listen.parse",
+    }, used
     for path in (SRC / "server").rglob("*.py"):
         if relative(path) == "server/serve.py":
             continue

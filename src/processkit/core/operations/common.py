@@ -126,6 +126,9 @@ def repository_diagnostics(
 LOCAL = "local"
 EXTENSION = "OntologyExtension"
 ROOT_FILES = (FILE_NAME, LOCK_NAME)
+# Findings about the operator's configuration: for the operator (the
+# start of the server and its log), never for a remote caller.
+OPERATOR_FINDINGS = frozenset({"inheritance.import-unknown-upstream"})
 
 
 def is_remote(ctx: Context) -> bool:
@@ -136,10 +139,13 @@ def is_remote(ctx: Context) -> bool:
 
 
 def names_item(made: Diagnostic) -> bool:
-    """Whether a finding of the resolution names an item: by scope,
-    by an ``item`` member of its evidence, or by a file other than
-    the two root files."""
+    """Whether a finding of the resolution must stay away from a
+    non-local principal: it names an item (by scope, by an ``item``
+    member of its evidence, or by a file other than the two root
+    files), or it concerns the operator configuration."""
     if made.scope == "item" or "item" in (made.evidence or {}):
+        return True
+    if made.code in OPERATOR_FINDINGS:
         return True
     return made.file is not None and made.file not in ROOT_FILES
 

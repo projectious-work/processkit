@@ -1218,7 +1218,7 @@
     "security.credential-file-permissions": {
       "category": "environment",
       "fix": "chmod 600 {path}",
-      "message": "The credential file {path} is accessible to group or others.",
+      "message": "The credential file {path} is accessible to group or others (mode {mode}).",
       "nextAction": "fix-configuration",
       "owner": "security@v1",
       "scope": "configuration",

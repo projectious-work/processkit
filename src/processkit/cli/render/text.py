@@ -184,6 +184,15 @@ def render(result: OperationResult, command: str, wide: bool) -> str:
                 ]
             )
         out = _table(rows)
+    elif command == "auth can-i" and data:
+        granted = data["grantedBy"]
+        out = data["decision"]
+        if granted:
+            out += (
+                f" {granted['binding']} ({granted['role']}, "
+                f"rule {granted['rule']})"
+            )
+        out += "\n"
     elif data is not None:
         out = to_yaml(data)
     if result.changes:
