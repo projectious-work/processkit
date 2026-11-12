@@ -168,7 +168,7 @@ description of a ticket process:
 | Topic | State |
 |---|---|
 | Platforms | Linux arm64 was run. Linux on x86_64 and macOS (x86_64, arm64): not verified in this release. Windows: no artifact, no test, no support |
-| Python | CPython 3.12, 3.13, 3.14 |
+| Python | CPython 3.12 to 3.14 (the guide was run on 3.12 and 3.13) |
 | Git | 2.47.0 or later; tested with 2.47.3 |
 | MCP | protocol versions `2025-06-18` and `2025-11-25`; stdio, and stateless Streamable HTTP on the shared server |
 | Shared server | needs the optional extra `processkit[server]`; TLS 1.3 only; with different CA bundles for `x509` and `trusted-proxy` it needs Python 3.13 or later |

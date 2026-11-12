@@ -464,8 +464,25 @@ The served Standard has both rules as MUST
 ```
 
 To review upstream changes later, run `processkit fetch`, then
-`processkit lock --update --dry-run`, which prints the change summary
-and writes nothing.
+`processkit lock --update --dry-run`. It prints the change summary and
+writes nothing. After the company published `api-design` 1.1.0 and the
+team updated its lock:
+
+```text
+changed Standard/api-design
+Plan for lock in /srv/git/project:
+  replace processkit.lock
+```
+
+`processkit lock --update --yes` then writes the lock. The override of
+the project still names version 1.0.0, so validation asks for a
+review, with exit code 1:
+
+```text
+error: inheritance.override-stale: The override names version 1.0.0, but the upstream item has version 1.1.0.
+  at: context/standards/api-design.json /spec/overrides/version
+  fix: Review the upstream change and update spec.overrides.version.
+```
 
 ## 5. Connect a harness over stdio
 

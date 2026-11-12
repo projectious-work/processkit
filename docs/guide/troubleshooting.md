@@ -128,7 +128,8 @@ while the tools keep serving.
 | `inheritance.digest-mismatch` | the cached content of a locked commit has another digest than the lock | `processkit fetch` again; if it stays, the source changed: do not use it before you know why |
 | `inheritance.upstream-unreachable` | the Git source cannot be reached, or a time limit passed | check the source and your Git credentials; processkit adds no credential |
 
-Only the first three rows were observed for this guide.
+The first four rows were observed for this guide; the others come
+from the reference.
 
 ## MCP clients
 
