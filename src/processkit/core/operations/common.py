@@ -20,6 +20,7 @@ from processkit.core.ports import AccessSet
 from processkit.core.repository.itemset import Item, Snapshot
 from processkit.core.repository.revision import read_state
 from processkit.core.serving.status import full_status
+from processkit.core.validation import hints
 from processkit.core.writes.pipeline import Written
 from processkit.core.writes.plan import Plan
 
@@ -67,6 +68,10 @@ def result(
             else made
             for made in found
         ]
+    if not is_remote(ctx):
+        # PK1-P6 F-04: say what a release schema allows. Shown to the
+        # ``local`` principal only (PK1-P8 plan review, finding 11).
+        found = hints.explained(found, ctx.services.schemas, ctx.catalog)
     revision = snapshot.revision if snapshot else basic_revision(ctx)
     return OperationResult(
         command=command,
