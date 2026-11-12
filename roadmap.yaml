@@ -65,6 +65,7 @@ groups:
           assembly with caching, and draft validation. A project needs no
           copied instruction or skill files for governance content.
         status: planned
+        devNote: dev-notes/PK1-P3-mcp-context-serving.md
         specs:
           - mcp-context-serving@v1
           - security@v1

@@ -97,9 +97,17 @@ reference host with two locked upstreams belongs to PK1-P8.
 - Owner decisions on E-01, E-02, E-04, N-01, and on E-03.
 - The texts of the two MCP revisions were not compared method by
   method (no network use in this track).
-- The cancel flag of a request is set at the timeout and on
-  `notifications/cancelled`, but the operations do not poll it; the
-  abandoned work ends by itself and its result is dropped.
+- A cancelled or timed-out request stops at the next checkpoint of
+  `get_context`, `list`, and `validate`; loading a snapshot is not
+  interruptible, and `get`, `explain`, and `ontology` check only at
+  the start of the call.
+- Owner decisions recorded in
+  `cycles/PK1-P3/plan-amendments.md`: the self-contained output
+  schema (V-03), the fallback briefing against the budget (V-05), the
+  interim code `mcp-context-serving.working-copy-changing`, and the
+  local access set (PK-ACC-046).
+- A signal that arrives before the handlers are installed ends the
+  process by the signal itself; follow-up in PK1-P8.
 - Deferred to later phases as `traceability.md` states: the shared
   server (PK1-P5), upstreams and the resolved lock (PK1-P4), the
   release measurement (PK1-P8).

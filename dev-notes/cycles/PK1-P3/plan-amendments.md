@@ -40,3 +40,30 @@ Deferred rows and partial remainders go to the phase each row names
 `security@v1`; P4 and P5 do not list `mcp-context-serving@v1`, so those
 remainders are carried in the P4 and P5 cycle baselines and need the
 owner's confirmation.
+
+## Readings and decisions added during integration and verification
+
+Verification ran its two rounds (`verification-1.md`,
+`verification-2.md`; verifier: Claude Opus 5.5, `claude-opus-5-5`,
+Anthropic). Round 2 accepted the implementation: 104 of 108 in-scope
+rows satisfied, no blocking or major implementation finding. The phase
+closes when the owner decides the items below.
+
+| Item | Interim reading or state | Proposed specification change |
+|---|---|---|
+| V-03 (PK-PROD-004) | The frozen tool `outputSchema` is published unchanged. A client that validates results offline (the `mcp` SDK 2.3.0 client) rejects every tool result, because the schema's absolute `$ref`s cannot be resolved. Release journey 5 cannot pass with such a client. | `mcp-context-serving@v2`: a self-contained output schema; or an authorized deferral that names the release gate. |
+| V-05 (PK-MCP-011) | The mandated fallback briefing can exceed the budget when the pinned-profiles line is long. | `mcp-context-serving@v2`: exempt the fallback form or define how the line is shortened. |
+| IL3-04 | `list` with a `namespace` that fails the name pattern is a successful empty list, as `get TYPE -n BAD`. | `mcp-context-serving@v2`: state the code per argument. |
+| IL3-06 | A `resources/list` page holds at most the page size; `processkit:health` is listed and counted. | `mcp-context-serving@v2`: state whether and how health is listed. |
+| Reload race (PK-MCP-042) | If the working copy changes during every load attempt, the request gets a blocked result with the interim code `mcp-context-serving.working-copy-changing` (`nextAction` `rerun`). | `mcp-context-serving@v2`: add the code. |
+| Local access set (PK-ACC-046) | The local access set and its digest cover every item, valid or not; the numbered requirement governs over the "every valid item" wording of `access-control@v1`. | `access-control@v2`: align the wording. |
+| Instance concept as TYPE | `validate WorkItem -f -` gives `ontology.instance-kind`; concept names are matched exactly, kinds case-insensitively (PK-CLI-049). | `cli@v2`: state the case rule for concepts. |
+
+## Hand-off to PK1-P4 (V-02)
+
+PK-MCP-047 and PK-MCP-089: with a `processkit.lock` present that cannot
+be evaluated (unparsable, schema-invalid, or outdated), the health check
+`lock` is not `passed`. PK1-P3 could not evaluate a lock; PK1-P4 replaces
+the adapter. Check in PK1-P4: unit test
+`test_the_lock_health_check_evaluates_the_lock` and the PK1-P4
+verification. The owner confirms the hand-off with the others.
