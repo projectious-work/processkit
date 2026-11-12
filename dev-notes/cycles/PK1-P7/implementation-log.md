@@ -1,0 +1,72 @@
+# PK1-P7 — implementation log
+
+Implementation track. Branch `feat/pk1-p7-migration-impl`, started at
+`14e8e4e8` (PK1-P4 code plus the cycle notes). The track never read,
+listed, or ran `tests/acceptance` (only `conftest.py` exists in the
+tree and was not opened).
+
+## Landing check (plan section 3), 2026-11-12
+
+Checked on the phase branch before the first change.
+
+| # | Result |
+|---|---|
+| A7-01 | holds: `build_plan` makes `create` and `replace` only |
+| A7-02 | holds, with one addition the plan did not list: the containment check runs before the committed-target check, again after confirmation, and again before each write (PK1-P2 verification round 2) |
+| A7-03 | holds; a fourth wrapper exists: `core/inheritance/tree.py` (read-only upstream tree). It got the raising methods too |
+| A7-04 | holds |
+| A7-05 | holds |
+| A7-06 | holds |
+| A7-07 | holds; the catalog had 147 codes, not 146 |
+| A7-08 | holds |
+| A7-09 | holds |
+| A7-10 | holds |
+| A7-11 | holds; additionally a directory below `decisions/` is skipped, and every `.md` file directly in `decisions/` is loaded as a DecisionRecord |
+| A7-12 | holds: one diagnostic per missing field, pointer `<parent>/<field>`, code `content-kinds.missing-field` below `spec` |
+| A7-13 | holds |
+| A7-14 | holds; no `tests/component` exists |
+| A7-15 | holds |
+| A7-16 | holds; WP7-03 adds the exclusion and `.gitattributes` |
+| A7-17 | not renumbered; the invariants keep the numbers I-60 to I-71 |
+| A7-18 | not checkable on this branch (PK1-P5 runs in parallel) |
+
+Baseline before the first change: 710 unit tests pass, the generator
+check and `ruff` are clean.
+
+## WP7-01 — ports, catalog, mapping table, model
+
+Done.
+
+- Ports (`core/ports.py`): `FileSystem.remove_file`, `remove_dir`,
+  `read_regular`; `GitReader.tracked`; `TrackedFile` with the index
+  mode. `read_regular` is an addition to plan section 4.2: finding 7
+  needs a read that follows no link, and the existing `read_bytes`
+  follows links by contract. Adapters: `LocalFileSystem` (unlink
+  relative to a directory descriptor opened without following a link;
+  `O_NOFOLLOW` read), `GitCli.tracked` (`ls-files -z --stage` with a
+  literal pathspec; unmerged entry and more than 1 000 000 entries
+  fail closed, finding 16). The three read-only wrappers raise.
+  Fakes: `MemoryFS` records `removed`, `removed_dirs`, `made_dirs` and
+  can fail a removal; `FakeGit.index`.
+- Catalog: the ten `migration.*` codes as `errors.owned` lists them;
+  warnings and the info carry the category `validation` (the
+  convention of PK1-P4 baseline N-19).
+- Mapping table `ontology/source/v0-mapping.json`, generated into
+  `_data/v0-mapping.json` and `docs/reference/migration.md`.
+  `tools/gen/migration.py` compares rows (source, treatment, target),
+  fixed values (parsed from the frozen rule text), supplement-only
+  targets, the name rule, the treatment of other members, and the
+  transformation of every frozen rule text; a difference is
+  `ontology.gen.drift`. The reference page is owned by the generator
+  alone (finding 15), including the classification rules and the
+  recovery advice of finding 16 (R-04).
+- Inventory `tests/fixtures/v0-schemas/field-inventory.json`, written
+  once by `tools/v0_field_inventory.py` from the 67 tags (blob IDs
+  recorded). `process.yaml` exists at 23 tags (to `v0.24.0`).
+- `core/migration/model.py` and the architecture rules of plan 4.1.
+
+Reading recorded: the table format differs from the sketch in plan
+4.6 in three members (`expand`, `supplementName`, `files`), added so
+that the interpreter needs no rule of its own for which mappings are
+expanded, whether the supplement may set the name, and how skill
+files are treated.

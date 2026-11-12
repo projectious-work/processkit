@@ -45,6 +45,11 @@ class OverlayFS:
             return self._files[path][: limit + 1]
         return self._base.read_bytes(path, limit)
 
+    def read_regular(self, path: str, limit: int) -> bytes:
+        if path in self._files:
+            return self._files[path][: limit + 1]
+        return self._base.read_regular(path, limit)
+
     def list_dir(self, path: str) -> list[str]:
         names: set[str] = set()
         if self._base.lstat(path) is not None:
@@ -62,4 +67,10 @@ class OverlayFS:
         raise PermissionError("the overlay is read-only")
 
     def write_atomic(self, path: str, data: bytes) -> None:
+        raise PermissionError("the overlay is read-only")
+
+    def remove_file(self, path: str) -> None:
+        raise PermissionError("the overlay is read-only")
+
+    def remove_dir(self, path: str) -> None:
         raise PermissionError("the overlay is read-only")

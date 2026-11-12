@@ -94,6 +94,16 @@ the exit code; see [exit codes](exit-codes.md).
 | `mcp-context-serving.unknown-profile` | usage | error | invocation | fix-invocation | mcp-context-serving@v1 |
 | `mcp-context-serving.unknown-tool` | usage | error | invocation | fix-invocation | mcp-context-serving@v1 |
 | `mcp-context-serving.working-copy-changing` | environment | error | repository | rerun | interim (PK1-P3 verification V-06); not part of any contract |
+| `migration.converted-item-invalid` | validation | error | item | fix-content | v0-migration@v1 |
+| `migration.field-not-preservable` | validation | error | item | fix-content | v0-migration@v1 |
+| `migration.invalid-supplement` | validation | error | item | fix-content | v0-migration@v1 |
+| `migration.leftover-in-content-location` | validation | warning | file | fix-content | v0-migration@v1 |
+| `migration.nothing-to-migrate` | validation | info | repository | fix-content | v0-migration@v1 |
+| `migration.target-conflict` | validation | error | item | fix-content | v0-migration@v1 |
+| `migration.unreadable-file` | validation | warning | file | fix-content | v0-migration@v1 |
+| `migration.unreadable-source` | validation | error | item | fix-content | v0-migration@v1 |
+| `migration.unsupported-source` | validation | error | item | fix-content | v0-migration@v1 |
+| `migration.unsupported-v0-release` | validation | error | repository | fix-content | v0-migration@v1 |
 | `ontology.annotation-count` | validation | error | item | fix-content | ontology@v1 |
 | `ontology.annotation-key` | validation | error | item | fix-content | ontology@v1 |
 | `ontology.annotation-value` | validation | error | item | fix-content | ontology@v1 |

@@ -75,6 +75,11 @@ class FileSystem(Protocol):
         """Read at most ``limit + 1`` bytes."""
         ...
 
+    def read_regular(self, path: str, limit: int) -> bytes:
+        """Like ``read_bytes``, but ``OSError`` when the last path
+        component is a link or not a regular file (never followed)."""
+        ...
+
     def list_dir(self, path: str) -> list[str]:
         """Entry names sorted by Unicode code point."""
         ...
@@ -84,6 +89,35 @@ class FileSystem(Protocol):
     def make_dirs(self, path: str) -> None: ...
 
     def write_atomic(self, path: str, data: bytes) -> None: ...
+
+    def remove_file(self, path: str) -> None:
+        """Remove a regular file; never follow a link. ``OSError`` when
+        the path is missing or is not a regular file."""
+        ...
+
+    def remove_dir(self, path: str) -> None:
+        """Remove an empty directory; ``OSError`` otherwise."""
+        ...
+
+
+# Index modes reported by ``GitReader.tracked``.
+MODE_FILE = "100644"
+MODE_EXECUTABLE = "100755"
+MODE_LINK = "120000"
+MODE_SUBMODULE = "160000"
+
+
+@dataclass(frozen=True)
+class TrackedFile:
+    """One entry of the Git index: the path relative to the root
+    (POSIX; undecodable bytes are surrogate escapes) and its mode."""
+
+    path: str
+    mode: str
+
+    @property
+    def regular(self) -> bool:
+        return self.mode in (MODE_FILE, MODE_EXECUTABLE)
 
 
 class GitReader(Protocol):
@@ -97,6 +131,13 @@ class GitReader(Protocol):
         self, root: str, paths: Sequence[str] | None = None
     ) -> GitStatus:
         """Raise ``GitError`` when the state cannot be determined."""
+        ...
+
+    def tracked(self, root: str, prefix: str) -> tuple[TrackedFile, ...]:
+        """Index entries below the directory ``prefix``, sorted by
+        path. Raise ``GitError`` when the index cannot be read, holds
+        an unmerged entry, or holds more entries than the adapter's
+        bound."""
         ...
 
 
