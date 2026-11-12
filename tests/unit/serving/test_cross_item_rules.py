@@ -36,6 +36,7 @@ WIDE = [
     "MCPServer",
     "Document",
     "Widget",
+    "Gadget",
 ]
 SOURCES = (
     '\n[[document-sources]]\npattern = "handbook/*.md"\nnamespace = "root"\n'
@@ -119,10 +120,15 @@ def content_kind(kind: str, short: str, schema: dict | None = None) -> dict:
     }
 
 
-def inheriting(namespace: str) -> MemoryFS:
+def inheriting(namespace: str, broken: bool = False) -> MemoryFS:
     """A project with a readable extension that inherits an
-    unreadable extension of ``namespace`` from an upstream."""
+    unreadable extension of ``namespace`` from an upstream; with
+    ``broken`` the upstream holds an invalid unreadable Standard."""
     base = company()
+    hidden = secret(repos.standard("upstream-secret"))
+    if broken:
+        del hidden["spec"]["title"]
+    base.add(hidden)
     base.add(
         secret(
             extension(
@@ -139,8 +145,9 @@ def inheriting(namespace: str) -> MemoryFS:
             rule(WIDE, selector="sensitivity notin (confidential)"),
         ),
         grant("readers-read", ("Group", "readers"), "wide-reader", "root"),
-        shown(extension("zeta", concepts=[concept("Incident")])),
+        zeta(),
     )
+    repos.put(project.fs, G_PATH, gadget("company"))
     return project.fs
 
 
@@ -169,6 +176,30 @@ WIDGET = {
     "spec": {},
 }
 W_PATH = "context/extensions/Widget/w-1.json"
+G_PATH = "context/extensions/Gadget/g-1.json"
+
+
+def gadget(namespace: str = "engineering") -> dict:
+    """A readable item of the extension kind ``Gadget``."""
+    return {
+        "apiVersion": repos.API,
+        "kind": "Gadget",
+        "metadata": {
+            "name": "g-1",
+            "namespace": namespace,
+            "labels": {"sensitivity": "internal"},
+        },
+        "spec": {},
+    }
+
+
+def zeta(**spec: Any) -> dict:
+    """A readable extension that adds the kind ``Gadget``."""
+    spec.setdefault("concepts", [concept("Incident")])
+    spec.setdefault("contentKinds", [content_kind("Gadget", "gdg")])
+    return shown(extension("zeta", **spec))
+
+
 SIZED = {"type": "object", "required": ["size"]}
 PLAN = shown(repos.standard("plan", "finance"))
 GATEWAY = shown(
@@ -267,38 +298,35 @@ def cases() -> dict[str, tuple[MemoryFS, MemoryFS, str | None]]:
             ),
             "ontology.relation-cardinality",
         ),
-        # R9 ontology.extension-duplicate-name (finding V-02)
+        # R9 ontology.extension-duplicate-name (finding V-02; W-01:
+        # the readable extension is invalid in the whole state, and
+        # with it the kind of a readable item)
         "R09-extension-duplicate-name": (
             world(
-                shown(extension("zeta", concepts=[concept("Incident")])),
+                zeta(),
                 secret(extension("alpha", concepts=[concept("Outage")])),
+                files={G_PATH: gadget()},
             ),
             world(
-                shown(extension("zeta", concepts=[concept("Incident")])),
+                zeta(),
                 secret(extension("alpha", concepts=[concept("Incident")])),
+                files={G_PATH: gadget()},
             ),
             "ontology.extension-duplicate-name",
         ),
-        # R10 ontology.extension-type-name-taken (finding V-02)
+        # R10 ontology.extension-type-name-taken (finding V-02; the
+        # reproduction of W-01: an unreadable extension adds the kind
+        # of a readable item again)
         "R10-extension-type-name-taken": (
+            world(zeta(), files={G_PATH: gadget()}),
             world(
-                shown(
-                    extension(
-                        "zeta", contentKinds=[content_kind("Gadget", "gdg")]
-                    )
-                ),
-            ),
-            world(
-                shown(
-                    extension(
-                        "zeta", contentKinds=[content_kind("Gadget", "gdg")]
-                    )
-                ),
+                zeta(),
                 secret(
                     extension(
                         "alpha", contentKinds=[content_kind("Gadget", "gd")]
                     )
                 ),
+                files={G_PATH: gadget()},
             ),
             "ontology.extension-type-name-taken",
         ),
@@ -307,6 +335,39 @@ def cases() -> dict[str, tuple[MemoryFS, MemoryFS, str | None]]:
             inheriting("other.example.com"),
             inheriting("zeta.example.com"),
             "ontology.extension-namespace-taken",
+        ),
+        # ontology.instance-kind through the registry: an unreadable
+        # extension adds an instance concept named like the kind
+        "W01-instance-concept-named-like-a-kind": (
+            world(
+                zeta(),
+                secret(extension("alpha", concepts=[concept("Outage")])),
+                files={G_PATH: gadget()},
+            ),
+            world(
+                zeta(),
+                secret(extension("alpha", concepts=[concept("Gadget")])),
+                files={G_PATH: gadget()},
+            ),
+            None,
+        ),
+        # R3 content-kinds.document-name-collision: two files of one
+        # identity, one of them not readable
+        "R03-document-name-collision": (
+            world(files={"handbook/onboarding.md": PAGE}),
+            world(
+                files={
+                    "handbook/onboarding.md": PAGE,
+                    "vault/onboarding.md": PAGE.replace("Text.", "Secret."),
+                }
+            ),
+            "content-kinds.document-name-collision",
+        ),
+        # Inheritance: an invalid unreadable item of an upstream
+        "W01-invalid-unreadable-upstream-item": (
+            inheriting("other.example.com"),
+            inheriting("other.example.com", broken=True),
+            None,
         ),
         # R12 the effective kind table and registry: an item of a
         # kind of an unreadable extension
@@ -382,6 +443,59 @@ def cases() -> dict[str, tuple[MemoryFS, MemoryFS, str | None]]:
             "content-kinds.supersession-status",
         ),
     }
+
+
+ZETA = ("OntologyExtension", "root", "zeta")
+G_1 = ("Gadget", "engineering", "g-1")
+INHERITED = [
+    ZETA,
+    ("Gadget", "company", "g-1"),
+    ("Standard", "root", "secure-coding"),
+    ("Standard", "root", "code-review"),
+]
+# Per case: readable items that must be served in both repositories
+# (verification round 2, W-01: a readable item must not disappear).
+PRESENT: dict[str, list[tuple[str, str, str]]] = {
+    "R01-duplicate-name": [("Standard", "finance", "plan")],
+    "R02-duplicate-container": [("Container", "root", "teams")],
+    "R03-document-name-collision": [("Document", "root", "onboarding")],
+    "R04-unknown-parent": [("Container", "root", "team-a")],
+    "R05-container-cycle": [("Container", "root", "team-a")],
+    "R06-unknown-namespace": [("Standard", "vault", "in-vault")],
+    "R07-reference-target-fields": [("Standard", "engineering", "referring")],
+    "R08-relation-cardinality": [
+        ("Binding", "root", "plan-owner"),
+        ("Standard", "finance", "plan"),
+    ],
+    "R09-extension-duplicate-name": [ZETA, G_1],
+    "R10-extension-type-name-taken": [ZETA, G_1],
+    "R11-extension-namespace-taken": INHERITED,
+    "W01-instance-concept-named-like-a-kind": [ZETA, G_1],
+    "W01-invalid-unreadable-upstream-item": INHERITED,
+    # The item's kind comes from an extension the principal may not
+    # read: the kind is unknown to it in both repositories.
+    "R12-kind-of-an-unreadable-extension": [],
+    "R13-upstream-not-catalogued": [("MCPServer", "engineering", "gateway")],
+    "R14-supersession-missing": [("DecisionRecord", "root", "old")],
+    "R14-supersession-status": [("DecisionRecord", "root", "new")],
+}
+
+
+def assert_served(shared: Shared, key: tuple[str, str, str]) -> None:
+    """The item is in LIST, GET, and the resources."""
+    kind, namespace, name = key
+    got = shared.call(RITA, "get", kind=kind, namespace=namespace, name=name)
+    assert got.data is not None, (key, got.diagnostics)
+    assert got.data["status"]["validation"]["outcome"] == "valid", key
+    listed = shared.call(RITA, "list", kind=kind, limit=200)
+    refs = [
+        (row["ref"]["kind"], row["ref"]["namespace"], row["ref"]["name"])
+        for row in listed.data["items"]
+    ]
+    assert key in refs, (key, listed.diagnostics)
+    rows, _ = shared.run(RITA, ("resources_list", None))
+    assert uri(*key) in [row["uri"] for row in rows], key
+    assert uri(*key) and shared.run(RITA, ("resource_read", uri(*key)))
 
 
 def codes(fs: MemoryFS) -> list[str]:
@@ -474,6 +588,9 @@ def test_one_differential_case_per_cross_item_rule(name: str) -> None:
     if code is not None:
         assert code in after and code not in before
     base, other = Shared(plain), Shared(changed)
+    for key in PRESENT[name]:
+        assert_served(base, key)
+        assert_served(other, key)
     assert view(other, RITA) == view(base, RITA)
     # Twice: the second request reads the cached view.
     assert view(other, RITA) == view(base, RITA)
@@ -519,30 +636,6 @@ def test_the_cases_judge_readable_items() -> None:
     assert "team-a" in names and "dept" not in names
     # The local principal sees the findings of the whole repository.
     assert "ontology.container-cycle" in codes(changed)
-
-
-@pytest.mark.req("PK-PROD-011", "PK-ACC-023")
-def test_a_file_that_shares_an_identity_with_an_unreadable_file() -> None:
-    """R3 ``content-kinds.document-name-collision`` and every other
-    pair of files with one identity: the access set has one row per
-    identity, so the row is granted only when every file of the
-    identity is. The more restrictive reading; recorded as a
-    residual (the principal can tell that a second file exists)."""
-    alone = world(files={"handbook/onboarding.md": PAGE})
-    both = world(
-        files={
-            "handbook/onboarding.md": PAGE,
-            "vault/onboarding.md": PAGE.replace("Text.", "The secret."),
-        }
-    )
-    assert "content-kinds.document-name-collision" in codes(both)
-    key = {"kind": "Document", "namespace": "root", "name": "onboarding"}
-    assert Shared(alone).call(RITA, "get", **key).data is not None
-    refused = Shared(both).call(RITA, "get", **key)
-    assert [made.code for made in refused.diagnostics] == [
-        "mcp-context-serving.item-not-found"
-    ]
-    assert b"secret" not in render(refused)
 
 
 def dirty(shared: Shared, *paths: str) -> Shared:

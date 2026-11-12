@@ -121,6 +121,7 @@ class ServingSession:
         state = self._manager.current()
         with self._lock:
             self.cache.retain(state.generation, state.source_digest)
+        self.views.retain(state.serial)
         snapshot = state.snapshot
         local = principal.authenticator == LOCAL
         if snapshot is None:
@@ -177,8 +178,15 @@ class ServingSession:
     def call(
         self, rc: RequestContext, tool: str, arguments: Any
     ) -> OperationResult:
+        cache = self.cache
+        if getattr(rc.access, "hidden", None):
+            # The access set reads only some files of an identity. Its
+            # digest is that of the rows (frozen formula) and does not
+            # tell it from a set that reads all of them, so its
+            # results are neither taken from the cache nor stored.
+            cache = ResultCache(enabled=False)
         try:
-            return self._backend.call(rc, self.cache, tool, arguments)
+            return self._backend.call(rc, cache, tool, arguments)
         finally:
             self.flush(rc, tool)
 

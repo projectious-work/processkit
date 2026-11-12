@@ -5,6 +5,7 @@ anonymous access (acc/J5), decision records (acc/J16), and limits
 
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import socket
@@ -119,6 +120,38 @@ def test_journey_10_start_up_conditions(world, root, tmp_path) -> None:
         assert (code, codes) == (3, ["access.file-unusable"]), names
         assert "auth.x509.revocation-list" in server.stderr()
         assert "other than revocation lists" in server.stderr()
+    # A delta list, or two lists of one CA: the TLS library applies
+    # one full list per CA, so a certificate that only the other list
+    # revokes would pass. Refused (verification round 2, W-03, W-03a).
+    victim = world.ca.client("ci-bot", "ops")
+    base = world.ca.revocation_list(victim)
+    hour = datetime.timedelta(hours=1)
+    files = {
+        "delta-after-base": base
+        + world.ca.revocation_list(last_update=identity.NOW, delta=True),
+        "delta-before-base": world.ca.revocation_list(
+            last_update=identity.NOW, delta=False
+        )
+        + base,
+        "delta-revokes": world.ca.revocation_list()
+        + world.ca.revocation_list(victim, delta=True),
+        "delta-alone": world.ca.revocation_list(victim, delta=True),
+        "two-full-same-time": world.ca.revocation_list()
+        + world.ca.revocation_list(victim),
+        "two-full-newer-clean": base
+        + world.ca.revocation_list(last_update=identity.NOW - hour),
+    }
+    for label, content in files.items():
+        values = world.values("oidc", "x509")
+        values["auth.x509.revocation-list"] = world.material.write(
+            f"{label}.pem", content
+        )
+        code, codes, server = refusal(world, root, values)
+        assert (code, codes) == (3, ["access.file-unusable"]), label
+        text = server.stderr()
+        assert "auth.x509.revocation-list" in text, label
+        wanted = "delta" if "delta" in label else "more than one"
+        assert wanted in text, label
     # 6: the issuer cannot be reached.
     dead = {
         **common,
@@ -412,27 +445,52 @@ def test_v_09_system_names_and_v_06_log_hygiene(world, root) -> None:
         "groups": ["system:unauthenticated"],
         "authenticator": "anonymous",
     }
-    # V-06: a subject outside the library's length rules.
-    odd = world.ca.issue(
-        crypto.Name(
-            [
-                crypto.NameAttribute(
-                    NameOID.COMMON_NAME, "u" * 100, _validate=False
-                ),
-                crypto.NameAttribute(NameOID.ORGANIZATION_NAME, "ops"),
-            ]
+
+    # V-06 and V-06a: subjects outside the library's own length
+    # rules. The contract's bounds decide (1 to 256 characters): a
+    # 65- or 100-character CN is that user, an empty or 300-character
+    # CN is rejected with HTTP 401, and a three-letter country
+    # decides nothing.
+    def named(*parts):
+        return world.ca.issue(
+            crypto.Name(
+                [
+                    crypto.NameAttribute(oid, value, _validate=False)
+                    for oid, value in parts
+                ]
+            )
         )
+
+    for length in (65, 100):
+        odd = named(
+            (NameOID.COMMON_NAME, "u" * length),
+            (NameOID.ORGANIZATION_NAME, "ops"),
+        )
+        assert world.with_certificate(server, odd).post(LIST).status == 200
+        assert principal() == {
+            "user": "u" * length,
+            "groups": ["ops"],
+            "authenticator": "x509",
+        }
+    country = named(
+        (NameOID.COUNTRY_NAME, "USA"),
+        (NameOID.COMMON_NAME, "ci-bot"),
+        (NameOID.ORGANIZATION_NAME, "ops"),
     )
-    try:
+    assert world.with_certificate(server, country).post(LIST).status == 200
+    assert principal()["user"] == "ci-bot"
+    before = len(server.records("access.unauthenticated"))
+    for length in (0, 300):
+        odd = named(
+            (NameOID.COMMON_NAME, "u" * length),
+            (NameOID.ORGANIZATION_NAME, "ops"),
+        )
         reply = world.with_certificate(server, odd).post(LIST)
-    except OSError:
-        reply = None
-    assert reply is None
-    assert wait_until(lambda: server.records("access.certificate-rejected"))
-    assert server.records("access.certificate-rejected")[-1]["fields"] == {
-        "reason": "untrusted",
-        "cause": "subject-not-readable",
-    }
+        assert reply.status == 401, length
+        assert reply.code == "access.unauthenticated"
+    rejected = server.records("access.unauthenticated")[before:]
+    assert [r["fields"]["reason"] for r in rejected] == ["invalid-token"] * 2
+    assert not server.records("access.certificate-rejected")
     assert server.stop() == 0
     lines = [line for line in server.stderr().splitlines() if line.strip()]
     assert lines and all(line.startswith("{") for line in lines)
@@ -684,11 +742,20 @@ def test_security_journey_9_transport_limits(world, root) -> None:
     half.send(b"POST /mcp HTTP/1.1\r\nHost: pk")
     assert half.read() is None
     assert wait_until(lambda: server.records("security.header-timeout"))
-    first, second = Client(server.port), Client(server.port)
-    time.sleep(0.2)
-    third = Client(server.port)
-    third.send(request("GET", "/healthz"))
-    limited = third.read()
+    # Two open connections fill the limit until their header timeout
+    # (one second) closes them. On a loaded machine the third
+    # connection can come after that, so the step is tried again.
+    for _ in range(10):
+        first, second = Client(server.port), Client(server.port)
+        time.sleep(0.2)
+        third = Client(server.port)
+        third.send(request("GET", "/healthz"))
+        limited = third.read()
+        if limited is not None and limited.status == 503:
+            break
+        for used in (first, second, third):
+            used.close()
+        assert wait_until(lambda: _health(server.port) == 200)
     assert limited.status == 503
     assert limited.code == "security.connection-limit"
     assert limited.headers["retry-after"] == "1"

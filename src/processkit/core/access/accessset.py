@@ -9,6 +9,8 @@ from processkit.core.kernel import jcs
 from processkit.core.kernel.digest import sha256_digest
 
 Row = tuple[str, str, str, str]
+# One file of the effective item set: (upstream or None, path).
+File = tuple[str | None, str]
 
 
 def digest_of(rows: list[list[str]]) -> str:
@@ -22,8 +24,13 @@ class GrantedSet:
     with the typed reference of its granting Binding. Immutable after
     creation; ``may`` is one lookup."""
 
-    def __init__(self, granted: Mapping[Row, str]) -> None:
+    def __init__(
+        self, granted: Mapping[Row, str], hidden: frozenset[File] = frozenset()
+    ) -> None:
         self._granted = dict(granted)
+        # Files that carry a granted identity but are themselves not
+        # granted (duplicates of an identity with other labels).
+        self.hidden = hidden
         self.digest = digest_of([list(row) for row in self._granted])
 
     def __len__(self) -> int:

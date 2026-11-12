@@ -80,24 +80,48 @@ class ResultCache:
                 self._bytes -= dropped
 
 
-MAX_VIEWS = 16
+MAX_VIEWS = 64
+MAX_VIEW_ITEMS = 200_000
 
 
 class ViewCache:
     """Validated snapshots as one access set sees them (PK-PROD-011;
     PK1-P5 verification round 1, V-02 and V-03): the items a principal
     may read, validated among themselves. The key is the served state
-    and the access-set digest, so principals with equal access share a
-    view and nothing of another access set is reachable."""
+    and the access set, so principals with equal access share a view
+    and nothing of another access set is reachable.
 
-    def __init__(self, max_entries: int = MAX_VIEWS) -> None:
+    Bounded (PK-ACC-033, PK-MCP-040; verification round 2, W-02): at
+    most ``max_entries`` views and ``max_items`` items in all views
+    together, of the current served state only. Beyond a bound the
+    view used least recently is dropped; a view that alone exceeds
+    the item bound is not kept. A dropped view is built again on the
+    next request of its access set: never an error for the caller,
+    and never the view of another access set."""
+
+    def __init__(
+        self, max_entries: int = MAX_VIEWS, max_items: int = MAX_VIEW_ITEMS
+    ) -> None:
         self._max = max_entries
+        self._max_items = max_items
         self._lock = threading.Lock()
         self._views: OrderedDict[tuple[Any, ...], Any] = OrderedDict()
+        self._items = 0
         self.builds = 0
 
     def __len__(self) -> int:
         return len(self._views)
+
+    @property
+    def items(self) -> int:
+        """Items of all kept views together."""
+        return self._items
+
+    def retain(self, serial: int) -> None:
+        """Drop the views of every other served state."""
+        with self._lock:
+            for key in [key for key in self._views if key[0] != serial]:
+                self._items -= len(self._views.pop(key).items)
 
     def get(self, key: tuple[Any, ...]) -> Any:
         with self._lock:
@@ -107,8 +131,16 @@ class ViewCache:
             return found
 
     def put(self, key: tuple[Any, ...], view: Any) -> None:
+        size = len(view.items)
         with self._lock:
             self.builds += 1
+            known = self._views.pop(key, None)
+            if known is not None:
+                self._items -= len(known.items)
+            if size > self._max_items:
+                return
             self._views[key] = view
-            while len(self._views) > self._max:
-                self._views.popitem(last=False)
+            self._items += size
+            while len(self._views) > self._max or self._items > self._max_items:
+                _, dropped = self._views.popitem(last=False)
+                self._items -= len(dropped.items)

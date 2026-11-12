@@ -96,6 +96,103 @@ def _attribute(items: list[Item]) -> None:
             item.diagnostics += item.amended_by.diagnostics
 
 
+@dataclass(frozen=True)
+class Gathered:
+    """The files of the repository, loaded and resolved against the
+    upstreams, before any validation; and the Git state."""
+
+    items: tuple[Item, ...]
+    notices: tuple[Diagnostic, ...]
+    profiles: tuple[str, ...]
+    lock_check: CheckOutcome
+    fetched_check: CheckOutcome
+    blocking: tuple[Diagnostic, ...]
+    commit: str | None
+    status: object
+    known: bool
+
+
+def _gather(
+    ctx: Context,
+    reader: FileSystem,
+    fs: FileSystem | None,
+    draft: Item | None,
+    needs_upstreams: bool,
+) -> Gathered:
+    """Load the files and resolve them. A ``draft`` takes the place
+    of the stored item of its identity before the resolution."""
+    items = make_loader(ctx, fs).load(ctx.project.document_sources)
+    if draft is not None:
+        items = [
+            item
+            for item in items
+            if not (
+                item.identified and draft.identified and item.key == draft.key
+            )
+        ]
+        items.append(draft)
+    commit, status, known = revision.read_state(ctx.git, ctx.root)
+    profiles = tuple(ctx.project.profiles)
+    notices: list[Diagnostic] = []
+    blocking: list[Diagnostic] = []
+    lock_check = fetched_check = CheckOutcome(PASSED)
+    if needs_upstreams:
+        # Inherited items come offline from the lock and the local
+        # cache (PK-CLI-005); no code on this path can fetch.
+        found = service.resolve_reads(
+            inheritance_env(ctx),
+            reader,
+            ctx.upstreams.cache(reader, ctx.root),
+            ctx.root,
+            ctx.project,
+            items,
+            commit,
+        )
+        lock_check, fetched_check = found.lock_check, found.fetched_check
+        if found.blocking:
+            blocking = [*found.diagnostics, *found.blocking]
+        else:
+            items, notices, profiles = (
+                found.items,
+                found.diagnostics,
+                tuple(found.profiles),
+            )
+    return Gathered(
+        tuple(items),
+        tuple(notices),
+        profiles,
+        lock_check,
+        fetched_check,
+        tuple(blocking),
+        commit,
+        status,
+        known,
+    )
+
+
+def _copies(items: list[Item]) -> list[Item]:
+    """Items of one view: validation writes findings, references, and
+    flags into an item, so a view gets its own shells around the
+    shared parsed documents."""
+    made = {
+        id(item): dataclasses.replace(
+            item,
+            diagnostics=list(item.diagnostics),
+            references=list(item.references),
+        )
+        for item in items
+    }
+    for copy in made.values():
+        amending = copy.amended_by
+        if amending is not None:
+            copy.amended_by = made.get(id(amending)) or dataclasses.replace(
+                amending,
+                diagnostics=list(amending.diagnostics),
+                references=list(amending.references),
+            )
+    return list(made.values())
+
+
 def open_snapshot(
     ctx: Context,
     *,
@@ -128,7 +225,12 @@ def open_snapshot(
         # set sees it: the items it may read, validated among
         # themselves (verification round 1, V-02 and V-03). One view
         # per served state and access-set digest.
-        view_key = (state.serial, state.source_digest, request.access.digest)
+        view_key = (
+            state.serial,
+            state.source_digest,
+            request.access.digest,
+            getattr(request.access, "hidden", frozenset()),
+        )
         if request.views is not None:
             known_view = request.views.get(view_key)
             if known_view is not None:
@@ -136,8 +238,6 @@ def open_snapshot(
                     known_view, blocking, loaded.lock, loaded.upstreams
                 )
     reader = fs or ctx.fs
-    loader = make_loader(ctx, fs)
-    items = loader.load(ctx.project.document_sources)
     remote = request is not None and not request.local and fs is None
     # A non-local principal's override draft is resolved against its
     # upstream target only when the principal may ``get`` that target
@@ -150,44 +250,25 @@ def open_snapshot(
         else None
     )
     resolved = stated is not None and request.access.may("get", *draft.key)
-    if draft is not None and (not remote or resolved):
-        items = [
-            item
-            for item in items
-            if not (
-                item.identified and draft.identified and item.key == draft.key
-            )
-        ]
-        items.append(draft)
-    commit, status, known = revision.read_state(ctx.git, ctx.root)
-    profiles = tuple(ctx.project.profiles)
-    notices: list[Diagnostic] = []
-    lock_check = fetched_check = CheckOutcome(PASSED)
-    if needs_upstreams:
-        # Inherited items come offline from the lock and the local
-        # cache (PK-CLI-005); no code on this path can fetch.
-        found = service.resolve_reads(
-            inheritance_env(ctx),
-            reader,
-            ctx.upstreams.cache(reader, ctx.root),
-            ctx.root,
-            ctx.project,
-            items,
-            commit,
+    # The loaded and resolved files are the same for every principal
+    # of a served state: they are read once per state, and a view
+    # copies the items it validates (verification round 2, W-02).
+    shared = remote and needs_upstreams and not resolved
+    if shared:
+        base = request.state.memo(
+            "gathered", lambda: _gather(ctx, reader, None, None, True)
         )
-        lock_check, fetched_check = found.lock_check, found.fetched_check
-        if found.blocking:
-            return Opened(
-                None,
-                [*found.diagnostics, *found.blocking],
-                lock_check,
-                fetched_check,
-            )
-        items, notices, profiles = (
-            found.items,
-            found.diagnostics,
-            found.profiles,
-        )
+    else:
+        joining = draft if draft is not None and not remote else None
+        if resolved:
+            joining = draft
+        base = _gather(ctx, reader, fs, joining, needs_upstreams)
+    lock_check, fetched_check = base.lock_check, base.fetched_check
+    if base.blocking:
+        return Opened(None, list(base.blocking), lock_check, fetched_check)
+    items = list(base.items)
+    notices, profiles = list(base.notices), base.profiles
+    commit, status, known = base.commit, base.status, base.known
     phantoms: frozenset[tuple[str, str, str]] = frozenset()
     namespaces: frozenset[str] = frozenset()
     if remote:
@@ -201,7 +282,13 @@ def open_snapshot(
         # item through an override either.
         access = request.access
 
+        hidden = getattr(access, "hidden", frozenset())
+
         def readable(item: Item) -> bool:
+            # A file of a readable identity that is itself not
+            # granted (a duplicate with other labels) stays out.
+            if (item.upstream, item.path) in hidden:
+                return False
             key = (item.kind or "", item.namespace, item.name or "")
             return access.may("get", *key) or access.may("list", *key)
 
@@ -244,7 +331,7 @@ def open_snapshot(
             if key[0] == "Container"
             and any(item.namespace == key[2] for item in kept)
         )
-        items = kept
+        items = _copies(kept) if shared else kept
         if draft is not None:
             items.append(draft)
         if draft is not None and stated is not None and not resolved:
