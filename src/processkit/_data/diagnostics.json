@@ -148,15 +148,6 @@
       "scope": "repository",
       "severity": "error"
     },
-    "cli.command-unavailable": {
-      "category": "environment",
-      "fix": "Use a release that includes phase {phase}.",
-      "message": "The command {command} is not available in this pre-release build; roadmap phase {phase} delivers it.",
-      "nextAction": "fix-invocation",
-      "owner": "interim (baseline N-12); not part of any contract",
-      "scope": "invocation",
-      "severity": "error"
-    },
     "cli.config-forbidden-key": {
       "category": "validation",
       "fix": "Remove it from processkit.toml; operator settings belong in the operator configuration file.",

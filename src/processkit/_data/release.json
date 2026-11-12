@@ -2,7 +2,6 @@
   "contentApiVersions": [
     "processkit.projectious.work/v1"
   ],
-  "laterPhaseCommands": {},
   "lockFormatVersion": "lock.processkit.projectious.work/v1",
   "mcpProtocolVersions": [
     "2025-06-18",

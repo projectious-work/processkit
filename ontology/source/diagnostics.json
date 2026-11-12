@@ -148,15 +148,6 @@
       "severity": "error",
       "nextAction": "fix-invocation"
     },
-    "cli.command-unavailable": {
-      "category": "environment",
-      "fix": "Use a release that includes phase {phase}.",
-      "message": "The command {command} is not available in this pre-release build; roadmap phase {phase} delivers it.",
-      "owner": "interim (baseline N-12); not part of any contract",
-      "scope": "invocation",
-      "severity": "error",
-      "nextAction": "fix-invocation"
-    },
     "cli.server-extra-missing": {
       "category": "environment",
       "fix": "Install the extra: processkit[server].",

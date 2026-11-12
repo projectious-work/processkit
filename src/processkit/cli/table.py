@@ -143,7 +143,6 @@ class Command:
     resource: bool = False
     writing: bool = False
     needs_root: bool = True
-    later_phase: bool = False
     envelope: str | None = None
     no_global: tuple[str, ...] = ()
 

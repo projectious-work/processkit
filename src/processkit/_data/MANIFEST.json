@@ -8,7 +8,7 @@
     {
       "origin": "ontology/source/diagnostics.json",
       "path": "diagnostics.json",
-      "sha256": "c1580a828f36002acc7c23d937c37959967a600bed57693ad9521eebdee116c3"
+      "sha256": "5b07879ae1b5c69cd0822277455c7fba73e6cd181a8698745a013f4ae03cf86c"
     },
     {
       "origin": "fixtures",
@@ -268,7 +268,7 @@
     {
       "origin": "ontology/source/release.json",
       "path": "release.json",
-      "sha256": "1f75e6718c9393e8052a053a347412c952b5ce27d66d4e7be7e1f186cb74bbc0"
+      "sha256": "b3ae3f8e1359190ac33837d408c79dccd0e13694dd0fb3940f49f8d057d919f6"
     },
     {
       "origin": "spec (frozen schema)",

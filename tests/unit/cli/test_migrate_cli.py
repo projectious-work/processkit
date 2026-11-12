@@ -407,8 +407,7 @@ def test_untracked_and_staged_sources_are_not_migrated(corpus) -> None:
 
 def test_migrate_is_not_a_stub_and_help_names_both_modes(repo: Path) -> None:
     command = next(c for c in table.COMMANDS if c.path == "migrate")
-    assert not command.later_phase and command.needs_root and command.writing
-    assert "migrate" not in S.release["laterPhaseCommands"]
+    assert command.needs_root and command.writing
     done = subprocess.run(
         ["git", "status", "--porcelain"], cwd=repo, capture_output=True
     )
