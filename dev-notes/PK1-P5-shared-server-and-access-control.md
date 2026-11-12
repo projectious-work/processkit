@@ -1,11 +1,18 @@
 # PK1-P5 — Run the shared server with access control (development note)
 
-Status: implemented on `feat/pk1-p5-access-impl` (waves 0 to 4 of the
-plan); the phase awaits the integration owner's acceptance run and the
-independent conformance and security review. The roadmap status and
-its evidence links are the integration owner's. The owner decisions of
-plan review F-01 are still open; the provisional defaults of
-`dev-notes/cycles/PK1-P5/plan-amendments.md` are implemented.
+Status (refreshed on 2026-11-12 under PK1-P8, FU-19): implemented and
+merged into `feat/pk1-p8-beta`. Two independent verification rounds
+ran and both ended "not passed"; every finding was corrected; the
+corrections of round 2 were not verified again. **Closure state:
+corrected, not independently re-verified** (plan amendments,
+"Verification, corrections, and closure state"). A third round needs
+the product owner's authorization (OD-76 of the PK1-P8 baseline). Not
+merged to `main`; the roadmap status stays `planned` until the product
+owner approves the merge (A8-12). The owner decisions of plan review
+F-01 are still open; the provisional defaults of
+`dev-notes/cycles/PK1-P5/plan-amendments.md` are implemented. The
+earlier header said that the phase awaited the acceptance run and the
+independent review.
 Details per work package, the landing check, deviations, and contract
 defects: `dev-notes/cycles/PK1-P5/implementation-log.md`.
 

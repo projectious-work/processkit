@@ -4,7 +4,9 @@ Status: the **proof** part is delivered on `feat/pk1-p6-proof`. The
 **dogfooding** part is **not done**: neither this repository nor the
 standards repository was converted. Both conversions wait for the
 owner's decision (see "Dogfooding: not done"). No product code under
-`src/processkit` changed. The roadmap status is the integration owner's.
+`src/processkit` changed. The roadmap status follows the product
+owner's decision on the dogfooding part (OD-58, A8-11 of the PK1-P8
+baseline) and his approval of the merge (A8-12).
 
 ## Scope
 

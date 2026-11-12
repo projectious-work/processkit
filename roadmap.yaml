@@ -108,6 +108,7 @@ groups:
           with processkit, replacing their harness instruction and skill
           files with the processkit MCP server.
         status: planned
+        devNote: dev-notes/PK1-P6-proof-and-dogfooding.md
         specs:
           - content-kinds@v1
         dependencies: [PK1-P4, PK1-P5]
@@ -131,6 +132,7 @@ groups:
           Pass the contract, ontology, security, access-control, inheritance,
           platform, and documentation matrices and enter feature freeze.
         status: planned
+        devNote: dev-notes/PK1-P8-beta-conformance.md
         specs:
           - ontology@v1
           - repository-storage@v1

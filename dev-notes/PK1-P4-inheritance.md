@@ -1,10 +1,14 @@
 # PK1-P4 — Inherit content across governing repositories (development note)
 
-Status: implemented on `feat/pk1-p4-inheritance-impl`; integration
-loop 1 and verification round 1 are closed on the implementation side
-(see "Integration and verification"); the phase awaits the integration
-owner's repeated acceptance run and the second verification round. The
-roadmap status and its evidence links are the integration owner's.
+Status (refreshed on 2026-11-12 under PK1-P8, FU-19): implemented and
+merged into `feat/pk1-p8-beta`. Both verification rounds ran
+(`dev-notes/cycles/PK1-P4/verification-1.md`, `verification-2.md`).
+Finding R-01 of round 2 was corrected after that round (`942e3d11`)
+and re-verified in PK1-P8 verification round 1; its reading is the
+open owner decision OD-89. Not merged to `main`; the roadmap status
+stays `planned` until the product owner approves the merge (PK1-P8
+baseline, A8-12). The earlier header said that the phase awaited the
+repeated acceptance run and the second verification round.
 Details per work package, the landing check, and the contract defects:
 `dev-notes/cycles/PK1-P4/implementation-log.md`.
 
