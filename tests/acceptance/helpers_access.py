@@ -1105,6 +1105,24 @@ class Mcp:
         return False
 
 
+ITEM_URI = "processkit://"
+HEALTH_URI = "processkit:health"
+
+
+def item_uris(resources: list[dict]) -> list[str]:
+    """The item resources of a ``resources/list`` result, in order.
+
+    Interim reading (PK1-P3 IL3-06, pending mcp-context-serving@v2):
+    ``processkit:health`` is an entry of the list for every caller that
+    may read it, at an unspecified position. Every entry that is not an
+    item resource must be that one, at most once.
+    """
+    uris = [r["uri"] for r in resources]
+    other = [u for u in uris if not u.startswith(ITEM_URI)]
+    assert other in ([], [HEALTH_URI]), other
+    return [u for u in uris if u.startswith(ITEM_URI)]
+
+
 def not_found_twin(forbidden: hm.ToolCall, missing: hm.ToolCall,
                    forbidden_name: str, missing_name: str) -> None:
     """A forbidden ``get`` equals a missing one byte for byte apart from

@@ -16,6 +16,7 @@ MISSING = "never-existed"
 FORBIDDEN = [("aa-secret", "engineering"), ("eng-secret", "engineering"),
              ("fin-std", "finance")]
 FULL = ["aa-secret", "eng-secret", "eng-std", "fin-std"]
+FIN_REF = "Standard/finance/fin-std"
 
 
 def aa_secret():
@@ -115,8 +116,11 @@ def test_forbidden_resource_read_equals_a_missing_resource(
     assert "contents" not in forbidden.get("result", {})
     assert hm.jcs(forbidden).replace(name, "<NAME>") == \
         hm.jcs(missing).replace(MISSING, "<NAME>")
-    listed = [r["uri"] for r in a.resources()]
-    assert listed == ["processkit://engineering/Standard/eng-std"]
+    resources = a.resources()
+    assert ha.item_uris(resources) == [
+        "processkit://engineering/Standard/eng-std"]
+    for other, _ in FORBIDDEN:
+        ha.absent(hm.jcs(resources), other)
 
 
 @pytest.mark.req("PK-ACC-023", "PK-TEST-006", "access-control/J6")
@@ -130,7 +134,12 @@ def test_context_ranking_is_unaffected_by_forbidden_items(
         assert hm.names(mine.data["items"]) == ["eng-std"]
         assert mine.data["excluded"] == {"items": []}
         assert mine.diagnostics == []
-        ha.absent(mine.raw, *hidden(world))
+        # PK-ACC-024: the reference text of the readable ``eng-std``
+        # names its target; the name occurs nowhere else.
+        text = mine.raw
+        if level >= 1:
+            text = text.replace(FIN_REF, "<REFERENCE>")
+        ha.absent(text, *hidden(world))
     assert a.context(task="aa secret topic", kinds=["Standard"]) == [
         "eng-std"]
 
