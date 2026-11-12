@@ -1,0 +1,7 @@
+[
+  {
+    "code": "migration.leftover-in-content-location",
+    "file": "context/processes/INDEX.md",
+    "severity": "warning"
+  }
+]

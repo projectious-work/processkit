@@ -1,0 +1,7 @@
+# Aibox-managed live install marker. DO NOT EDIT.
+schema_version = 1
+
+[install]
+processkit_version = "v0.28.8"
+processkit_source = "https://example.invalid/processkit.git"
+installed_at = "2026-07-01T08:00:00+00:00"

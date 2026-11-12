@@ -48,7 +48,14 @@ class LocalFileSystem:
             return None
 
     def read_bytes(self, path: str, limit: int) -> bytes:
-        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+        return self._read(path, limit, 0)
+
+    def read_regular(self, path: str, limit: int) -> bytes:
+        return self._read(path, limit, getattr(os, "O_NOFOLLOW", 0))
+
+    def _read(self, path: str, limit: int, extra: int) -> bytes:
+        flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | extra
+        descriptor = os.open(path, flags)
         try:
             if not stat_module.S_ISREG(os.fstat(descriptor).st_mode):
                 raise OSError("not a regular file")
@@ -124,3 +131,25 @@ class LocalFileSystem:
                     pass
         finally:
             os.close(folder)
+
+    def remove_file(self, path: str) -> None:
+        """Unlink a regular file relative to a descriptor of its
+        directory; a link, a directory, or a special file is refused."""
+        directory, name = os.path.split(path)
+        folder = os.open(
+            directory or ".",
+            os.O_RDONLY
+            | getattr(os, "O_DIRECTORY", 0)
+            | getattr(os, "O_NOFOLLOW", 0),
+        )
+        try:
+            found = os.stat(name, dir_fd=folder, follow_symlinks=False)
+            if not stat_module.S_ISREG(found.st_mode):
+                raise OSError("not a regular file")
+            os.unlink(name, dir_fd=folder)
+        finally:
+            os.close(folder)
+
+    def remove_dir(self, path: str) -> None:
+        """Remove an empty directory; ``rmdir`` follows no link."""
+        os.rmdir(path)

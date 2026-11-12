@@ -117,6 +117,7 @@ groups:
           v1 content and leave v0 memory records, logs, and work items as
           read-only history.
         status: planned
+        devNote: dev-notes/PK1-P7-v0-migration.md
         specs:
           - v0-migration@v1
         dependencies: [PK1-P6]

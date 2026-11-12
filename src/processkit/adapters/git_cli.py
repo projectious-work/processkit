@@ -11,9 +11,16 @@ import os
 import subprocess
 from collections.abc import Sequence
 
-from processkit.core.ports import GitError, GitStatus
+from processkit.core.ports import (
+    GitError,
+    GitStatus,
+    TrackedFile,
+    UnmergedIndex,
+)
 
 _TIMEOUT_SECONDS = 60
+# Bound of one index listing (PK1-P7 plan review, finding 16).
+MAX_TRACKED = 1_000_000
 
 
 class GitCli:
@@ -103,3 +110,34 @@ class GitCli:
             frozenset(unstaged),
             frozenset(ignored),
         )
+
+    def tracked(self, root: str, prefix: str) -> tuple[TrackedFile, ...]:
+        """``git ls-files -z --stage`` below ``prefix``; read-only."""
+        out = self._run(
+            root,
+            "ls-files",
+            "-z",
+            "--stage",
+            "--",
+            f":(literal){prefix.rstrip('/')}/",
+        )
+        if out is None:
+            raise GitError("git ls-files failed")
+        entries = [entry for entry in out.split(b"\0") if entry]
+        if len(entries) > MAX_TRACKED:
+            raise GitError("the index holds too many entries")
+        found: list[TrackedFile] = []
+        for entry in entries:
+            head, tab, name = entry.partition(b"\t")
+            fields = head.split(b" ")
+            if not tab or len(fields) != 3 or not name:
+                raise GitError("git ls-files output does not parse")
+            if fields[2] != b"0":
+                raise UnmergedIndex(name.decode("utf-8", "backslashreplace"))
+            found.append(
+                TrackedFile(
+                    name.decode("utf-8", "surrogateescape"),
+                    fields[0].decode("ascii", "replace"),
+                )
+            )
+        return tuple(sorted(found, key=lambda item: item.path))

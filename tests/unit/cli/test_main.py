@@ -856,7 +856,7 @@ def test_il1_01_changes_on_every_writing_envelope(
         ("lock", "upstream-without-update"),
         ("lock", "--update", "undeclared"),
         ("fetch", "operand"),
-        ("migrate",),
+        ("migrate", "--from", "v1"),
     ):
         done = run(*argv, "-o", "json", cwd=governed)
         assert done.code != 0 and done.json["changes"] == [], argv
@@ -999,7 +999,7 @@ def test_il1_11_revision_whenever_a_root_is_selected(governed: Path) -> None:
     assert view["root"] == str(governed) and view["revision"] == clean
     refused = run("init", "--yes", "-o", "json", cwd=governed).json
     assert refused["revision"] == clean and refused["changes"] == []
-    assert run("migrate", "-o", "json", cwd=governed).json["root"] is None
+    assert run("version", "-o", "json", cwd=governed).json["root"] is None
     toml = governed / "processkit.toml"
     toml.write_text(toml.read_text() + "colour = 1\n")
     broken = run("validate", "-o", "json", cwd=governed).json

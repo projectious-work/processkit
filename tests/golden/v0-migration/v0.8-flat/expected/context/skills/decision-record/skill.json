@@ -1,0 +1,34 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Skill",
+  "metadata": {
+    "name": "decision-record"
+  },
+  "spec": {
+    "applicability": {
+      "profiles": [
+        "*"
+      ]
+    },
+    "dependencies": [
+      "Skill/event-log"
+    ],
+    "inputs": [],
+    "outputs": [],
+    "parts": [
+      {
+        "path": "SKILL.md",
+        "role": "normative"
+      }
+    ],
+    "requiredMcpServers": [],
+    "safetyConstraints": [],
+    "sideEffects": "project-mutating",
+    "summary": "Record decisions with their context, alternatives, and consequences.\nUse when a consequential choice is made.",
+    "title": "Decision Record",
+    "triggers": [
+      "Recording a decision"
+    ],
+    "version": "1.0.0"
+  }
+}

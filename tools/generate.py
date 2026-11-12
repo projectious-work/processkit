@@ -20,10 +20,13 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
+import yaml  # noqa: E402
+
 from tools.gen import (  # noqa: E402
     docs,
     inheritance,
     mcp_tools,
+    migration,
     ontology,
     server,
 )
@@ -138,6 +141,21 @@ def build(repo: Path = REPO) -> dict[str, bytes]:
     for name, schema in sorted(result.schemas.items()):
         put(f"schemas/{name}", canonical(schema), "ontology/source")
     put("ontology-registry.json", canonical(result.registry), "ontology/source")
+    mapping = json.loads((source / "v0-mapping.json").read_text("utf-8"))
+    contract = yaml.safe_load(
+        (repo / "spec/v0-migration/v1/interfaces.yaml").read_text("utf-8")
+    )
+    problems = migration.check(mapping, contract["field_mapping"])
+    limits, wrong = migration.annotation_limits(
+        json.loads(frozen["resource-metadata.schema.json"]),
+        contract["preservation"],
+    )
+    problems += wrong
+    if problems:
+        raise GenerationError(sorted(problems))
+    put(
+        "v0-mapping.json", canonical(mapping), "ontology/source/v0-mapping.json"
+    )
     examples = repo / "spec" / "content-kinds" / "v1" / "examples"
     for path in sorted(examples.iterdir()):
         put(f"templates/{path.name}", path.read_bytes(), "spec (example)")
@@ -170,6 +188,7 @@ def build(repo: Path = REPO) -> dict[str, bytes]:
     pages.update(
         server.render(release, catalogs["config-keys"], catalogs["diagnostics"])
     )
+    pages.update(migration.render(mapping, contract["compatibility"], limits))
     for name, text in pages.items():
         files[f"docs/reference/{name}"] = text.encode("utf-8")
     return files

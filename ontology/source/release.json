@@ -11,7 +11,5 @@
   "resultContractVersion": "cli.processkit.projectious.work/v1",
   "lockFormatVersion": "lock.processkit.projectious.work/v1",
   "unstampedSourceCommit": "0000000000000000000000000000000000000000",
-  "laterPhaseCommands": {
-    "migrate": "PK1-P7"
-  }
+  "laterPhaseCommands": {}
 }

@@ -46,6 +46,7 @@ CORE_ORDER = [
     "paths",
     "ontology",
     "config",
+    "migration",
     "repository",
     "validation",
     "kinds",
@@ -267,6 +268,9 @@ def test_threading_only_in_the_adapter_and_three_serving_modules() -> None:
         )
 
 
+WRITING_CALLS = {"write_atomic", "remove_file", "remove_dir"}
+
+
 def test_only_the_write_pipeline_writes_files() -> None:
     for path in modules():
         name = relative(path)
@@ -280,7 +284,7 @@ def test_only_the_write_pipeline_writes_files() -> None:
             for node in ast.walk(tree)
             if isinstance(node, ast.Call)
             and isinstance(node.func, ast.Attribute)
-            and node.func.attr == "write_atomic"
+            and node.func.attr in WRITING_CALLS
         ]
         assert not calls, name
 
@@ -461,6 +465,7 @@ def test_detects_the_samples_of_the_shared_server_rules() -> None:
     assert top_level_imports("import processkit.server.serve")
     assert hits(imports_of("import select"), IO_MODULES) == {"select"}
     assert _writes("open(path, 'w')") and _writes("x.write_text('a')")
+    assert _writes("fs.remove_file(path)") and _writes("fs.remove_dir(path)")
     assert not _writes("stream.write(data)")
 
 
@@ -566,6 +571,7 @@ def _writes(source: str) -> bool:
             "unlink",
             "rename",
             "replace_file",
+            *WRITING_CALLS,
         }:
             return True
     return False
@@ -620,6 +626,9 @@ REVIEWED_READ_SITES = {
     # CLI-only operations of the local principal.
     ("core/operations/apply.py", "_place", "items"),
     ("core/operations/create.py", "run", "items"),
+    # ``migrate`` (PK1-P7): never served; validates its own planned
+    # content with the rights of the working copy.
+    ("core/operations/migrate.py", "_from_v0", "items"),
     ("core/operations/planned.py", "bound_inputs", "items"),
     ("core/operations/planned.py", "validate_planned", "items"),
     ("core/operations/selection.py", "_declared", "items"),
@@ -688,3 +697,69 @@ def test_only_reviewed_sites_read_items_from_a_snapshot() -> None:
             found |= read_sites(path.read_text("utf-8"), relative(path))
     assert found - REVIEWED_READ_SITES == set()
     assert REVIEWED_READ_SITES - found == set()
+
+
+# -- PK1-P7: the v0 adapter (plan section 4.1) --------------------------
+
+MIGRATION = "processkit.core.migration"
+MIGRATION_MAY_IMPORT = {"ports", "kernel", "text", "paths", "ontology"}
+MIGRATION_USER = "core/operations/migrate.py"
+
+
+def migration_violations(name: str, source: str) -> list[str]:
+    """Imports that break the rules of the v0 adapter."""
+    found = imports_of(source)
+    bad = []
+    inside = name.startswith("core/migration/")
+    for item in sorted(found):
+        if not item.startswith("processkit."):
+            continue
+        if inside:
+            parts = item.split(".")
+            if item == "processkit.core":
+                continue
+            if len(parts) < 3 or parts[1] != "core":
+                bad.append(item)
+            elif parts[2] not in (*MIGRATION_MAY_IMPORT, "migration"):
+                bad.append(item)
+        elif hits({item}, {MIGRATION}) and name != MIGRATION_USER:
+            bad.append(item)
+    return bad
+
+
+def test_detects_violations_of_the_v0_adapter_rules() -> None:
+    inside = "core/migration/planner.py"
+    for line in (
+        "from processkit.core.validation.engine import validate",
+        "from processkit.core.writes import pipeline",
+        "from processkit.core.repository.loader import load",
+        "from processkit.core.config.project import FILE_NAME",
+        "import processkit.cli.main",
+    ):
+        assert migration_violations(inside, line), line
+    ok = "from processkit.core.text.yamlsubset import parse_yaml"
+    assert not migration_violations(inside, ok)
+    assert not migration_violations(
+        inside, "from processkit.core.migration.model import V0File"
+    )
+    use = "from processkit.core.migration import planner"
+    assert migration_violations("core/operations/apply.py", use)
+    assert migration_violations("cli/main.py", use)
+    assert not migration_violations(MIGRATION_USER, use)
+    tree = ast.parse("fs.remove_file(path)\nfs.remove_dir(path)")
+    calls = [
+        node.func.attr
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and node.func.attr in WRITING_CALLS
+    ]
+    assert calls == ["remove_file", "remove_dir"]
+
+
+@pytest.mark.req("PK-ARCH-002", "PK-MIG-007")
+def test_the_v0_adapter_is_isolated() -> None:
+    """``core.migration`` imports only ports, kernel, text, paths, and
+    ontology; only the migrate operation imports it."""
+    for path in modules():
+        name = relative(path)
+        bad = migration_violations(name, path.read_text("utf-8"))
+        assert not bad, f"{name}: {bad}"

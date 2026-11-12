@@ -51,13 +51,19 @@ class TerminalConfirmer:
     def confirm(self, plan: Mapping[str, Any]) -> str:
         if not self._interactive:
             return REQUIRED
-        if not self._shown_on_stderr:
-            self._stderr.write(text.plain(text.plan(plan)))
-        self._stderr.write("Apply this plan? [y/N] ")
-        self._stderr.flush()
+        # The signals raise from before the prompt is written until
+        # the answer is read, so a signal that arrives at any time
+        # after the prompt is shown ends the prompt (PK-CLI-029); one
+        # that is already pending ends it at once.
         if self._signals is not None:
             self._signals.raising = True
         try:
+            if self._signals is not None and self._signals.pending is not None:
+                raise KeyboardInterrupt
+            if not self._shown_on_stderr:
+                self._stderr.write(text.plain(text.plan(plan)))
+            self._stderr.write("Apply this plan? [y/N] ")
+            self._stderr.flush()
             answer = self._stdin.readline()
         except (OSError, ValueError):
             answer = ""

@@ -145,8 +145,8 @@ def render(result: OperationResult, command: str, wide: bool) -> str:
         out = _listing(data, wide)
     elif command == "get context" and data:
         out = _context(data)
-    elif command == "lock":
-        # The change summary is shown with the plan, before the prompt.
+    elif command in ("lock", "migrate"):
+        # The summary is shown with the plan, before the prompt.
         out = ""
     elif command == "fetch" and data:
         out = _fetched(data)

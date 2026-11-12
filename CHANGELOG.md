@@ -58,6 +58,18 @@ Versions follow [Semantic Versioning](https://semver.org/).
   `pyjwt`); the base installation has no new dependency. Reference:
   `docs/reference/shared-server.md` and
   `docs/reference/shared-server-security.md`.
+- Migration of v0 governance content for roadmap phase PK1-P7
+  (pre-release): `processkit migrate --from v0` converts tracked v0
+  decision records, skills, and process definitions below `context/`
+  to v1 content from a reviewed plan, preserves every other value as an
+  annotation or stops with a manual action, never touches v0 logs, work
+  items, or notes, and makes no backup (Git is the recovery mechanism).
+  `processkit migrate` without `--from` rewrites content of an older
+  content API version; v1 has one version. The field mapping is the
+  data table `ontology/source/v0-mapping.json`, checked against the
+  frozen specification; six golden corpora are in
+  `tests/golden/v0-migration/`. Reference:
+  `docs/reference/migration.md`.
 
 ### Changed
 

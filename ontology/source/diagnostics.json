@@ -1442,6 +1442,95 @@
       "owner": "inheritance@v1",
       "scope": "configuration",
       "severity": "warning"
+    },
+    "migration.unsupported-v0-release": {
+      "category": "validation",
+      "fix": "Migrate the repository with a processkit v0 release in that range first, or correct context/.processkit-provenance.toml.",
+      "message": "The provenance marker names the release {release}, which is outside v0.8.0 to v0.28.8.",
+      "nextAction": "fix-content",
+      "owner": "v0-migration@v1",
+      "scope": "repository",
+      "severity": "error"
+    },
+    "migration.unreadable-source": {
+      "category": "validation",
+      "fix": "Correct the front matter of the file so that it is YAML of the supported subset, or move the file out of the v0 directory; commit, then run the command again.",
+      "message": "The front matter of {path} cannot be read: {reason}.",
+      "nextAction": "fix-content",
+      "owner": "v0-migration@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "migration.unsupported-source": {
+      "category": "validation",
+      "fix": "Declare apiVersion processkit.projectious.work/v1 or v2 in the source, or remove the link or special file from the skill directory; commit, then run the command again.",
+      "message": "The v0 source {path} cannot be converted: {reason}.",
+      "nextAction": "fix-content",
+      "owner": "v0-migration@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "migration.unreadable-file": {
+      "category": "validation",
+      "fix": "Correct the front matter if the file is a v0 item; otherwise ignore this warning.",
+      "message": "The front matter of {path} cannot be read: {reason}. The file is left untouched.",
+      "nextAction": "fix-content",
+      "owner": "v0-migration@v1",
+      "scope": "file",
+      "severity": "warning"
+    },
+    "migration.invalid-supplement": {
+      "category": "validation",
+      "fix": "Correct the supplement so that it has only the members name and spec; commit, then run the command again.",
+      "message": "The v1 supplement of {path} does not have the shape of the supplement schema: {reason}.",
+      "nextAction": "fix-content",
+      "owner": "v0-migration@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "migration.field-not-preservable": {
+      "category": "validation",
+      "fix": "Shorten or remove the field in the v0 source, or move its content into the body of another file; commit, then run the command again.",
+      "message": "The field {field} of {path} cannot be preserved as an annotation: {reason}.",
+      "nextAction": "fix-content",
+      "owner": "v0-migration@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "migration.converted-item-invalid": {
+      "category": "validation",
+      "fix": "State the missing or wrong value in the v1 supplement of the v0 source; commit, then run the command again.",
+      "message": "The item converted from {path} is not valid: {reason}.",
+      "nextAction": "fix-content",
+      "owner": "v0-migration@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "migration.target-conflict": {
+      "category": "validation",
+      "fix": "Set a different name in the v1 supplement of the v0 source, or move the existing file; commit, then run the command again.",
+      "message": "The target {target} of {path} is also the target of another source, or exists and is not a source file of the plan.",
+      "nextAction": "fix-content",
+      "owner": "v0-migration@v1",
+      "scope": "item",
+      "severity": "error"
+    },
+    "migration.leftover-in-content-location": {
+      "category": "validation",
+      "fix": "Move or delete the file.",
+      "message": "The file {path} stays at a location of v1 items and is not a v1 item.",
+      "nextAction": "fix-content",
+      "owner": "v0-migration@v1",
+      "scope": "file",
+      "severity": "warning"
+    },
+    "migration.nothing-to-migrate": {
+      "category": "validation",
+      "message": "Nothing needs to be migrated.",
+      "nextAction": "fix-content",
+      "owner": "v0-migration@v1",
+      "scope": "repository",
+      "severity": "info"
     }
   }
 }

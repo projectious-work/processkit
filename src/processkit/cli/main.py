@@ -43,6 +43,7 @@ from processkit.core.operations import (
     init,
     list_items,
     lock,
+    migrate,
     ontology,
     unavailable,
     validate,
@@ -120,6 +121,11 @@ def _dispatch(
                 options.get("level"),
                 True if options.get("excluded") else None,
             ),
+        )
+    if path == "migrate":
+        return migrate.run(
+            ctx,
+            migrate.MigrateRequest(options.get("from_version"), dry_run, yes),
         )
     if path == "lock":
         return lock.run(

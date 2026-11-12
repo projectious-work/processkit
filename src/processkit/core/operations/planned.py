@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 
 from processkit.core import paths
 from processkit.core.config.project import FILE_NAME, LOCK_NAME
@@ -16,20 +16,32 @@ from processkit.core.writes.pipeline import Written, execute
 from processkit.core.writes.plan import Plan, current_digest
 
 
+def validate_overlay(
+    ctx: Context, contents: Mapping[str, bytes], hidden: Iterable[str] = ()
+) -> tuple[Snapshot | None, list[Diagnostic]]:
+    """Open the repository with planned files laid over it and hidden
+    files (those a plan deletes) removed. Without a snapshot the
+    diagnostics say why."""
+    assert ctx.root is not None
+    root = ctx.root
+    overlay = OverlayFS(
+        ctx.fs,
+        {paths.join(root, path): data for path, data in contents.items()},
+        [paths.join(root, path) for path in hidden],
+    )
+    opened = open_snapshot(ctx, fs=overlay)
+    return opened.snapshot, opened.diagnostics
+
+
 def validate_planned(
     ctx: Context, contents: Mapping[str, bytes]
 ) -> list[Diagnostic]:
     """Validate planned files in the context of the repository."""
-    assert ctx.root is not None
-    overlay = OverlayFS(
-        ctx.fs,
-        {paths.join(ctx.root, path): data for path, data in contents.items()},
-    )
-    opened = open_snapshot(ctx, fs=overlay)
-    if opened.snapshot is None:
-        return opened.diagnostics
+    snapshot, problems = validate_overlay(ctx, contents)
+    if snapshot is None:
+        return problems
     found: list[Diagnostic] = []
-    for item in opened.snapshot.items:
+    for item in snapshot.items:
         if item.local_paths() & set(contents):
             found += item.diagnostics
     return found

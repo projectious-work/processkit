@@ -127,6 +127,11 @@ class Engine(ExtensionRules, ContainerRules, RelationRules):
         self.profiles = frozenset(profiles)
         self.secret_patterns = tuple(secret_patterns)
         self.extension_location = extension_location
+        # (kind, declared apiVersion) -> schema id. An item is judged by
+        # the schema of the content API version it declares, never by a
+        # newer one (PK-COMPAT-003). The release has one version per
+        # kind, so the table is empty and the kind's schema applies.
+        self.version_schemas: dict[tuple[str, str], str] = {}
 
     # -- entry -------------------------------------------------------
     def validate(self, items: list[Item]) -> Validated:
@@ -272,7 +277,10 @@ class Engine(ExtensionRules, ContainerRules, RelationRules):
             )
             item.stop = True
             return
-        found = mapper.check(info.schema, doc, item.path, kind)
+        schema = self.version_schemas.get(
+            (kind, doc["apiVersion"]), info.schema
+        )
+        found = mapper.check(schema, doc, item.path, kind)
         item.shape_ok = not found
         item.diagnostics.extend(found)
         self._reserved_keys(item)

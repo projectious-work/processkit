@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -293,8 +294,12 @@ def test_config_view_and_stubs() -> None:
         {"layer": "project", "path": "/repo/processkit.toml", "loaded": True},
         {"layer": "operator", "path": None, "loaded": False},
     ]
-    assert unavailable.later_phase_commands(ctx) == {"migrate": "PK1-P7"}
-    stub = unavailable.run(ctx, "migrate")
+    # Every command is implemented: no stub is left. The interim
+    # mechanism is exercised with a release table that names one.
+    assert unavailable.later_phase_commands(ctx) == {}
+    release = {**ctx.services.release, "laterPhaseCommands": {"later": "PK9"}}
+    ctx.services = replace(ctx.services, release=release)
+    stub = unavailable.run(ctx, "later")
     assert codes(stub) == ["cli.command-unavailable"]
     assert exit_code(stub.diagnostics) == 3 and stub.data is None
 

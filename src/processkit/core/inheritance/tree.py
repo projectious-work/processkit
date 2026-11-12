@@ -185,3 +185,9 @@ class TreeReader:
 
     def write_atomic(self, path: str, data: bytes) -> None:
         raise PermissionError("an upstream tree is read-only")
+
+    def remove_file(self, path: str) -> None:
+        raise PermissionError("an upstream tree is read-only")
+
+    def remove_dir(self, path: str) -> None:
+        raise PermissionError("an upstream tree is read-only")

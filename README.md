@@ -405,8 +405,10 @@ uv run processkit config view -o json
   `uv run python tools/generate.py` and checked with `--check`.
 - Writing commands print a plan, replace only committed files, and need
   `--yes` when the run is not interactive.
-- `migrate` parses its arguments and reports `cli.command-unavailable`
-  until its roadmap phase lands.
+- `processkit migrate --from v0` converts the decision records, skills,
+  and process definitions of a processkit v0 repository to v1 content
+  from a reviewed plan and leaves v0 history untouched; see
+  [`docs/reference/migration.md`](docs/reference/migration.md).
 
 ### MCP server over stdio (pre-release)
 

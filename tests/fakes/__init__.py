@@ -32,7 +32,12 @@ class MemoryFS:
         self.devices: dict[str, int] = {}
         self.fail_write: dict[str, Exception] = {}
         self.written: list[str] = []
+        self.removed: list[str] = []
+        self.removed_dirs: list[str] = []
+        self.made_dirs: list[str] = []
+        self.fail_remove: dict[str, Exception] = {}
         self.before_write: Any = None
+        self.before_remove: Any = None
         self._cwd = cwd
         self.mkdir(cwd)
 
@@ -128,8 +133,33 @@ class MemoryFS:
     def real_path(self, path: str) -> str:
         return self._resolve(path)
 
+    def read_regular(self, path: str, limit: int) -> bytes:
+        if path not in self.files:
+            raise OSError(f"not a regular file: {path}")
+        return self.files[path][: limit + 1]
+
     def make_dirs(self, path: str) -> None:
+        if path not in self.dirs:
+            self.made_dirs.append(path)
         self.mkdir(path)
+
+    def remove_file(self, path: str) -> None:
+        if self.before_remove:
+            self.before_remove(path)
+        if path in self.fail_remove:
+            raise self.fail_remove[path]
+        if path not in self.files:
+            raise OSError(f"not a regular file: {path}")
+        del self.files[path]
+        self.removed.append(path)
+
+    def remove_dir(self, path: str) -> None:
+        if path not in self.dirs:
+            raise NotADirectoryError(path)
+        if self.list_dir(path):
+            raise OSError(f"directory not empty: {path}")
+        self.dirs.discard(path)
+        self.removed_dirs.append(path)
 
     def write_atomic(self, path: str, data: bytes) -> None:
         if self.before_write:
@@ -156,6 +186,10 @@ class FakeGit:
         self.ignored: set[str] = set()
         self.calls: list[tuple[Any, ...]] = []
         self.fail_status = False
+        # Index entries: path relative to the root -> mode.
+        self.index: dict[str, str] = {}
+        self.fail_tracked = False
+        self.on_status: Any = None
 
     def toplevel(self, directory: str) -> str | None:
         self.calls.append(("toplevel", directory))
@@ -172,6 +206,8 @@ class FakeGit:
         self, root: str, paths: Sequence[str] | None = None
     ) -> GitStatus:
         self.calls.append(("status", root, tuple(paths or ())))
+        if self.on_status:
+            self.on_status(paths)
         if self.fail_status:
             raise GitError("unreadable index")
 
@@ -185,6 +221,19 @@ class FakeGit:
             pick(self.staged),
             pick(self.unstaged),
             pick(self.ignored),
+        )
+
+    def tracked(self, root: str, prefix: str):
+        from processkit.core.ports import TrackedFile
+
+        self.calls.append(("tracked", root, prefix))
+        if self.fail_tracked:
+            raise GitError("unreadable index")
+        start = prefix.rstrip("/") + "/"
+        return tuple(
+            TrackedFile(path, mode)
+            for path, mode in sorted(self.index.items())
+            if path.startswith(start)
         )
 
 

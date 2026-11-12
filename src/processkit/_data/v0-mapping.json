@@ -1,0 +1,451 @@
+{
+  "annotationPrefix": "v0.processkit.projectious.work/",
+  "mappings": {
+    "DecisionRecord": {
+      "expand": [
+        "/metadata",
+        "/spec"
+      ],
+      "fixed": [
+        {
+          "target": "/apiVersion",
+          "value": "processkit.projectious.work/v1"
+        }
+      ],
+      "name": {
+        "source": "/metadata/id",
+        "target": "/metadata/name",
+        "transform": "name-from-id"
+      },
+      "other": "annotated",
+      "rows": [
+        {
+          "source": "/apiVersion",
+          "treatment": "annotated"
+        },
+        {
+          "source": "/kind",
+          "target": "/kind",
+          "transform": "const",
+          "treatment": "mapped",
+          "value": "DecisionRecord"
+        },
+        {
+          "source": "/metadata/id",
+          "treatment": "annotated"
+        },
+        {
+          "source": "/metadata/created",
+          "treatment": "annotated"
+        },
+        {
+          "source": "/metadata/updated",
+          "treatment": "annotated"
+        },
+        {
+          "source": "/metadata/labels",
+          "target": "/metadata/labels",
+          "transform": "labels",
+          "treatment": "mapped"
+        },
+        {
+          "source": "/spec/title",
+          "target": "/spec/title",
+          "transform": "copy",
+          "treatment": "mapped"
+        },
+        {
+          "source": "/spec/title",
+          "target": "/spec/summary",
+          "transform": "copy",
+          "treatment": "mapped"
+        },
+        {
+          "source": "/spec/state",
+          "target": "/spec/status",
+          "transform": "copy",
+          "treatment": "mapped"
+        },
+        {
+          "source": "/spec/decided_at",
+          "target": "/spec/date",
+          "transform": "date-prefix",
+          "treatment": "mapped"
+        },
+        {
+          "source": "/spec/deciders",
+          "target": "/spec/deciders",
+          "transform": "nonempty-string-list",
+          "treatment": "mapped"
+        },
+        {
+          "source": "/spec/context",
+          "target": "/spec/context",
+          "transform": "copy",
+          "treatment": "mapped"
+        },
+        {
+          "source": "/spec/decision",
+          "target": "/spec/decision",
+          "transform": "copy",
+          "treatment": "mapped"
+        },
+        {
+          "source": "/spec/consequences",
+          "target": "/spec/consequences",
+          "transform": "consequences",
+          "treatment": "mapped"
+        },
+        {
+          "source": "/spec/alternatives",
+          "target": "/spec/alternatives",
+          "transform": "alternatives",
+          "treatment": "mapped"
+        },
+        {
+          "source": "/spec/supersedes",
+          "target": "/spec/supersedes",
+          "transform": "supersedes",
+          "treatment": "mapped"
+        },
+        {
+          "source": "/spec/superseded_by",
+          "treatment": "annotated"
+        },
+        {
+          "source": "/spec/rationale",
+          "target": "body",
+          "transform": "rationale-body",
+          "treatment": "mapped"
+        },
+        {
+          "source": "body",
+          "target": "body",
+          "transform": "body-append",
+          "treatment": "mapped"
+        },
+        {
+          "source": "/spec/related_workitems",
+          "treatment": "annotated"
+        },
+        {
+          "source": "/spec/v1",
+          "treatment": "supplement"
+        }
+      ],
+      "sourceKind": "DecisionRecord",
+      "supplement": "/spec/v1",
+      "supplementName": true,
+      "supplementOnly": [
+        "/spec/triggers"
+      ],
+      "targetKind": "DecisionRecord"
+    },
+    "ProcessSpecification_from_Artifact": {
+      "expand": [
+        "/metadata",
+        "/spec"
+      ],
+      "fixed": [
+        {
+          "target": "/apiVersion",
+          "value": "processkit.projectious.work/v1"
+        }
+      ],
+      "name": {
+        "source": "/metadata/id",
+        "target": "/metadata/name",
+        "transform": "name-from-id"
+      },
+      "other": "annotated",
+      "rows": [
+        {
+          "source": "/apiVersion",
+          "treatment": "annotated"
+        },
+        {
+          "source": "/kind",
+          "target": "/kind",
+          "transform": "const",
+          "treatment": "mapped",
+          "value": "ProcessSpecification"
+        },
+        {
+          "source": "/metadata/id",
+          "treatment": "annotated"
+        },
+        {
+          "source": "/metadata/created",
+          "treatment": "annotated"
+        },
+        {
+          "source": "/metadata/updated",
+          "treatment": "annotated"
+        },
+        {
+          "source": "/metadata/labels",
+          "target": "/metadata/labels",
+          "transform": "labels",
+          "treatment": "mapped"
+        },
+        {
+          "source": "/spec/name",
+          "target": "/spec/title",
+          "transform": "copy",
+          "treatment": "mapped"
+        },
+        {
+          "source": "/spec/kind",
+          "target": null,
+          "transform": "selects-mapping",
+          "treatment": "mapped",
+          "value": "process-definition"
+        },
+        {
+          "source": "/spec/version",
+          "target": "/spec/version",
+          "transform": "copy",
+          "treatment": "mapped"
+        },
+        {
+          "source": "/spec/owner",
+          "target": "/spec/owner",
+          "transform": "copy-string",
+          "treatment": "mapped"
+        },
+        {
+          "source": "body",
+          "treatment": "annotated"
+        },
+        {
+          "source": "/spec/v1",
+          "treatment": "supplement"
+        }
+      ],
+      "sourceKind": "Artifact",
+      "supplement": "/spec/v1",
+      "supplementName": true,
+      "supplementOnly": [
+        "/spec/status",
+        "/spec/summary",
+        "/spec/triggers",
+        "/spec/workItemType",
+        "/spec/stateMachine"
+      ],
+      "targetKind": "ProcessSpecification"
+    },
+    "ProcessSpecification_from_Process": {
+      "expand": [
+        "/metadata",
+        "/spec"
+      ],
+      "fixed": [
+        {
+          "target": "/apiVersion",
+          "value": "processkit.projectious.work/v1"
+        }
+      ],
+      "other": "annotated",
+      "rows": [
+        {
+          "source": "/apiVersion",
+          "treatment": "annotated"
+        },
+        {
+          "source": "/kind",
+          "target": "/kind",
+          "transform": "const",
+          "treatment": "mapped",
+          "value": "ProcessSpecification"
+        },
+        {
+          "source": "/metadata/id",
+          "treatment": "annotated"
+        },
+        {
+          "source": "/metadata/version",
+          "target": "/spec/version",
+          "transform": "copy",
+          "treatment": "mapped"
+        },
+        {
+          "source": "/metadata/created",
+          "treatment": "annotated"
+        },
+        {
+          "source": "/metadata/labels",
+          "target": "/metadata/labels",
+          "transform": "labels",
+          "treatment": "mapped"
+        },
+        {
+          "source": "/spec/name",
+          "target": "/metadata/name",
+          "transform": "copy",
+          "treatment": "mapped"
+        },
+        {
+          "source": "/spec/description",
+          "target": "/spec/summary",
+          "transform": "strip",
+          "treatment": "mapped"
+        },
+        {
+          "source": "/spec/triggers",
+          "target": "/spec/triggers",
+          "transform": "nonempty-string-list",
+          "treatment": "mapped"
+        },
+        {
+          "source": "body",
+          "target": "/spec/title",
+          "transform": "first-heading",
+          "treatment": "mapped"
+        },
+        {
+          "source": "body",
+          "treatment": "annotated"
+        },
+        {
+          "source": "/spec/roles",
+          "treatment": "annotated"
+        },
+        {
+          "source": "/spec/steps",
+          "treatment": "annotated"
+        },
+        {
+          "source": "/spec/definition_of_done",
+          "treatment": "annotated"
+        },
+        {
+          "source": "/spec/parallel",
+          "treatment": "annotated"
+        },
+        {
+          "source": "/spec/retryable",
+          "treatment": "annotated"
+        },
+        {
+          "source": "/spec/v1",
+          "treatment": "supplement"
+        }
+      ],
+      "sourceKind": "Process",
+      "supplement": "/spec/v1",
+      "supplementName": true,
+      "supplementOnly": [
+        "/spec/status",
+        "/spec/owner",
+        "/spec/workItemType",
+        "/spec/stateMachine"
+      ],
+      "targetKind": "ProcessSpecification"
+    },
+    "Skill": {
+      "expand": [
+        "/metadata",
+        "/metadata/processkit"
+      ],
+      "files": [
+        {
+          "source": "SKILL.md",
+          "treatment": "kept"
+        },
+        {
+          "source": "other files of the skill directory",
+          "treatment": "kept"
+        }
+      ],
+      "fixed": [
+        {
+          "target": "/apiVersion",
+          "value": "processkit.projectious.work/v1"
+        },
+        {
+          "target": "/kind",
+          "value": "Skill"
+        },
+        {
+          "target": "/spec/applicability",
+          "value": {
+            "profiles": [
+              "*"
+            ]
+          }
+        },
+        {
+          "target": "/spec/inputs",
+          "value": []
+        },
+        {
+          "target": "/spec/outputs",
+          "value": []
+        },
+        {
+          "target": "/spec/safetyConstraints",
+          "value": []
+        },
+        {
+          "target": "/spec/requiredMcpServers",
+          "value": []
+        },
+        {
+          "target": "/spec/parts",
+          "value": [
+            {
+              "path": "SKILL.md",
+              "role": "normative"
+            }
+          ]
+        }
+      ],
+      "other": "kept",
+      "rows": [
+        {
+          "source": "/name",
+          "target": "/metadata/name",
+          "transform": "copy",
+          "treatment": "mapped"
+        },
+        {
+          "source": "/description",
+          "target": "/spec/summary",
+          "transform": "strip",
+          "treatment": "mapped"
+        },
+        {
+          "source": "body",
+          "target": "/spec/title",
+          "transform": "first-heading",
+          "treatment": "mapped"
+        },
+        {
+          "source": "/metadata/processkit/version",
+          "target": "/spec/version",
+          "transform": "copy",
+          "treatment": "mapped"
+        },
+        {
+          "source": "/metadata/processkit/uses",
+          "target": "/spec/dependencies",
+          "transform": "uses-to-dependencies",
+          "treatment": "mapped"
+        },
+        {
+          "source": "/metadata/processkit/v1",
+          "treatment": "supplement"
+        }
+      ],
+      "sourceKind": "Skill",
+      "supplement": "/metadata/processkit/v1",
+      "supplementName": false,
+      "supplementOnly": [
+        "/spec/triggers",
+        "/spec/sideEffects"
+      ],
+      "targetKind": "Skill"
+    }
+  },
+  "note": "Machine form of spec/v0-migration/v1/interfaces.yaml field_mapping (PK-MIG-026). tools/gen/migration.py fails when the two differ."
+}
