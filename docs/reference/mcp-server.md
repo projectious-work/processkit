@@ -86,6 +86,9 @@ concurrency limit until then; its result is never sent.
   the process exits with code 0.
 - SIGTERM or SIGINT: running requests are abandoned, nothing
   further is written, and the process exits with code 143 or 130.
+  A signal in the first tenths of a second, before the server
+  handles signals, ends the process by the signal itself; see
+  [exit codes](exit-codes.md#a-signal-during-start-up).
 - The start is refused, with nothing on standard output, for a
   usage error or an unknown `--profile` (exit code 2), a missing
   repository root or operator file (3), or invalid configuration
