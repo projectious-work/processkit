@@ -45,7 +45,7 @@ outbound HTTPS path).
 | Credential handling | bearer tokens only in the `Authorization` header (`access_token` in a URL is refused); tokens, certificates, and keys are never logged, returned, stored, or sent on; rejection bodies are constants; library exception texts never leave the adapters; the private key file must be owner-only; no credential on a command line |
 | Audit | one `access.decision` record per item and verb a request decides, with principal, authenticator, outcome, and granting Binding, written whatever the log level is, before the response is released; a record that cannot be written fails the request; `access.impersonation` records for `auth can-i` |
 | Deployment | the server is read-only: it writes log records and nothing else, creates no key or certificate, and holds identities, keys, and counters in memory only; the only outbound connections go to the issuer's discovery document and key set, without redirects or proxies |
-| Revocation | `auth.x509.revocation-list` applies to every client certificate and must hold a list for every CA of the bundles; it is read at start, so a new list needs a restart; short-lived certificates are recommended; a Binding ends at its `validity.until` without a restart; a token ends at its expiry (60 seconds of skew) |
+| Revocation | `auth.x509.revocation-list` applies to every certificate of a client's chain, intermediates included, and must hold a current list for every CA of the bundles and for every intermediate CA that clients send; a chain with a CA without a list is refused (`access.certificate-rejected` with the cause `revocation-list-missing`, a list past its next update with `revocation-list-expired`); it is read at start, so a new list needs a restart; short-lived certificates are recommended; a Binding ends at its `validity.until` without a restart; a token ends at its expiry (60 seconds of skew) |
 | Recovery | server key or certificate rotation: replace the files and restart; issuer key rotation: automatic through the refresh on an unknown key ID; compromised principal: remove or end its Binding in the repository (effective with the next served revision), revoke its certificate and restart, or disable it at the issuer; suspected disclosure: the decision log names every item and verb each principal was allowed |
 
 ## STRIDE
@@ -95,6 +95,22 @@ resource (no code from an unreadable item); rejection bodies
 repositories that differ only in unreadable items, apart from the
 generation, the cache key, and the cursor string.
 
+The server validates, for each access set, the items that set may
+read (with `get` or `list`) among themselves, and serves a non-local
+principal from that view. Every rule that judges one item by another
+therefore sees readable items only: duplicate names, duplicate
+Containers, Container parents and cycles, names, kinds, and
+namespaces of OntologyExtensions and the kind table they give,
+relation cardinality, catalogued upstreams of an MCPServer, and
+supersession of DecisionRecords. An item that is not readable is
+treated as missing, with two exceptions that keep existence only and
+never a field: a typed reference of a stored item to an existing
+item resolves (residual N-17), and the Container of a readable item
+is a known namespace. `revision.uncommitted` and the mark in the
+briefing are those of the readable items and the two root files, the
+same in every tool. `tests/unit/serving/test_cross_item_rules.py`
+holds one differential case per rule.
+
 A blocked server (for example an upstream that is not fetched) shows
 a non-local principal the reason without any finding that names an
 item or the operator configuration. A draft with `spec.overrides` is
@@ -111,8 +127,11 @@ nothing of a stored item.
 | A referring item stays valid when its target is forbidden and becomes invalid when the target is missing, so a reader of the referring item can infer that the target exists (baseline N-17) | PK-ACC-024 fixes the result | `access-control@v2` |
 | `generation`, cache keys, and cursor staleness change when unreadable content changes (review F-10, N-34) | the frozen generation formula covers every served item | `mcp-context-serving@v2` |
 | `GET /healthz` and `processkit:health` report the state of the whole served set; an invalid unreadable item makes them `degraded` | PK-MCP-088 requires one state | `mcp-context-serving@v2` |
-| `revision.uncommitted` is true when any served item is uncommitted | revision object of `cli@v1` | — |
-| An OntologyExtension a principal may read carries a duplicate-name finding when an unreadable extension defines the same name | validity is not principal-dependent | — |
+| Two files with one identity of which a principal may read only one (a duplicate the operator has to repair): neither is served to that principal, so it can tell that the second file exists | the access set has one row per identity (`access_set` of `access-control@v1`) | `access-control@v2`: decide per file, or state the rule |
+| An item a principal may `list` but not `get` takes part in the validation of its view, so a finding of an item it may `get` can depend on a field of an item it may only `list` | `access-control@v1` does not say which verb makes an item a peer in validation; `list` shows the item's validity already | `access-control@v2` |
+| OPEN OWNER DECISION (verification V-08). Observed: when one CA is in both bundles, a certificate of a configured proxy is also an `x509` credential. With `x509` first it is always served as the certificate's own subject; with `trusted-proxy` first it is served as that subject whenever its identity headers are missing or invalid, because the chain falls through to the next authenticator. Risk: a proxy that fails to set the headers, or a request that makes them invalid, is served with the proxy certificate's own access instead of being refused. The server only warns at start (`access.proxy-bundle-shared`) | PK-ACC-035: the first authenticator that accepts defines the principal; PK-ACC-039 | `access-control@v2`: reject a proxy connection without valid identity headers instead of falling through, or refuse a CA shared by both bundles |
+| OPEN OWNER DECISION (verification V-09). Observed: an OIDC claim, a proxy header, or a certificate CN or O may assert a user or group that starts with `system:`, for example the user `system:anonymous` or the group `system:unauthenticated`; the principal keeps the authenticator that accepted it. Risk: a Binding written for `system:unauthenticated` or `system:anonymous` also matches an authenticated caller whose issuer, proxy, or CA asserts that name, and decision records show the name with another authenticator | `access-control@v1` reserves no prefix (PK-ACC-012, PK-ACC-037, `binding_match`) | `access-control@v2`: reserve the prefix `system:` for the server |
+| A view is built once per served state and access set (16 kept); many distinct access sets cost one validation each | bounded by the request limits | — |
 | `jwks_uri` may be on another origin than the issuer | OpenID Connect discovery; bounded to `https`, no redirect, what the issuer names | — |
 | The issuer's certificate is trusted through the process environment (`SSL_CERT_FILE`) (interim reading E-03) | no operator key names a bundle | `access-control@v2`: `auth.oidc.ca-bundle` |
 | A revocation list is read at start | no reload in v1 | — |
@@ -128,11 +147,19 @@ nothing of a stored item.
   the TLS library would trust those certificates.
 - CA bundles must hold self-signed roots; a bundle with only an
   intermediate trusts nothing. Clients send their intermediates.
-- When one CA is in both bundles and `x509` precedes `trusted-proxy`,
-  a proxy connection is accepted as the proxy certificate's own
-  identity; the server logs `access.proxy-bundle-shared` at start.
-  List `trusted-proxy` first, or use separate CAs (different bundles
-  need Python 3.13 or later).
+- When one CA is in both bundles, a proxy's certificate is also
+  accepted by `x509` as the certificate's own identity: always when
+  `x509` precedes `trusted-proxy`, and otherwise when the identity
+  headers are missing or invalid. The server logs
+  `access.proxy-bundle-shared` at start in both orders. Use separate
+  CAs (different bundles need Python 3.13 or later), and give a
+  proxy certificate's own subject no Binding.
+- Every intermediate CA that clients send needs a current list in
+  `auth.x509.revocation-list`; without it their certificates are
+  refused.
+- Names that start with `system:` are not reserved: do not let the
+  issuer, the proxy, or the client CA assert them, and write
+  Bindings for `system:unauthenticated` knowing that.
 - The proxy must remove `X-Remote-User` and `X-Remote-Group` (or the
   configured names) from requests of its clients.
 - TLS 1.2 clients cannot connect: session-ID resumption would skip

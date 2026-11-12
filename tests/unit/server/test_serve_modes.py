@@ -329,26 +329,118 @@ def test_journey_4_spoofed_proxy_headers(world, root) -> None:
     assert strict.stop() == 0
 
 
-@pytest.mark.req("PK-ACC-039", "PK-ACC-038")
-def test_a_proxy_certificate_before_trusted_proxy_in_the_chain(world, root):
-    """Review F-28: one CA in both bundles with ``x509`` first makes a
-    proxy connection the proxy's own identity; the server warns."""
-    values = world.values("x509", "trusted-proxy")
+@pytest.mark.req("PK-ACC-039", "PK-ACC-038", "PK-ACC-015", "PK-ACC-035")
+@pytest.mark.parametrize(
+    "order", [("x509", "trusted-proxy"), ("trusted-proxy", "x509")]
+)
+def test_v_08_one_ca_in_both_bundles(world, root, order) -> None:
+    """Verification round 1, V-08 (open owner decision): the chain of
+    PK-ACC-035 decides. A proxy certificate without valid identity
+    headers is accepted by ``x509`` as its own subject. The server
+    warns at start in both chain orders."""
+    values = world.values(*order, "oidc")
     values["auth.trusted-proxy.allowed-names"] = ["proxy-p"]
     server = world.serve(root, values)
-    spoof = {"X-Remote-User": "ci-bot", "X-Remote-Group": "ops"}
-    caller = world.with_certificate(
-        server, world.ca.client("proxy-p", "ops"), headers=spoof
-    )
-    assert caller.names("list", kind="Standard") == ALL
-    principal = server.records("access.decision")[-1]["fields"]["principal"]
-    assert principal == {
-        "user": "proxy-p",
-        "groups": ["ops"],
-        "authenticator": "x509",
-    }
     assert server.records("access.proxy-bundle-shared")
+
+    def principal() -> dict:
+        return server.records("access.decision")[-1]["fields"]["principal"]
+
+    own = {"user": "proxy-p", "groups": ["ops"], "authenticator": "x509"}
+    spoof = {"X-Remote-User": "ci-bot", "X-Remote-Group": "ops"}
+    proxy = world.ca.client("proxy-p", "ops")
+    through = world.with_certificate(server, proxy, headers=spoof)
+    assert through.names("list", kind="Standard") == ALL
+    asserted = {
+        "user": "ci-bot",
+        "groups": ["ops"],
+        "authenticator": "trusted-proxy",
+    }
+    assert principal() == (own if order[0] == "x509" else asserted)
+    for headers in (
+        {},
+        {"X-Remote-User": ""},
+        {"X-Remote-User": "u" * 300},
+        {"X-Remote-Group": "ops"},
+    ):
+        caller = world.with_certificate(server, proxy, headers=headers)
+        assert caller.post(LIST).status == 200, headers
+        assert principal() == own, headers
+    # Another certificate of the shared CA is an x509 client.
+    plain = world.with_certificate(
+        server, world.ca.client("ci-bot", "ops"), headers=spoof
+    )
+    assert plain.names("list", kind="Standard") == ALL
+    assert principal()["authenticator"] == "x509"
     assert server.stop() == 0
+
+
+@pytest.mark.req("PK-ACC-012", "PK-ACC-037", "PK-ACC-016")
+def test_v_09_system_names_and_v_06_log_hygiene(world, root) -> None:
+    """V-09 (open owner decision): a credential may assert a name
+    with the prefix ``system:``; the principal keeps the authenticator
+    that accepted it. V-06: the log carries JSON records only, also
+    for a certificate whose subject breaks the library's length
+    rules."""
+    from cryptography import x509 as crypto
+    from cryptography.x509.oid import NameOID
+
+    values = world.values("trusted-proxy", "oidc", "x509")
+    values["auth.trusted-proxy.allowed-names"] = ["proxy-p"]
+    values["auth.anonymous"] = True
+    server = world.serve(root, values, "--log-level", "debug")
+
+    def principal() -> dict:
+        return server.records("access.decision")[-1]["fields"]["principal"]
+
+    token = world.token("system:anonymous", ("system:unauthenticated",))
+    assert Caller(server.port, token=token).post(LIST).status == 200
+    assert principal() == {
+        "user": "system:anonymous",
+        "groups": ["system:unauthenticated"],
+        "authenticator": "oidc",
+    }
+    named = world.ca.client("system:anonymous", "ops")
+    assert world.with_certificate(server, named).post(LIST).status == 200
+    assert principal()["authenticator"] == "x509"
+    assert principal()["user"] == "system:anonymous"
+    # The anonymous principal comes from the server.
+    nobody = Caller(server.port)
+    assert nobody.post(LIST).status == 200
+    assert principal() == {
+        "user": "system:anonymous",
+        "groups": ["system:unauthenticated"],
+        "authenticator": "anonymous",
+    }
+    # V-06: a subject outside the library's length rules.
+    odd = world.ca.issue(
+        crypto.Name(
+            [
+                crypto.NameAttribute(
+                    NameOID.COMMON_NAME, "u" * 100, _validate=False
+                ),
+                crypto.NameAttribute(NameOID.ORGANIZATION_NAME, "ops"),
+            ]
+        )
+    )
+    try:
+        reply = world.with_certificate(server, odd).post(LIST)
+    except OSError:
+        reply = None
+    assert reply is None
+    assert wait_until(lambda: server.records("access.certificate-rejected"))
+    assert server.records("access.certificate-rejected")[-1]["fields"] == {
+        "reason": "untrusted",
+        "cause": "subject-not-readable",
+    }
+    assert server.stop() == 0
+    lines = [line for line in server.stderr().splitlines() if line.strip()]
+    assert lines and all(line.startswith("{") for line in lines)
+    for line in lines:
+        json.loads(line)
+    text = server.stderr()
+    for word in ("Warning", "warn(", ".py", "Attribute", "site-packages"):
+        assert word not in text, word
 
 
 @pytest.mark.req(

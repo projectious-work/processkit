@@ -78,3 +78,37 @@ class ResultCache:
             ):
                 _, (_, dropped) = self._entries.popitem(last=False)
                 self._bytes -= dropped
+
+
+MAX_VIEWS = 16
+
+
+class ViewCache:
+    """Validated snapshots as one access set sees them (PK-PROD-011;
+    PK1-P5 verification round 1, V-02 and V-03): the items a principal
+    may read, validated among themselves. The key is the served state
+    and the access-set digest, so principals with equal access share a
+    view and nothing of another access set is reachable."""
+
+    def __init__(self, max_entries: int = MAX_VIEWS) -> None:
+        self._max = max_entries
+        self._lock = threading.Lock()
+        self._views: OrderedDict[tuple[Any, ...], Any] = OrderedDict()
+        self.builds = 0
+
+    def __len__(self) -> int:
+        return len(self._views)
+
+    def get(self, key: tuple[Any, ...]) -> Any:
+        with self._lock:
+            found = self._views.get(key)
+            if found is not None:
+                self._views.move_to_end(key)
+            return found
+
+    def put(self, key: tuple[Any, ...], view: Any) -> None:
+        with self._lock:
+            self.builds += 1
+            self._views[key] = view
+            while len(self._views) > self._max:
+                self._views.popitem(last=False)

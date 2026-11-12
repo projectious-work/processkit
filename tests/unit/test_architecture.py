@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 import pytest
@@ -185,6 +186,7 @@ THREADING_ADAPTERS = {
     "adapters/log_sinks.py",
     "adapters/oidc_http.py",
     "adapters/access_rules.py",
+    "adapters/x509_leaf.py",
 }
 ACCESS_ADAPTER = "adapters/access_rules.py"
 EXTRA_PACKAGES = {
@@ -611,9 +613,15 @@ REVIEWED_READ_SITES = {
     ("core/operations/resources.py", "list_resources", "served"),
     ("core/serving/briefing.py", "build", "served"),
     ("core/serving/health.py", "content_outcome", "all_diagnostics"),
-    ("core/serving/health.py", "content_outcome", "items"),
+    ("core/serving/health.py", "content_outcome", "served"),
     ("core/serving/listing.py", "select", "served"),
     ("core/serving/session.py", "request", "served"),
+    # The view of a non-local principal: existence of the served
+    # items it may not read (residuals N-17 and N-32).
+    ("core/operations/repository.py", "open_snapshot", "served"),
+    # Every identified item, for the rule base of a non-local
+    # principal only (verification round 1, V-02).
+    ("core/serving/snapshot.py", "candidates", "items"),
     # ``auth can-i``: a local invocation behind the impersonate
     # privilege.
     ("core/operations/auth.py", "can_i", "served"),
@@ -640,7 +648,7 @@ READ_PACKAGES = (
 
 def _is_snapshot(node: ast.AST) -> bool:
     if isinstance(node, ast.Name):
-        return node.id in ("snapshot", "shot")
+        return node.id in ("snapshot", "shot", "view")
     return isinstance(node, ast.Attribute) and node.attr == "snapshot"
 
 
@@ -688,3 +696,13 @@ def test_only_reviewed_sites_read_items_from_a_snapshot() -> None:
             found |= read_sites(path.read_text("utf-8"), relative(path))
     assert found - REVIEWED_READ_SITES == set()
     assert REVIEWED_READ_SITES - found == set()
+
+
+def test_the_traceability_matrix_names_test_files_that_exist() -> None:
+    """Security verification round 1, V-10."""
+    root = SRC.parents[1]
+    matrix = root / "dev-notes" / "cycles" / "PK1-P5" / "traceability.md"
+    text = matrix.read_text("utf-8")
+    named = set(re.findall(r"tests/[A-Za-z0-9_/-]+(?:\.py)?", text))
+    assert named
+    assert sorted(path for path in named if not (root / path).exists()) == []

@@ -326,3 +326,84 @@ def test_dr_07_defaults_fail_closed() -> None:
     for authenticator in ("oidc", "x509", "trusted-proxy", "anonymous"):
         with pytest.raises(ValueError):
             policy.access_set(Principal("alice", (), authenticator), [])
+
+
+@pytest.mark.req("PK-ACC-015", "PK-ACC-039", "PK-ACC-035")
+@pytest.mark.parametrize(
+    "order", [("x509", "trusted-proxy"), ("trusted-proxy", "x509")]
+)
+def test_v_08_one_ca_in_both_bundles_follows_the_chain(order) -> None:
+    """Verification round 1, V-08 (open owner decision): with one CA
+    in both bundles the chain of PK-ACC-035 decides. The first
+    authenticator that accepts defines the principal, so a proxy
+    certificate whose identity headers are missing or invalid is
+    accepted by ``x509`` as its own subject."""
+    settings = ServerSettings(authenticators=order, proxy_names=("proxy-p",))
+    both = peer(("proxy-p",), ("ops",), True, True)
+    by_name = {
+        "x509": x509.authenticator(),
+        "trusted-proxy": proxy.authenticator(settings),
+    }
+    authenticators = [by_name[name] for name in order]
+    own = Accepted(Principal("proxy-p", ("ops",), "x509"))
+
+    def outcome(*headers, anonymous=False):
+        facts = proxy.strip(headers, both, settings)
+        return chain.authenticate(authenticators, facts, NOW, anonymous)
+
+    asserted = Accepted(Principal("ci-bot", ("ops",), "trusted-proxy"))
+    assert outcome(*HEADERS) == (own if order[0] == "x509" else asserted)
+    invalid = [
+        (),
+        (("x-remote-user", ""),),
+        (("x-remote-user", "a"), ("x-remote-user", "b")),
+        (("x-remote-user", "u" * 257),),
+        (("x-remote-user", "caf\xe9"),),
+        (("x-remote-user", "a"), ("x-remote-group", "")),
+    ]
+    for headers in invalid:
+        for anonymous in (False, True):
+            assert outcome(*headers, anonymous=anonymous) == own, headers
+    # Without ``x509`` in the chain the rejection of the proxy
+    # authenticator stands, also with anonymous access on.
+    alone = [by_name["trusted-proxy"]]
+    for headers in invalid:
+        facts = proxy.strip(headers, both, settings)
+        found = chain.authenticate(alone, facts, NOW, True)
+        assert isinstance(found, Rejected), headers
+        assert found.reason in ("missing-user", "invalid-token")
+    # Another certificate of the same CA is an ordinary x509 client.
+    other = peer(("other",), ("ops",), True, True)
+    facts = proxy.strip(HEADERS, other, settings)
+    assert facts.stripped is True
+    assert chain.authenticate(authenticators, facts, NOW, False) == Accepted(
+        Principal("other", ("ops",), "x509")
+    )
+
+
+@pytest.mark.req("PK-ACC-012", "PK-ACC-037")
+def test_v_09_names_with_the_prefix_system_are_ordinary_names() -> None:
+    """Verification round 1, V-09 (open owner decision):
+    access-control@v1 reserves no prefix, so an authenticator may
+    assert a user or group that starts with ``system:``; the
+    principal keeps its own authenticator."""
+    made = principals.make("oidc", "system:anonymous", [])
+    assert made == Principal("system:anonymous", (), "oidc")
+    assert made != ANONYMOUS
+    grouped = principals.make("oidc", "alice", ["system:unauthenticated"])
+    assert grouped.groups == ("system:unauthenticated",)
+    cert = peer(("system:anonymous",), ("system:masters",), True, False)
+    assert x509.authenticator()(RequestFacts(peer=cert), NOW) == Accepted(
+        Principal("system:anonymous", ("system:masters",), "x509")
+    )
+    run = proxy.authenticator(SETTINGS)
+    headers = (
+        ("x-remote-user", "system:anonymous"),
+        ("x-remote-group", "system:unauthenticated"),
+    )
+    facts = proxy.strip(headers, PROXY_PEER, SETTINGS)
+    assert run(facts, NOW) == Accepted(
+        Principal(
+            "system:anonymous", ("system:unauthenticated",), "trusted-proxy"
+        )
+    )

@@ -638,3 +638,141 @@ revert).
 
 Gate: `uv run pytest -q` 1050 passed, 1 skipped; ruff and the
 generator check clean; parallel runs in the hand-over report.
+
+
+## Security verification round 1 — V-01 to V-10
+
+Commits: `62276557` (V-01, V-06, V-07; its V-08 and V-09 changes
+were withdrawn, see below), the commit that restores the contract
+behaviour for V-08 and V-09, and the commit of V-02 to V-05 and
+V-10. `57846f37` restores test files outside the track's scope that
+`62276557` had reformatted.
+
+| Finding | Result | Change | Tests |
+|---|---|---|---|
+| V-01 revocation only for the leaf | fixed | `VERIFY_CRL_CHECK_CHAIN`: every certificate of the verified chain is checked; a CA without a list fails the handshake | `test_tls.py::test_v_01_*` (revoked intermediate, intermediate without a list, two levels of intermediates, proxy bundle) |
+| V-07 no stated reason | fixed | `access.certificate-rejected` carries `cause`: `revocation-list-missing`, `revocation-list-expired`, `subject-not-readable` | `test_tls.py::test_v_07_*` |
+| V-02 findings and kinds depend on unreadable extensions | fixed | the principal view (below) | `test_cross_item_rules.py` R09, R10, R11, R12 |
+| V-03 Container cycle through an unreadable Container | fixed | the principal view | `test_cross_item_rules.py` R04, R05 |
+| V-04 `revision.uncommitted` | fixed | the revision of the view: readable items and the two root files; the same in every tool and in the briefing; a state without a snapshot counts the root files only | `::test_v_04_*` |
+| V-05 decision records of the kind table | fixed | `common.tables` decides nothing; `validate`, `ontology`, and a `get` or `list` with an invalid name or an unknown kind write no record (N-16, N-38) | `::test_v_05_*` |
+| V-06 raw library warning on the log | fixed | the leaf parser catches warnings and refuses the certificate (`subject-not-readable`); any other library warning becomes an `access.library-warning` record with the category only | `test_tls.py::test_v_06_*`, `test_serve_modes.py::test_v_09_reserved_names_and_v_06_log_hygiene` |
+| V-08 proxy certificate served as its own identity | not changed: open owner decision | behaviour as PK-ACC-035 states; only the start-up warning `access.proxy-bundle-shared` now comes in both chain orders (a log record, no decision) | `test_chain.py::test_v_08_one_ca_in_both_bundles_follows_the_chain`, `test_serve_modes.py::test_v_08_one_ca_in_both_bundles` pin the observed behaviour |
+| V-09 `system:` names from a remote authenticator | not changed: open owner decision | behaviour as `access-control@v1` states: no reserved prefix | `test_chain.py::test_v_09_names_with_the_prefix_system_are_ordinary_names`, `test_serve_modes.py::test_v_09_system_names_and_v_06_log_hygiene` pin the observed behaviour |
+| V-10 traceability names missing files | fixed | the Verification column names the files that carry the requirement marker | `test_architecture.py::test_the_traceability_matrix_names_test_files_that_exist` |
+
+### The principal view (V-02, V-03, V-04)
+
+Before, a non-local principal was served from the snapshot of the
+whole repository, filtered by its access set. Every finding and the
+kind table came from the validation of all items, so a rule that
+judges one item by another carried facts of unreadable items into
+results.
+
+Now `open_snapshot` gives a non-local principal a view: the items its
+access set may read (`get` or `list`) are loaded, resolved against
+the upstreams, and validated among themselves. The view is kept per
+served state and access-set digest (`ServingSession.views`, 16
+entries), so principals with equal access share it. Drafts of
+`validate` use the same pipeline without the cache. The rule base
+and the access set are computed over every identified item of the
+state, so that whether an item is served is decided inside the view
+and not by a finding that depends on another item. Decision records
+still name the candidates of the whole state (N-16).
+
+What stays of an unreadable item, existence only and never a field:
+
+- a typed reference of a stored item to an existing item resolves
+  (the accepted residual N-17; a draft's reference does not);
+- the Container of a readable item is a known namespace, and a
+  readable Container whose parent exists has no `unknown-parent`
+  finding; the parent's own parent is not followed, so no cycle
+  through it is seen;
+- `generation`, cursor staleness, and the health state (N-34).
+
+Cross-item rules of the engine, enumerated from
+`core/validation/{engine,containers,relations,extensions}.py` and
+`core/kinds/*.py` (every use of the item list, the index, or the
+effective tables), each with its differential case in
+`tests/unit/serving/test_cross_item_rules.py`:
+
+| Rule | Code or effect | Needed the view | Case |
+|---|---|---|---|
+| R1 | `ontology.duplicate-name` | yes | R01 |
+| R2 | `ontology.duplicate-container` | yes | R02 |
+| R3 | `content-kinds.document-name-collision` | restrictive reading, see below | `test_a_file_that_shares_an_identity_with_an_unreadable_file` |
+| R4 | `ontology.unknown-parent` | yes (fields); existence is N-17 | R04 |
+| R5 | `ontology.container-cycle` | yes (V-03) | R05 |
+| R6 | `ontology.unknown-namespace` | yes (fields) | R06 |
+| R7 | `ontology.unresolved-reference`, reference entries and `origin` | fields; existence is N-17 | R07 |
+| R8 | `ontology.relation-cardinality` | yes, not reported by the verification | R08 |
+| R9 | `ontology.extension-duplicate-name` | yes (V-02) | R09 |
+| R10 | `ontology.extension-type-name-taken` | yes (V-02) | R10 |
+| R11 | `ontology.extension-namespace-taken` (inherited extension) | yes, not reported | R11 |
+| R12 | effective kind table and registry: schema, location, and relation types of extension kinds | yes | R12 |
+| R13 | `content-kinds.upstream-not-catalogued` | yes, not reported | R13 |
+| R14 | `content-kinds.supersession-missing`, `content-kinds.supersession-status` | yes, not reported | R14 (two cases) |
+| R15 | inheritance: override, shadow, `inheritance.conflict` | no: judged per identity before the view; findings that name an item are not shown (DR-02, DR-06) | `test_delta_review.py` |
+| — | `revision.uncommitted`, briefing mark | yes (V-04) | `test_v_04_*` |
+
+Further rules that needed the same treatment beyond V-02 and V-03:
+R1, R2, R8, R11, R12 (schema of an extension kind), R13, R14.
+
+Readings chosen, each the more restrictive one:
+
+- **Readable for the view** is `get` or `list`. An item a principal
+  may only `list` is shown with its validity by `list`, so it has to
+  be validated; its fields can therefore influence a finding of an
+  item the principal may `get`. `access-control@v1` does not name
+  the verb. Proposal for `access-control@v2`.
+- **One identity in several files** (R3, and two valid files of one
+  kind and name): the access set has one row per identity. The row is
+  granted only when every file of the identity is granted; a file
+  that stops itself (wrong location, missing envelope) gives no row
+  and is no part of a view. Consequence: a principal that may read
+  one of two colliding files reads neither and can tell that a second
+  file exists. Recorded as a residual; closing it needs a decision
+  per file (`access-control@v2`).
+- The coordinator's rule "a reference to an unreadable item treated
+  exactly as a reference to a missing one (N-17)" is implemented as
+  N-17 was accepted: the reference is returned unresolved and
+  nothing of the target is shown, and the referring stored item
+  keeps its validity. Making the referring item invalid would close
+  N-17 and contradict the owner's acceptance in `plan-review.md`
+  F-01; it is one line (`phantoms` in `open_snapshot`) if wanted.
+
+Cost: one load and validation per served state and access set on the
+first request; later requests read the cached view.
+
+### V-08 and V-09 — open owner decisions
+
+`62276557` had implemented both as restrictive interim readings. The
+integration owner withdrew that instruction: the changes deviated
+from numbered requirements of the frozen `access-control@v1`
+(PK-ACC-012, -035, -037, -039, `binding_match`), and an interim
+reading resolves an ambiguity, it does not override a requirement.
+The contract behaviour is restored; nothing is hardened.
+
+**V-08.** Observed: with one CA in `auth.x509.ca-bundle` and
+`auth.trusted-proxy.ca-bundle`, the certificate of a configured
+proxy is also an `x509` credential. With `x509` first every proxied
+request is served as the proxy certificate's subject (review F-28).
+With `trusted-proxy` first a request whose identity headers are
+missing or invalid is rejected by `trusted-proxy`, and the chain
+goes on to `x509`, which accepts the certificate's subject
+(PK-ACC-035: the first authenticator that accepts defines the
+principal). Risk: a failure of the proxy to set the headers is
+served with the access of the proxy certificate's subject instead of
+being refused. Proposed for `access-control@v2`: a proxy connection
+without valid identity headers is rejected instead of falling
+through; or a CA shared by both bundles refuses the start.
+
+**V-09.** Observed: an OIDC claim, a proxy header, or a certificate
+CN or O may carry a user or group with the prefix `system:`, for
+example `system:anonymous` or `system:unauthenticated`. The
+principal keeps the authenticator that accepted it and differs from
+the anonymous principal only in that member. Risk: Bindings match by
+name, so a Binding for the group `system:unauthenticated` or the
+user `system:anonymous` also matches such a caller. Proposed for
+`access-control@v2`: reserve the prefix `system:` for names the
+server assigns.

@@ -22,7 +22,7 @@ from processkit.core.ontology.kinds import (
 from processkit.core.ontology.references import is_name
 from processkit.core.ontology.registry import Registry
 from processkit.core.repository.itemset import Item
-from processkit.core.validation.base import DOCUMENT, ENVELOPE
+from processkit.core.validation.base import CONTAINER, DOCUMENT, ENVELOPE
 from processkit.core.validation.containers import ContainerRules
 from processkit.core.validation.extensions import ExtensionRules
 from processkit.core.validation.relations import RelationRules
@@ -129,8 +129,25 @@ class Engine(ExtensionRules, ContainerRules, RelationRules):
         self.extension_location = extension_location
 
     # -- entry -------------------------------------------------------
-    def validate(self, items: list[Item]) -> Validated:
-        """Validate ``items`` and return the effective tables."""
+    def validate(
+        self,
+        items: list[Item],
+        *,
+        phantoms: frozenset[tuple[str, str, str]] = frozenset(),
+        namespaces: frozenset[str] = frozenset(),
+    ) -> Validated:
+        """Validate ``items`` and return the effective tables.
+
+        On the shared server ``items`` are the items one principal
+        may read, so that every rule that judges an item by another
+        sees readable items only. Two facts of unreadable items stay,
+        both existence only and never a field: ``phantoms`` are the
+        identities of served items that are not in ``items``; a typed
+        reference of a stored item to one of them resolves, as it does
+        without access control (the recorded residual N-17). And
+        ``namespaces`` are Containers that hold a readable item (N-32).
+        A draft gets neither: its references resolve only to the
+        items given."""
         mapper = SchemaMapper(self.schemas, self.catalog)
         extensions = [i for i in items if i.doc and i.kind == EXTENSION]
         for item in extensions:
@@ -146,14 +163,15 @@ class Engine(ExtensionRules, ContainerRules, RelationRules):
             if i.doc is not None and not i.stop and not i.shadow
         ]
         self._duplicates(items)
-        containers = self._containers(live)
-        self._namespaces(live, kinds, containers)
+        elsewhere = frozenset(key[2] for key in phantoms if key[0] == CONTAINER)
+        containers = self._containers(live, elsewhere)
+        self._namespaces(live, kinds, containers | namespaces)
         index = {
             item.key: item
             for item in live
             if item.identified and not self._is_unserved(item)
         }
-        self._references(live, kinds, index, containers)
+        self._references(live, kinds, index, containers, phantoms)
         self._bindings(live, kinds, registry)
         self._access_rules(live)
         context = RuleContext(

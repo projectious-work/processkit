@@ -169,10 +169,14 @@ def decide_candidates(
 ) -> None:
     """Note the decision for every candidate of an operation: every
     served item of its kinds and namespace scope, before selector,
-    profiles, pin, matching, and paging (baseline N-16)."""
+    profiles, pin, matching, and paging (baseline N-16). The
+    candidates are those of the whole served state, also where
+    ``snapshot`` is the view of a non-local principal, so a denied
+    candidate is recorded."""
     request = ctx.request
     if request is None or request.decisions is None:
         return
+    snapshot = request.state.snapshot or snapshot
     for item in snapshot.served():
         if kinds is not None and item.kind not in kinds:
             continue
@@ -187,23 +191,23 @@ def decide_candidates(
 
 def tables(ctx: Context, snapshot: Snapshot) -> tuple[KindTable, Registry]:
     """The kind table and the registry of the request. For a
-    non-local principal they hold the release entries and the entries
-    of the OntologyExtensions the principal may ``get``; a kind of
-    another extension is an unknown kind (baseline N-19). The tables
-    are a function of the snapshot and of the set of readable
-    extensions, so equal access gives equal tables."""
+    non-local principal ``snapshot`` is its view, and the tables hold
+    the release entries and the entries of the OntologyExtensions of
+    the view the principal may ``get``; a kind of another extension
+    is an unknown kind (baseline N-19). The lookup is no operation on
+    an item and writes no decision record (verification round 1,
+    V-05; baseline N-38)."""
     if not is_remote(ctx):
         return snapshot.kinds, snapshot.registry
     if ctx.visible is not None and ctx.visible[0] is snapshot:
         return ctx.visible[1], ctx.visible[2]
     access = access_of(ctx, snapshot)
-    readable = set()
-    for item in snapshot.served():
-        if item.kind != EXTENSION:
-            continue
-        decide(ctx, GET, EXTENSION, item.namespace, item.name or "")
-        if access.may(GET, EXTENSION, item.namespace, item.name or ""):
-            readable.add(item.name)
+    readable = {
+        item.name
+        for item in snapshot.served()
+        if item.kind == EXTENSION
+        and access.may(GET, EXTENSION, item.namespace, item.name or "")
+    }
     kinds = KindTable(
         [
             info
@@ -318,18 +322,23 @@ def basic_revision(ctx: Context) -> dict[str, Any] | None:
     """Revision of the selected root when no snapshot was opened.
 
     Without loaded items, every uncommitted path below the content
-    directory counts, besides ``processkit.toml`` and ``processkit.lock``.
+    directory counts, besides ``processkit.toml`` and
+    ``processkit.lock``. For a non-local principal only these two
+    files count: it reads no item of a state that is not served, so
+    no file of an item may show (verification round 1, V-04).
     """
     if ctx.root is None:
         return None
     commit, status, known = read_state(ctx.git, ctx.root)
     dirty = status.all_paths()
     content = ctx.project.content_directory + "/"
+    remote = is_remote(ctx)
     uncommitted = (
         commit is None
         or not known
         or any(
-            path in (FILE_NAME, LOCK_NAME) or path.startswith(content)
+            path in (FILE_NAME, LOCK_NAME)
+            or (not remote and path.startswith(content))
             for path in dirty
         )
     )

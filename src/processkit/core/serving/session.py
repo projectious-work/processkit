@@ -25,7 +25,7 @@ from processkit.core.ports import (
     Principal,
 )
 from processkit.core.serving import health
-from processkit.core.serving.cache import ResultCache
+from processkit.core.serving.cache import ResultCache, ViewCache
 from processkit.core.serving.snapshot import Served, SnapshotManager
 
 
@@ -42,6 +42,8 @@ class RequestContext:
     # The decisions of the request; None for the ``local`` principal,
     # for which no record is written (PK-ACC-046).
     decisions: Recorder | None = None
+    # Views of the served state per access set (non-local only).
+    views: ViewCache | None = None
 
     @property
     def local(self) -> bool:
@@ -104,6 +106,7 @@ class ServingSession:
         self._redactor = redactor or Redactor()
         self._lock = threading.Lock()
         self.cache = cache if cache is not None else ResultCache()
+        self.views = ViewCache()
 
     def request(
         self,
@@ -119,7 +122,17 @@ class ServingSession:
         with self._lock:
             self.cache.retain(state.generation, state.source_digest)
         snapshot = state.snapshot
-        items = snapshot.served() if snapshot is not None else ()
+        local = principal.authenticator == LOCAL
+        if snapshot is None:
+            items: Any = ()
+        elif local:
+            items = snapshot.served()
+        else:
+            # Rules decide over every identified item, served or not:
+            # whether an item is served to a principal is judged
+            # among the items it may read (verification round 1,
+            # V-02), not by findings that depend on other items.
+            items = state.candidates
         declared = snapshot.upstreams if snapshot is not None else ()
         access = self._access.access_set(
             principal, items, request_time, declared
@@ -136,6 +149,7 @@ class ServingSession:
             correlation_id,
             interrupt,
             decisions,
+            None if local else self.views,
         )
 
     def state(self) -> str:

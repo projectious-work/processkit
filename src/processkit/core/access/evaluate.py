@@ -168,20 +168,29 @@ def decide_kind(
 def granted_rows(
     base: RuleBase, grants: Sequence[Grant], items: Iterable[Item]
 ) -> GrantedSet:
-    """The access set that a list of grants gives over the served
-    items. It depends on the grants and the items only, never on who
-    holds the grants."""
+    """The access set that a list of grants gives over the items. It
+    depends on the grants and the items only, never on who holds the
+    grants. An item that its own file stops (wrong location, missing
+    envelope) is served to nobody and gives no row. Where several
+    other items carry one identity (duplicates), a row is granted
+    only when every one of them is: the row stands for all of them
+    (verification round 1, V-02)."""
     granted: dict[Row, str] = {}
+    refused: set[Row] = set()
     if not grants:
         return GrantedSet(granted)
     for item in items:
-        if not item.identified or item.unserved:
+        if not item.identified or getattr(item, "stop", False):
             continue
         for verb in VERBS:
             found = decide(grants, base, verb, item)
+            row = (verb, item.kind or "", item.namespace, item.name or "")
             if found.allowed and found.binding is not None:
-                row = (verb, item.kind or "", item.namespace, item.name or "")
-                granted[row] = found.binding
+                granted.setdefault(row, found.binding)
+            else:
+                refused.add(row)
+    for row in refused:
+        granted.pop(row, None)
     return GrantedSet(granted)
 
 
