@@ -207,3 +207,324 @@ say "pending", "open", or "awaits".
    PK1-P5 track edits that file; a conflict would be textual only.
 5. `fixtures/generated/` is new; agent A's source-distribution list
    does not know it yet.
+
+## 9. Corrections after verification round 1
+
+Source: `verification-1.md`, sections "Findings" and "Return to
+implementation track". Branch `feat/pk1-p8-hardening`, started at
+`b4d61ef4`. Each finding is one commit with its tests; the tests were
+written first and seen to fail on the code before the change. This
+track did not read, list, or run `tests/acceptance`, and changed
+nothing under `spec/`, `.standards/`, `tests/golden`, `roadmap.yaml`,
+`pyproject.toml`, or `uv.lock`.
+
+| Finding | Commit | Result |
+|---|---|---|
+| V1-01 (major) | `763c17bb`, `1d0a9298` (test only) | fixed on Linux; a window remains on platforms without descriptor paths (below) |
+| V1-06 (minor) | `71313b43`, `9925bfd1` | fixed; two causes |
+| V1-07 (minor) | `4002c5d3` | fixed |
+| V1-08 (minor) | `19d8a6e4` | fixed |
+| V1-09 (minor) | `7270a398` | fixed for the full build; `--check-only` does not run the new gate (below) |
+
+### Gates
+
+Run after each commit; totals of `uv run pytest -q`:
+
+| After | Passed | Skipped |
+|---|---|---|
+| start (`b4d61ef4`) | 1694 | 1 |
+| V1-01 | 1701 | 1 |
+| V1-06 | 1713 | 1 |
+| V1-07 | 1718 | 1 |
+| V1-08 | 1722 | 1 |
+| V1-09 | 1732 | 1 |
+| V1-06, second cause | 1735 | 1 |
+
+`uv run python tools/generate.py --check`, `ruff check` and `ruff
+format --check` on `src tools tests/unit tests/fakes`, and `uv lock
+--check` were clean after each commit. `uv run pytest -q -m slow
+tests/unit` at the end (`1d0a9298`): 60 passed in 447 seconds (10
+before this track's tests and the two new groups of release tests).
+
+The first run at `b4d61ef4`, before any change, had 7 failures in
+`tests/unit/server/test_serve_process.py`; the file passed alone and
+in every later full run. Not caused by this track; the cause was not
+looked for.
+
+### V1-01: `fetch` writes through a swapped ancestor
+
+Source: `verification-1.md` V1-01; PK-STORE-013; FU-01.
+
+Change (`adapters/git_fetch.py`):
+
+1. The cache layout (`.processkit/upstreams/v1/tmp`), the private
+   directory `git-<random>` (mode 0700), `hooks`, `work`, `repo.git`,
+   and every output file are created and opened relative to the
+   descriptor of their parent, starting at a descriptor of the root,
+   with `O_NOFOLLOW`. No path below the root is used by processkit.
+2. `git init` is no longer called. It resolves its directory to a
+   real path and creates everything by that path (measured: with the
+   real path made unusable, `git --git-dir=/proc/<pid>/fd/<n> init`
+   fails with "Invalid path"). processkit writes `HEAD`, `config`,
+   `objects/{info,pack}`, and `refs/{heads,tags}` itself, the same
+   files `git init --bare --template=` writes, for both object
+   formats.
+3. Git gets `--git-dir`, `core.hooksPath`, and its working directory
+   as `/proc/<pid of processkit>/fd/<n>`. A test makes `.processkit`
+   unsearchable while each Git process runs: listing, fetch, and
+   export still succeed, so Git creates nothing by the real path
+   there. The fallback fetch (all branches and tags) starts
+   `git rev-list --all`, which resolves the real path and fails
+   when it is unusable; that command reads only.
+4. Without such paths (no `/proc`, or one that does not lead to the
+   directory) the child changes to the opened Git directory with
+   `fchdir` and names it `.`, hooks `../hooks`.
+5. Before and after every Git process the path from the root to the
+   private directory is walked again by descriptor; if it is not the
+   opened directory, the upstream fails.
+6. Every operating-system error of the private directory is
+   `inheritance.upstream-unreachable` with reason `cache-directory`,
+   the code and reason of the existing linked-cache case.
+
+Remaining window, stated in `docs/reference/inheritance.md`:
+
+- Platforms without descriptor paths (macOS): Git turns `.` into the
+  absolute path of its working directory at its start and writes its
+  lock files (`shallow.lock`, reference locks) by that path. A
+  component that becomes a link after that moment and while that Git
+  process runs can redirect those writes, if the directories of the
+  path exist behind the link. The check of item 5 then fails the run
+  afterwards; it does not prevent the write. Not tested on macOS;
+  the fallback is tested on Linux by forcing it.
+- Both ways: a writer who renames the private directory itself, or
+  who may write inside it, moves or changes what is in it. Mode 0700
+  keeps other users out; the same user can write outside the
+  repository without processkit.
+- Reads of the cache (`lock`, serving) check the directories with
+  `lstat` and then read by path. Not a write; blob content is
+  verified by digest. Unchanged.
+
+Tests:
+
+- `tests/unit/adapters/test_git_fetch_pinned.py`: the ancestor
+  (`.processkit`, `.processkit/upstreams`, `.processkit/upstreams/v1`)
+  becomes a link to a mirror outside the repository, or disappears,
+  before each file-system call and each start of Git in turn
+  (`tests/fakes/swap.py`). Default run: three combinations, every
+  third or seventh call. Marked `slow`: every second call (about 320
+  calls per run), 3 ancestors, link and removal, both ways of
+  pinning. Run once with every call for all twelve combinations
+  while the change was made: no escape.
+- `tests/unit/cli/test_fetch_race.py` (`slow`): the race of
+  `repro/race.py` with real `processkit fetch` processes and a
+  swapping process, 60 runs per ancestor.
+- `tests/unit/adapters/test_git_fetch.py`: the command table without
+  `init`; Git directory, hooks path, and working directory resolve
+  into the private directory.
+
+Evidence:
+
+| Run | Before | After |
+|---|---|---|
+| `repro/race.py`, `.processkit`, `GAP=0.03 HOLD=0.003`, 120 runs | 11 escapes, 15 internal errors (this track's rerun; the verifier: 10 escapes) | 0 escapes, 0 internal errors |
+| the same, `.processkit/upstreams`, 120 runs | verifier: 8 escapes | 0, 0 |
+| the same, `.processkit`, `GAP=0.004 HOLD=0.004`, 150 runs | verifier: 6 escapes | 0, 0 |
+| stress test, 2 × 60 runs per execution | escapes in both ancestors (5 runs of 120) | 0 escapes in 480 runs (4 executions) |
+| private directories left under `tmp/` | 313 after the reruns | 0 |
+
+The generated page `docs/reference/inheritance.md` changed and was
+regenerated with `tools/generate.py`: the row "private repository"
+(`init ...`) is gone, the section "Private directory" is new.
+
+### V1-06: internal error under a racing swap
+
+Source: `verification-1.md` V1-06; PK-CLI-027; PK-SEC-004.
+
+Cause outside `fetch`: `os.path.realpath` reads a link after it
+tested for one. When the racing writer has turned the link back into
+a directory (`EINVAL`) or removed it (`ENOENT`) in between, the error
+left `LocalFileSystem.real_path`, whose callers expect no error
+(`operations/context.py`, content directory). Found by replaying the
+command with the directory swapped at call n and put back at call
+n + 1, for every n.
+
+Change, first cause: `real_path` resolves again, up to eight times,
+and never raises; a path that still cannot be resolved resolves to `/`, which
+is inside no repository, so each caller reports what it reports for
+a path outside (`storage.invalid-content-directory`,
+`storage.symlink-escape`, `storage.not-a-working-copy`,
+`cli.root-not-found`). No new code. The `fetch` half is item 6 of
+V1-01.
+
+Second cause, found by the `slow` sweep of `migrate` and not in the
+verification report: `build_plan` raised `ValueError` ("delete of a
+path that is no file") when a v0 source that `migrate` had read was
+gone, or no regular file any more, when the plan was built; the CLI
+reported it as `cli.internal-error` (`ValueError`). With `context`
+removed for good this happened at 342 of the 494 calls of the run.
+Change (`core/writes/plan.py`): a delete whose path the caller read
+and bound with its digest (`known`) is planned with that digest also
+when the file is gone; the pipeline then refuses the run with the
+codes it already has for such a target (`cli.plan-stale`,
+`storage.target-not-committed`, `storage.symlink-escape` for a
+link) and changes nothing. A delete of a path that was never read and
+is no file stays a defect of the caller (`ValueError`), as the
+existing test requires.
+
+Tests: `tests/unit/cli/test_racing_swap.py` runs `create`, `apply`,
+`format`, `migrate`, `lock`, and `fetch` through the real entry
+point with `context` or `.processkit` replaced by a link, or removed,
+before a file-system call, optionally put back one to three calls
+later. Per run: nothing new behind the link, exit code not 5, no
+`cli.internal-error`, only codes of `storage.*`, `inheritance.*`,
+`migration.*`, `content-kinds.*`, `ontology.*`, `cli.plan-stale`,
+`cli.io-error`, `cli.upstream-not-fetched`. Default run: 10 sweeps
+with a stride; `slow`: every call (`migrate` every eleventh, `fetch`
+every fifth), 8 cases, link and removal, kept or put back one call
+later. Run once while the change was made, every call: `create`,
+`apply`, `format`, `lock` (kept, and put back after 1, 2, 3, 5,
+and 9 calls), `migrate` (494 calls; kept, and put back after 1 and
+3), `fetch` (481 and 479 calls for the two ancestors; kept, and put
+back after 1), each with
+the link and with the removal. After both changes: no internal
+error. `tests/unit/writes/test_pipeline_delete.py` holds the unit
+test of the planner.
+`tests/unit/adapters/test_adapters.py` holds the unit test of
+`real_path`.
+
+Evidence: `repro/race.py`, `create`, ancestor `context`, 750 runs:
+0 internal errors (the verifier: 2 of 750); outcomes
+`storage.invalid-content-directory` 373, `storage.symlink-escape`
+264, `succeeded` 62, `cli.plan-stale` 32, `cli.plan-stale` with
+`storage.symlink-escape` 18, `storage.write-failed` 1.
+`fetch`: 0 of 390 (before: 15 of 120).
+
+### V1-07: `fetch` leaves private directories behind
+
+Source: `verification-1.md` V1-07.
+
+Change: the run empties its private directory through the descriptor
+it holds and removes it relative to the descriptor of `tmp`
+(`_Run.close`), on every exit: success, failure, time limit,
+interrupt, and an error raised by the consumer of the export. No link
+is followed: a link put in place of the directory stays, and its
+target is not touched. A process that is killed removes nothing.
+Therefore each private directory of `tmp` (`git-*` and `stage-*`) is
+locked with `flock` while its run lives, and `FsUpstreamCache.clean`,
+which `fetch` calls at its start, removes every directory that is
+older than 60 seconds and whose lock is free, besides every entry
+older than one hour as before. A directory of a live run is never
+removed by the new rule; the 60 seconds cover the moment between
+creating a directory and locking it. Where `flock` is not available,
+only the one-hour rule applies.
+
+Tests: `test_git_fetch_pinned.py` (`test_v107_*`: every exit, a
+renamed cache, a link in place of the directory, a killed and a live
+run); `test_fetch_race.py`: SIGINT and SIGTERM delivered to a real
+`processkit fetch` while Git runs.
+
+### V1-08: `spec-freeze` trusts the manifest it checks
+
+Source: `verification-1.md` V1-08; PK-ARCH-013.
+
+Change (`tools/release/gates.py`): besides the digest files, the gate
+compares every frozen version directory with the tree of its tag
+`spec/<slug>/v<N>`: each file by its Git blob ID, files that only one
+side has included. A version counts as frozen when it has a
+`FREEZE.sha256` or a tag, so dropping the digest file does not leave
+the gate. A missing tag fails the gate with the reason and `git fetch
+--tags`. The evidence gains `tags` (version to tagged commit). On
+this repository: 9 versions, 100 files, pass.
+
+Not covered: a tag that is moved in the local repository. Tags are
+the freeze record; who can move them can refreeze.
+
+Tests: `tests/unit/release/test_release_gates.py` (`test_v108_*`);
+`tests/unit/release/test_release_build.py` (`slow`): the attack of
+`attack.sh` builds nothing, a checkout without the tags builds
+nothing.
+
+### V1-09: a false digest in `uv.lock` passes
+
+Source: `verification-1.md` V1-09; PK-SEC-011; PK-SEC-031.
+
+Measured first: the build and the artifact environments already
+install with `--require-hashes`, and `uv` rejects a package whose
+digests are all false, also when they come from the constraints file
+and the file is in its cache. The verifier's false digest passed
+because it belongs to a source distribution that no environment
+installs. Installing cannot check those digests; downloading every
+locked file (459 files, about 830 MB) is not reasonable for a build.
+
+Change: new gate `locked-digests` (`gates.locked_digests`). It asks
+the index of the lock (`https://pypi.org/simple`, JSON form of the
+simple repository API) for the SHA-256 of every file it lists, and
+compares every file of `uv.lock` by name, and every digest of
+`tools/release/build-constraints.txt` and
+`tools/release/tools-requirements.txt`. A differing digest, a file
+the index does not list, and an index that cannot be read each fail
+the gate. It runs in the full build after the source gates and
+before anything is built, so a false digest reaches no bill of
+materials and no export. On this repository: 459 locked files, 635
+requirement digests, 83 projects, about 4 seconds, pass.
+
+`--check-only` does not run it: that mode is documented as source
+gates only and works without the index. `docs/release-build.md`
+needs a row for the gate and a new text for `spec-freeze`; that file
+is not this track's.
+
+Tests: `test_release_gates.py` (`test_v109_*`, a tampered copy of the
+lock against a fake index); `test_release_build.py` (`slow`): the
+verifier's change of the `pyyaml` source distribution digest fails
+`locked-digests` and builds nothing; a constraints file with false
+digests of an installed package creates no environment.
+
+### Observed, not changed
+
+`processkit fetch` in a repository without a lock, interrupted by
+SIGINT or SIGTERM while Git lists the references of its only
+upstream, ends with `inheritance.upstream-unreachable` (reason
+`interrupted`), outcome `failed`, exit 3, not with `cli.interrupted`
+and 130 or 143. Same with the wheel of `c147aa87`. With a lock the
+run is `cancelled`. `core/operations/fetch.py` looks for an interrupt
+only at the start of an upstream and of a commit. The correction
+changes an exit code and is not part of these findings (PK-CLI-029).
+
+### Proof that the contract did not move
+
+- `git diff b4d61ef4..HEAD` is empty for `spec/`, `.standards/`,
+  `tests/golden`, `tests/acceptance`, `roadmap.yaml`,
+  `pyproject.toml`, `uv.lock`, `ontology/`, and `src/processkit/_data`.
+- Changed product files: `adapters/git_fetch.py`,
+  `adapters/upstream_cache_fs.py`, `adapters/fs_local.py`, one
+  condition of `core/writes/plan.py`, and documentation lines of
+  `core/ports.py`. No operation, catalog, schema, or renderer
+  changed; no code was added or removed.
+- Nine `fetch` cases without a race (success, text output, both dry
+  runs, a linked cache, a file in place of a cache directory, a
+  linked `tmp`, an absent source, a missing ref) give byte-identical
+  standard output, standard error, exit code, and file tree with the
+  wheel of `c147aa87` and with this branch.
+- Existing unit tests changed: the command table of the fetch adapter
+  (`test_git_fetch.py`), the reference page test, and the fixture of
+  the release gates (a freeze tag). Every other existing test passes
+  unchanged.
+- A racing swap that ended with `cli.internal-error` (exit 5) now
+  ends with the code of the non-racing case; these are the only
+  outcomes that changed, and the change is the finding.
+- The build record gains the gate `locked-digests` and the member
+  `tags` in the evidence of `spec-freeze`. The record is no frozen
+  contract (`tools/release`).
+- Generated pages: only `docs/reference/inheritance.md` differs.
+
+### For the integration owner
+
+1. An acceptance test that pins the Git command table of `fetch`
+   would fail: there is no `init` call, and `--git-dir`,
+   `core.hooksPath`, and the working directory are descriptor paths.
+2. `docs/release-build.md`: add `locked-digests`, reword
+   `spec-freeze` (tags). `docs/guide/security.md` may name the new
+   containment of the private directory.
+3. A release build now needs the freeze tags in the repository it
+   builds from (`git fetch --tags`) and the package index for the
+   full build.
