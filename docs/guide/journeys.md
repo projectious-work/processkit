@@ -10,6 +10,13 @@ This page gives each one as a task you can repeat, with the output of
 the run for this guide. Environment and conventions:
 [How this guide was verified](README.md#how-this-guide-was-verified).
 
+Prerequisites: the `processkit` command, Git, and a Git identity
+(`git config user.name` and `user.email`). Without an identity every
+`git commit` step below fails with "Author identity unknown" (exit
+code 128); the `processkit` commands do not need it. Journey 3 also
+needs a clone of the processkit repository, because the example it
+copies is not part of the installed package.
+
 A release candidate must pass these journeys from its exact, signed
 artifacts on every supported platform. That has not happened: this
 page records one run of an unsigned wheel on Linux arm64. It is
@@ -146,11 +153,14 @@ sentence to a concept and a field. A live agent session that drafts the
 process was not run for this guide (not verified in this release); the
 steps below replay the stored result.
 
-Copy the example into a repository of its own. It cannot be validated
-in place, because its directory is not the top level of a Git working
-copy (`storage.not-a-working-copy`).
+Copy the example into a repository of its own. The example is a
+directory of the processkit source repository and is not installed
+with the wheel, so run the first command at the top level of a clone.
+It cannot be validated in place, because its directory is not the top
+level of a Git working copy (`storage.not-a-working-copy`).
 
 ```sh
+# at the top level of a clone of the processkit repository
 cp -r examples/ticket-handling ~/ticket-handling
 cd ~/ticket-handling
 git init -b main && git add -A && git commit -m "ticket-handling example"
@@ -183,9 +193,13 @@ error: content-kinds.process-unknown-state: The state accepted is not declared.
   fix: Name a declared state id.
 ```
 
-The exit code is then 1. A ticket stored as content is rejected with
-`ontology.instance-kind`: processkit stores the process, never a
-ticket.
+The exit code is then 1. A ticket stored as content, that is, a file
+of the instance kind `WorkItem` in a content directory, is rejected
+with `ontology.instance-kind`: processkit stores the process, never a
+ticket. A kind that the ontology does not have, such as `Ticket`, is
+reported differently: as a draft (`processkit validate -f -`) it is
+`content-kinds.unknown-kind`, and as a file in the directory of
+another kind it is `storage.location-mismatch`.
 
 Serve the process per state. Level 0 is the summary, level 1 the
 outline, level 2 with `--section` one state in full:
@@ -249,9 +263,69 @@ verified in this release: sources over `https` and `ssh`, and a source
 that needs authentication.
 
 The company repository has one Standard, `api-design` 1.0.0, with the
-rules `API-001` (MUST) and `API-002` (SHOULD). The team repository
-declares the company as its upstream and adds the Standard
-`code-review`:
+rules `API-001` (MUST) and `API-002` (SHOULD):
+
+```sh
+mkdir -p /srv/git/company && cd /srv/git/company
+git init -b main
+processkit init --governing --yes
+mkdir -p context/standards
+```
+
+Write `context/standards/api-design.json`:
+
+```json
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Standard",
+  "metadata": {
+    "name": "api-design"
+  },
+  "spec": {
+    "applicability": {
+      "profiles": ["*"]
+    },
+    "owner": "Platform team",
+    "references": [],
+    "rules": [
+      {"id": "API-001", "level": "MUST", "section": "details", "text": "Version every public API."},
+      {"id": "API-002", "level": "SHOULD", "section": "details", "text": "Document every endpoint with an example."}
+    ],
+    "sections": [
+      {"body": "Use a version segment in the path of every public API.", "id": "details", "title": "Details"}
+    ],
+    "status": "active",
+    "summary": "How public APIs are designed.",
+    "supersedes": [],
+    "title": "API design",
+    "triggers": ["api design"],
+    "version": "1.0.0"
+  }
+}
+```
+
+```sh
+processkit validate
+git add -A && git commit -m "Company standards"
+```
+
+```text
+valid Standard/root/api-design
+outcome: valid
+```
+
+The team repository adds the Standard `code-review` from the template:
+
+```sh
+mkdir -p /srv/git/team && cd /srv/git/team
+git init -b main
+processkit init --governing --yes
+processkit create standard code-review --yes
+```
+
+In `context/standards/code-review.json`, set `spec.title` to
+`Code review`. Then declare the company as the upstream by appending
+the `[[upstream]]` table to `processkit.toml`, so that the file reads:
 
 ```toml
 schema-version = 1
@@ -265,12 +339,20 @@ source = "/srv/git/company"
 ref = "main"
 ```
 
-Until the lock exists, validation fails:
+Commit both changes. Until the lock exists, validation fails with
+exit code 1:
+
+```sh
+git add -A && git commit -m "Team standard, company upstream"
+processkit validate
+```
 
 ```text
 error: inheritance.lock-outdated: processkit.lock does not match the declared upstreams.
   at: processkit.lock
   fix: Run processkit fetch, then processkit lock.
+valid Standard/root/code-review
+outcome: invalid
 ```
 
 Fetch, then lock, in the team repository:
@@ -295,7 +377,7 @@ create processkit.lock
 The project repository declares only the team:
 
 ```sh
-mkdir project && cd project
+mkdir -p /srv/git/project && cd /srv/git/project
 git init -b main
 processkit init --project --yes
 ```
@@ -465,8 +547,27 @@ The served Standard has both rules as MUST
 
 To review upstream changes later, run `processkit fetch`, then
 `processkit lock --update --dry-run`. It prints the change summary and
-writes nothing. After the company published `api-design` 1.1.0 and the
-team updated its lock:
+writes nothing. For this run the company published `api-design` 1.1.0
+(the member `spec.version` of its `api-design.json` changed from
+`1.0.0` to `1.1.0`, nothing else), and the team updated its lock:
+
+```sh
+cd /srv/git/company
+# edit context/standards/api-design.json: "version": "1.1.0"
+processkit validate
+git add -A && git commit -m "api-design 1.1.0"
+
+cd /srv/git/team
+processkit fetch
+processkit lock --update --yes
+git add processkit.lock && git commit -m "Update the company lock"
+
+cd /srv/git/project
+processkit fetch
+processkit lock --update --dry-run
+```
+
+The last command printed, in the project:
 
 ```text
 changed Standard/api-design

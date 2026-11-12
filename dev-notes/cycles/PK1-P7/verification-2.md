@@ -310,3 +310,10 @@ OD-47 (numbers that RFC 8785 cannot hold) or OD-05 (the code for an
 unmerged index entry). Until the owner answers, each is an interim
 reading of the integration owner. Only the wording was corrected;
 nothing else in this record was changed.
+
+Second note, added on 2026-11-12 under finding V1-11 of the PK1-P8
+verification round 1. The header of this report says "the integration
+owner's decisions given for this round" (F-01, F-06, and the others
+named there). They are interim readings of the integration owner,
+recorded for the product owner (OD-05, OD-11, OD-47); none is a
+decision of the product owner. The verifier's text is unchanged.

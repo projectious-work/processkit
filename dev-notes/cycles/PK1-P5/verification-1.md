@@ -507,3 +507,13 @@ Stated in contract terms:
 For the owner (no implementation action until decided): V-08 (does a
 trusted-proxy rejection end the chain?) and V-09 (reserve `system:*`
 identifiers).
+
+## Correction note (PK1-P8)
+
+Added on 2026-11-12 under finding V1-11 of the PK1-P8 verification
+round 1. The verifier's text above is unchanged. Finding V-02 says
+"the owner accepted only N-17 and N-34". The product owner has not
+accepted either residual: both are the open decision OD-40 of
+`dev-notes/cycles/PK1-P8/baseline.md`, section 5. Until the owner
+answers, N-17 and N-34 are residuals that the integration owner
+recorded for the owner, not accepted risk.

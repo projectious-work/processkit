@@ -27,7 +27,7 @@ identity provider is not verified in this release.
 | TLS 1.3 | The server accepts TLS 1.3 only. A TLS 1.2 client gets a handshake alert (`curl --tls-max 1.2`: "tlsv1 alert protocol version"). There is no plain-HTTP listener and no redirect |
 | A server certificate and key | PEM files; the key file must be readable by its owner only (`chmod 600`) |
 | An operator file | TOML, passed with `--config` or `PROCESSKIT_CONFIG`. None of its keys is accepted in `processkit.toml` |
-| At least one authenticator | `oidc`, `x509`, `trusted-proxy`, or `auth.anonymous = true` |
+| At least one authenticator | `oidc`, `x509`, or `trusted-proxy`, listed in `auth.authenticators`. `auth.anonymous = true` is not an authenticator: a configuration without a listed authenticator is refused at start with `access.no-authenticator` (exit code 1) |
 | Access content | Containers, Roles with access rules, and `grants-role` Bindings in the repository ([Authoring](authoring.md#roles-containers-and-bindings-by-hand)); without them every caller sees nothing |
 | Python 3.13 or later | only when `x509` and `trusted-proxy` use different CA bundles (see below) |
 
@@ -159,14 +159,33 @@ revocation-list = "/etc/processkit/pki/client-ca.crl"
 `auth.authenticators` is an ordered chain. All keys with defaults and
 ceilings: [configuration.md](../reference/configuration.md).
 
-The four ways to authenticate:
+The three authenticators, and anonymous access:
 
 | Authenticator | Credential | User and groups |
 |---|---|---|
 | `oidc` | `Authorization: Bearer <JWT>` | the claims `sub` and `groups` (configurable); `exp`, `iss`, and `aud` are required; asymmetric algorithms only; keys from the issuer's discovery document |
 | `x509` | a client certificate that chains to `auth.x509.ca-bundle` | the only subject CN; every subject O |
 | `trusted-proxy` | identity headers (`X-Remote-User`, `X-Remote-Group`) on a connection whose certificate chains to `auth.trusted-proxy.ca-bundle` and whose CN is in `auth.trusted-proxy.allowed-names` | the header values |
-| anonymous (`auth.anonymous = true`) | none | user `system:anonymous`, group `system:unauthenticated` |
+| anonymous access (`auth.anonymous = true`; not an authenticator) | none | user `system:anonymous`, group `system:unauthenticated` |
+
+Anonymous access is no entry of `auth.authenticators` and does not
+replace one. It applies to a request for which every listed
+authenticator abstains, that is, a request without a credential.
+Observed for this page:
+
+- An operator file with `[tls]` and `[auth] anonymous = true` and no
+  `authenticators` key, and the same file with `authenticators = []`:
+
+  ```text
+  error: access.no-authenticator: The shared server needs at least one authenticator in auth.authenticators.
+    fix: List oidc, x509, or trusted-proxy in auth.authenticators of the operator configuration file.
+  ```
+
+  The exit code is 1, and the server does not listen.
+- With `authenticators = ["x509"]`, a request without a client
+  certificate got HTTP 401 (`access.unauthenticated`) while
+  `anonymous` was `false`, and was served (HTTP 200) with
+  `anonymous = true`.
 
 The server fetches the issuer's discovery document and keys over HTTPS
 at start and again for an unknown key ID, at most once per 60 seconds.
@@ -455,7 +474,7 @@ group, or a CN that starts with `system:`.
   infer that a forbidden target of its references exists; the
   generation, cursor staleness, and health change when content changes
   that the caller cannot read. The full list is in
-  [shared-server-security.md](../reference/shared-server-security.md#residual-risks-accepted-or-open-for-the-owner).
+  [shared-server-security.md](../reference/shared-server-security.md#residual-risks-all-open-for-the-owner).
 - The server serves one working copy. There is no multi-repository
   mode and no write operation.
 - Platforms: Linux arm64 only was run. Linux on x86_64 and macOS are

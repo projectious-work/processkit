@@ -171,14 +171,14 @@ until a decision or a correction exists.
 | **An invalid item disappears from context results** and shows only in the health report | open decision | run `processkit validate` before every commit; monitor `processkit:health` or `/healthz` |
 | **Proxy rejection falls through** to the next authenticator; with one CA for proxies and clients, a proxy-CA certificate is a client identity | behavior as built; open decision | separate CAs for proxy and client certificates; the proxy removes identity headers |
 | **`system:` names are not reserved**: an authenticator can assert `system:anonymous` | behavior as built; open decision | do not grant Bindings to `system:` names that you do not control; keep such names out of your identity provider and CA |
-| **Uncommitted access content takes effect at once** on the shared server | as designed (the working copy is served) | serve a checkout that only a reviewed process updates |
+| **Uncommitted access content takes effect at once** on the shared server, and the caller's result does not mark it | behavior as built (the working copy is served); open decision | serve a checkout that only a reviewed process updates |
 | **Residual disclosure on the shared server**: a reader can infer that a forbidden reference target exists; generation, cursor staleness, and health depend on unreadable items | open for the owner | do not rely on the server to hide the existence of items; separate repositories for separate audiences |
 | **Access can depend on Containers, Roles, and Bindings that a caller cannot read**, and a finding of an item a caller may `get` can depend on an item it may only `list`. Otherwise a caller is served from a view of the items it may read, validated among themselves | open for the owner | as above |
 | **Clients that validate tool results reject them** | open decision; a functional limit, not a disclosure | see [MCP setup](mcp-setup.md#known-limitation-clients-that-validate-tool-results) |
-| **The revocation list is read at start** | no reload in v1 | short-lived certificates; restart after a new list |
-| **The issuer's certificate is trusted through the process environment** (`SSL_CERT_FILE`) | interim reading | control the environment of the server process |
-| **TLS 1.3 only** | deviation from the first plan (1.2 and 1.3), because TLS 1.2 resumption would skip client certificate verification | clients must support TLS 1.3 |
-| **Python 3.12 cannot use different CA bundles for `x509` and `trusted-proxy`** | provisional default | Python 3.13 or later for that configuration |
+| **The revocation list is read at start**; one full list per CA | behavior as built, no reload; open decision | short-lived certificates; restart after a new list |
+| **The issuer's certificate is trusted through the process environment** (`SSL_CERT_FILE`) | interim reading; open decision | control the environment of the server process |
+| **TLS 1.3 only** | deviation from the first plan (1.2 and 1.3), because TLS 1.2 resumption would skip client certificate verification; open decision | clients must support TLS 1.3 |
+| **Python 3.12 cannot use different CA bundles for `x509` and `trusted-proxy`** | provisional default; open decision | Python 3.13 or later for that configuration |
 | **Platforms**: only Linux arm64 was run; signals, terminals, and case-insensitive file systems on macOS are not verified | platform matrix pending | treat other platforms as untested |
 | **Git floor 2.47.0**, tested with 2.47.3 only | owner confirmation pending | use 2.47.3 or later |
 

@@ -68,7 +68,14 @@ stated here because the standard asks for it:
 
 ## How this guide was verified
 
-Every command and every output in this guide was run for this guide.
+The commands and outputs of this guide were run for this guide,
+except where a page says otherwise: a part marked "not verified in
+this release", "not provoked for this guide", or "from the reference"
+was not exercised, and the list below names those parts. The setup
+commands of journey 4, the rows on `access.no-authenticator`,
+`cli.option-not-applicable`, and `git-version`, and the Role listing
+in the authoring page were run later, from the source tree of the
+candidate branch (`uv run python -m processkit`), not from the wheel.
 The program was the wheel `processkit-1.0.0b1.dev0-py3-none-any.whl`,
 built by the [release build](../release-build.md) from commit
 `7c54ca34` and installed with `uv tool install`. Each journey ran in a

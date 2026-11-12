@@ -500,3 +500,14 @@ lock") works without `--update`. Limits, kept from earlier readings:
 Tests: `test_verify2_r_01_*` (three variants) and `test_verify2_o_9_*`
 in `tests/unit/cli/test_lock_fetch.py`, with real temporary Git
 repositories.
+
+## Correction note (PK1-P8)
+
+Added on 2026-11-12 under finding V1-11 of the PK1-P8 verification
+round 1. The text above is unchanged. Two phrases read as settled and
+are not: "the decisions of the integration owner on the observations"
+(section "Verification round 1") and "decided by the integration
+owner" (reading "Storing and following are different"). Both name
+interim readings of the integration owner, recorded for the product
+owner as OD-29 and OD-61 of `dev-notes/cycles/PK1-P8/baseline.md`,
+section 5. The product owner has decided neither.

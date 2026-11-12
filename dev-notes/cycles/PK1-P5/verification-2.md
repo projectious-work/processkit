@@ -265,3 +265,14 @@ Residuals and open decisions, each with its risk:
 | V-08 (open) | a proxy that fails to set identity headers is served with its certificate's own access when one CA is in both bundles | reject instead of falling through, or refuse a shared CA |
 | V-09 (open) | a Binding for `system:anonymous` or `system:unauthenticated` also matches authenticated callers that assert those names | reserve the `system:` prefix |
 | E-01, E-02, E-03, provisional defaults | as recorded in `plan-amendments.md` | as recorded |
+
+## Correction note (PK1-P8)
+
+Added on 2026-11-12 under finding V1-11 of the PK1-P8 verification
+round 1. The verifier's text above is unchanged. The table "Residuals
+and open decisions" marks N-17 and N-34 "(accepted)". The product
+owner has not accepted either residual: both are the open decision
+OD-40 of `dev-notes/cycles/PK1-P8/baseline.md`, section 5. The row
+"Relation endpoints judged by the view's kind table (N-19
+consequence)" is open in the same way (OD-90 there). Every row of that
+table waits for the owner.

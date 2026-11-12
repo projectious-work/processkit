@@ -123,7 +123,13 @@ not exist. `validate` and the health resource filter by the access
 set without writing decision records (baseline N-38): they return
 nothing of a stored item.
 
-## Residual risks, accepted or open for the owner
+## Residual risks, all open for the owner
+
+The product owner has accepted none of the residuals below. Every row
+is behavior as built and waits for the owner's decision: to accept it
+for a release, or to change it through the proposed specification
+version. The rows marked OPEN name findings of the independent
+verification; the unmarked rows are open in the same way.
 
 | Residual | Why it remains | Proposed change |
 |---|---|---|

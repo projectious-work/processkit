@@ -130,6 +130,21 @@ valid Role/root/reviewer
 outcome: valid
 ```
 
+In a listing, the `TITLE` column of a Role is always empty:
+
+```sh
+processkit get roles
+```
+
+```text
+NAME      NAMESPACE  KIND  VALID  TITLE
+reviewer  root       Role  valid
+```
+
+The Role schema has no `title` member; a Role with `spec.title` is
+invalid (`ontology.unknown-field`). Whether Roles get a title is an
+open decision.
+
 A Role is a set of responsibilities, not a person and not a model. To
 let the shared server grant read access through it, add access rules
 (kinds and verbs; there is no wildcard and no deny rule):

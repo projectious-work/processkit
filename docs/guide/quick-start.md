@@ -6,7 +6,12 @@
 
 This tutorial goes from an empty Git repository to one validated
 Standard that an MCP client receives over standard input and output.
-It takes about ten minutes. You need the `processkit` command and Git.
+It takes about ten minutes. You need the `processkit` command, Git,
+and a Git identity: the `git commit` steps fail with "Author identity
+unknown" (exit code 128) until `user.name` and `user.email` are set,
+for example with `git config --global user.name "Your Name"` and
+`git config --global user.email "you@example.com"`. The `processkit`
+commands themselves need no identity.
 
 ## 1. Create a governing repository
 

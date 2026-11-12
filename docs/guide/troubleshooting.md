@@ -41,7 +41,7 @@ the text only.
 | `storage.not-a-working-copy` (exit 3) | `processkit.toml` is not at the top level of a Git working copy, for example in a subdirectory of another repository | run `git init` there, or move the content to the top level of a repository. The example under `examples/` must be copied out for this reason |
 | `cli.already-initialized` (exit 4) | `init` in a directory that has `processkit.toml` | edit `processkit.toml` |
 | `sourceCommit` is forty zeros | you run from a source tree, not from a built wheel | expected; see [Install](install.md#run-from-a-source-tree-instead) |
-| `cli.server-extra-missing` (exit 3) | `mcp serve --http` without the extra | install `processkit[server]` |
+| `cli.server-extra-missing` (exit 3; an interim code outside the contract, open decision) | `mcp serve --http` without the extra | install `processkit[server]` |
 | `cli.config-forbidden-key` (exit 1) | a limit or another operator key in `processkit.toml` | move the key to the operator file (`--config`) |
 | `cli.config-invalid-value` (exit 1) | a value outside its range, for example `briefing.budget-bytes` below 4096 | see [configuration.md](../reference/configuration.md) |
 
@@ -65,7 +65,7 @@ the text only.
 | `ontology.duplicate-name` | two items of one kind have the same name, also across namespaces | rename one (known limitation: locations are flat) |
 | `ontology.unresolved-reference` | a typed reference names an item that does not exist | create the item or correct the reference; one diagnostic per use |
 | `ontology.invalid-reference` | a bare name where `Kind/name` is needed, **or** a reference of a kind that the field does not allow | write a typed reference; check the `constraint` for the allowed kinds |
-| `content-kinds.schema-violation ... keyword enum` | a value outside the allowed set; the message does not list the set | open the schema that `constraint` names in `processkit/_data/schemas/` ([Authoring](authoring.md#validate)) |
+| `content-kinds.schema-violation ... keyword enum; allowed values: ...` | a value outside the allowed set. On the command line and over stdio the message lists the set, for example `allowed values: "draft", "active", "deprecated", "superseded".` for `spec.status` of a Standard; a caller of the shared server gets the message without the set | use a listed value; the schema that `constraint` names is in `processkit/_data/schemas/` ([Authoring](authoring.md#validate)) |
 | `ontology.unknown-field` | a member that the schema does not have | remove or rename it |
 | `ontology.instance-kind` | an item of an instance concept such as `WorkItem` | keep instances in the system that owns them |
 | `content-kinds.undeclared-profile` | an item names a profile that `processkit.toml` does not declare | add it to `profiles`, or use a declared one |
@@ -86,8 +86,12 @@ Work through these in order.
    `processkit describe TYPE NAME` shows the triggers.
 4. **Does a profile exclude it?** With `--profile`, an item that
    matched and applies to another profile is listed under `excluded
-   (profile)`. On a server pinned with `--profile`, add `--excluded`
-   (tool argument `excluded`) to list the items outside the pin.
+   (profile)`. A server pinned with `--profile` leaves the items
+   outside the pin out. To list them, the client passes the tool
+   argument `excluded` to `get_context` or `list`; on the command line
+   it is `processkit get context --excluded`. `mcp serve` itself has
+   no such option (`processkit mcp serve --stdio --profile NAME
+   --excluded` ends with `cli.option-not-applicable`, exit code 2).
 5. **Does the task say what you think?** Compare
    `processkit get context --task "the exact text"` with the result of
    the tool. Both use the same operation.
@@ -126,10 +130,11 @@ while the tools keep serving.
 | `inheritance.override-stale` | the upstream item has a newer version than the override states | review the upstream change, then update `version` |
 | `inheritance.override-final-item`, `-final-rule` | the upstream marked the item or rule `final` | the override is not allowed |
 | `inheritance.digest-mismatch` | the cached content of a locked commit has another digest than the lock | `processkit fetch` again; if it stays, the source changed: do not use it before you know why |
-| `inheritance.upstream-unreachable` | the Git source cannot be reached, or a time limit passed | check the source and your Git credentials; processkit adds no credential |
+| `inheritance.upstream-unreachable` | the Git source cannot be reached, or a time limit passed; or the installed Git is older than 2.47.0 (the message then ends with `(git-version)`, and `-o json` reports `evidence.reason: git-version`) | check the source and your Git credentials; processkit adds no credential. For `git-version`, install Git 2.47.0 or later |
 
-The first four rows were observed for this guide; the others come
-from the reference.
+The first four rows and the `git-version` case of the last row (with
+a `git` that reports version 2.39.5; exit code 3) were observed for
+this guide; the others come from the reference.
 
 ## MCP clients
 

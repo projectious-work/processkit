@@ -19,6 +19,11 @@ The shared server (`processkit mcp serve --http`) also needs the
 optional extra `server` (`cryptography`, `h11`, `pyjwt`) and OpenSSL
 through the `ssl` module of Python. It serves TLS 1.3 only.
 
+Open decisions of the product owner, not settled facts: that the
+three packages are an optional extra and not plain dependencies (a
+provisional default), and that TLS 1.2 is refused (a deviation of the
+implementation from its plan).
+
 ## Build the wheel
 
 The release build needs a clean, committed worktree and the network
@@ -172,7 +177,9 @@ error: cli.server-extra-missing: The shared server needs the optional dependenci
   fix: Install the extra: processkit[server].
 ```
 
-The exit code is 3.
+The exit code is 3. `cli.server-extra-missing` is an interim code
+that the frozen CLI contract does not name; whether the contract gains
+it, or the extra becomes a plain dependency, is an open decision.
 
 ## Where the release data is
 

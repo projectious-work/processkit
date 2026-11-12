@@ -886,3 +886,13 @@ returned as it is, and the bounds are the contract's: a CN of 65 or
 401 with `invalid-token`; a three-letter country or a serial number
 that is not positive decides nothing. `subject-not-readable` remains
 only for a certificate the library cannot parse at all.
+
+## Correction note (PK1-P8)
+
+Added on 2026-11-12 under finding V1-11 of the PK1-P8 verification
+round 1. The text above is unchanged. Two phrases read as settled and
+are not: "R-03 as decided" (Python 3.12 and client certificates) is a
+provisional default of the integration owner, open as OD-39; "the
+accepted residual N-17" is a residual recorded for the product owner,
+open as OD-40 (`dev-notes/cycles/PK1-P8/baseline.md`, section 5). The
+product owner has accepted neither.

@@ -5,7 +5,8 @@ Status: in verification. Implemented on the implementation track branch
 `feat/pk1-p2-cli`. Integration loop 1 and independent verification
 round 1 returned findings; both sets are corrected (see the
 implementation log). Open: repeated verification, owner decisions, and
-the roadmap status change, which only the integration owner makes.
+the roadmap status change, which follows the product owner's approval
+in a separate `chore/` pull request (PK1-P8 baseline, A8-12).
 
 ## What exists
 

@@ -270,3 +270,14 @@ Added on 2026-11-12 under PK1-P8 plan review finding 6 (rows 3 and 9 of
 not decided them (OD-61). Until the owner answers, each is an interim
 reading of the integration owner. Only the wording was corrected;
 nothing else in this record was changed.
+
+Second note, added on 2026-11-12 under finding V1-11 of the PK1-P8
+verification round 1. Further phrases of this report read as settled
+and are not: "Conforms to the accepted readings" (item on the lock
+after a digest mismatch), the heading "Owner items and decisions",
+"O-2 implemented as decided", "O-3 implemented as decided", and
+"Decisions (a) to (d)". Each names an interim reading of the
+integration owner. The product owner has decided none of them; they
+are the open rows OD-28 (O-3), OD-30 (O-2), OD-31, OD-61, and OD-63 of
+`dev-notes/cycles/PK1-P8/baseline.md`, section 5. The verifier's text
+is unchanged.
