@@ -108,21 +108,37 @@ def open_snapshot(
     Within a serving request the snapshot of the request is returned,
     so one request sees one generation (invariant I-14)."""
     assert ctx.root is not None
-    if ctx.request is not None and draft is None and fs is None:
-        state = ctx.request.state
+    request = ctx.request
+    view_key = None
+    if request is not None and draft is None and fs is None:
+        state = request.state
         loaded = state.loaded
         blocking = list(loaded.blocking)
-        if not ctx.request.local:
-            # Also a blocked state shows a non-local principal no
-            # finding that names an item or the operator
-            # configuration (delta review DR-02).
-            blocking = blocked_for_remote(blocking, ctx.catalog)
-        return Opened(state.snapshot, blocking, loaded.lock, loaded.upstreams)
+        if request.local:
+            return Opened(
+                state.snapshot, blocking, loaded.lock, loaded.upstreams
+            )
+        # Also a blocked state shows a non-local principal no finding
+        # that names an item or the operator configuration (delta
+        # review DR-02).
+        blocking = blocked_for_remote(blocking, ctx.catalog)
+        if state.snapshot is None:
+            return Opened(None, blocking, loaded.lock, loaded.upstreams)
+        # A non-local principal reads the served state as its access
+        # set sees it: the items it may read, validated among
+        # themselves (verification round 1, V-02 and V-03). One view
+        # per served state and access-set digest.
+        view_key = (state.serial, state.source_digest, request.access.digest)
+        if request.views is not None:
+            known_view = request.views.get(view_key)
+            if known_view is not None:
+                return Opened(
+                    known_view, blocking, loaded.lock, loaded.upstreams
+                )
     reader = fs or ctx.fs
     loader = make_loader(ctx, fs)
     items = loader.load(ctx.project.document_sources)
-    request = ctx.request
-    remote = draft is not None and request is not None and not request.local
+    remote = request is not None and not request.local and fs is None
     # A non-local principal's override draft is resolved against its
     # upstream target only when the principal may ``get`` that target
     # (the inherited item of the draft's own identity); otherwise it
@@ -130,7 +146,7 @@ def open_snapshot(
     # review DR-06).
     stated = (
         overrides.declared(draft.kind, draft.doc)
-        if remote and draft.identified
+        if remote and draft is not None and draft.identified
         else None
     )
     resolved = stated is not None and request.access.may("get", *draft.key)
@@ -172,24 +188,32 @@ def open_snapshot(
             found.diagnostics,
             found.profiles,
         )
+    phantoms: frozenset[tuple[str, str, str]] = frozenset()
+    namespaces: frozenset[str] = frozenset()
     if remote:
-        # A non-local principal's draft is checked against the items
-        # it may ``get`` and nothing else: an unreadable item is no
-        # reference target, no duplicate, no Container, and no
-        # extension for it (access-control@v1 ``validate``; N-19).
-        # The draft joins after the resolution, so it cannot probe an
-        # upstream item through an override either.
+        # A non-local principal sees the items it may read (with
+        # ``get`` or ``list``), validated among themselves: every
+        # rule that judges one item by another runs over these items
+        # only, so no outcome, diagnostic, kind, or count depends on
+        # an item the principal may not read (PK-PROD-011,
+        # PK-ACC-023). A draft is checked against the same items and
+        # joins after the resolution, so it cannot probe an upstream
+        # item through an override either.
         access = request.access
 
         def readable(item: Item) -> bool:
-            return access.may(
-                "get", item.kind or "", item.namespace, item.name or ""
-            )
+            key = (item.kind or "", item.namespace, item.name or "")
+            return access.may("get", *key) or access.may("list", *key)
 
         def same(item: Item) -> bool:
             # The resolved draft replaced or amended the inherited
             # item of its identity; otherwise that item is left out.
-            return not resolved and draft.identified and item.key == draft.key
+            return (
+                draft is not None
+                and not resolved
+                and draft.identified
+                and item.key == draft.key
+            )
 
         kept = [
             item
@@ -199,24 +223,31 @@ def open_snapshot(
             and not same(item)
             and readable(item)
         ]
-        # A namespace is known to the principal when it may get the
-        # Container or an item in it (review F-05, N-32): such a
-        # Container stays, so that the namespace of a readable item
-        # is no unknown one for the draft.
-        namespaces = {item.namespace for item in kept}
-        kept += [
-            item
-            for item in items
-            if item is not draft
-            and item.identified
-            and item.kind == "Container"
-            and item.name in namespaces
-            and not readable(item)
-            and not same(item)
-        ]
+        # Existence only, never a field, of what the principal may
+        # not read: a typed reference of a stored item to a served
+        # item resolves as without access control (residual N-17),
+        # and a Container that holds a readable item is a known
+        # namespace (N-32).
+        shot = request.state.snapshot
+        present = {item.key for item in kept}
+        outside = {
+            item.key
+            for item in (shot.served() if shot is not None else ())
+            if item.key not in present
+        }
+        if draft is not None and draft.identified:
+            outside.discard(draft.key)
+        phantoms = frozenset(outside)
+        namespaces = frozenset(
+            key[2]
+            for key in outside
+            if key[0] == "Container"
+            and any(item.namespace == key[2] for item in kept)
+        )
         items = kept
-        items.append(draft)
-        if stated is not None and not resolved:
+        if draft is not None:
+            items.append(draft)
+        if draft is not None and stated is not None and not resolved:
             outcome = overrides.apply(
                 draft.kind or "",
                 draft.namespace,
@@ -235,10 +266,20 @@ def open_snapshot(
                 )
                 for finding in outcome.findings
             ]
-    validated = make_engine(ctx, profiles).validate(items)
+    validated = make_engine(ctx, profiles).validate(
+        items, phantoms=phantoms, namespaces=namespaces
+    )
+    if remote:
+        # A file that stops itself (wrong location, missing envelope)
+        # is served to nobody and judged no other item; it may carry
+        # an identity the principal reads through another file, so
+        # it is no part of the view.
+        items = [item for item in items if item.draft or not item.stop]
     _attribute(items)
     stored = [item for item in items if not item.draft]
     revision.mark_uncommitted(stored, commit, status, known)
+    # For a non-local principal the revision is that of the items it
+    # may read (verification round 1, V-04).
     rev = revision.revision_object(
         commit, status, stored, (FILE_NAME, LOCK_NAME), known
     )
@@ -256,7 +297,13 @@ def open_snapshot(
         kinds=validated.kinds,
         registry=validated.registry,
         revision=rev,
-        generation=revision.generation(rev, config, lock, stored),
+        # The generation is that of the whole served state for every
+        # caller (frozen formula; recorded residual N-34).
+        generation=(
+            request.state.generation
+            if remote and request.state.generation is not None
+            else revision.generation(rev, config, lock, stored)
+        ),
         containers=validated.containers,
         diagnostics=notices,
         profiles=profiles,
@@ -266,4 +313,6 @@ def open_snapshot(
             if isinstance(entry.get("name"), str)
         ),
     )
+    if view_key is not None and request.views is not None:
+        request.views.put(view_key, snapshot)
     return Opened(snapshot, [], lock_check, fetched_check)

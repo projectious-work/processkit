@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
-from processkit.core.operations.common import decide_candidates, verb_of
+from processkit.core.operations.common import (
+    basic_revision,
+    decide_candidates,
+    is_remote,
+    verb_of,
+)
 from processkit.core.operations.context import Context
+from processkit.core.operations.repository import open_snapshot
 from processkit.core.serving import briefing
 
 BUDGET_KEY = "briefing.budget-bytes"
@@ -40,9 +46,13 @@ def run(ctx: Context) -> str:
             ("Standard",),
             only=lambda item: item.valid and item.spec.get("alwaysOn") is True,
         )
-    text, form = briefing.build(
-        state.snapshot, state.revision, rc.access, rc.pinned, limit
-    )
+    snapshot, revision = state.snapshot, state.revision
+    if is_remote(ctx):
+        # The view of the principal: its items and the revision of
+        # its items (verification round 1, V-02 to V-04).
+        snapshot = open_snapshot(ctx).snapshot
+        revision = snapshot.revision if snapshot else basic_revision(ctx)
+    text, form = briefing.build(snapshot, revision, rc.access, rc.pinned, limit)
     if form == briefing.FALLBACK:
         ctx.log(
             "warning",

@@ -188,10 +188,30 @@ class Served:
     stamps: Mapping[str, Stamp]
     repository: Stamp
     serial: int
+    _candidates: dict[str, Any] = field(
+        default_factory=dict, compare=False, repr=False
+    )
 
     @property
     def snapshot(self) -> Snapshot | None:
         return self.loaded.snapshot
+
+    @property
+    def candidates(self) -> tuple[Any, ...]:
+        """Every identified item of the state, served or not; the
+        same tuple for every request of the state."""
+        snapshot = self.loaded.snapshot
+        if snapshot is None:
+            return ()
+        found = self._candidates.get("items")
+        if found is None:
+            found = tuple(
+                item
+                for item in snapshot.items
+                if item.identified and not item.shadow and not item.draft
+            )
+            self._candidates["items"] = found
+        return found
 
     @property
     def generation(self) -> str | None:

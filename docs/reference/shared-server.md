@@ -134,11 +134,16 @@ client cancels a request by closing its connection. Supported
   only CN is in `auth.trusted-proxy.allowed-names`. The proxy
   must remove identity headers sent by its clients. Header
   values are read as UTF-8.
-- `auth.x509.revocation-list` applies to every client
-  certificate, needs a list for every CA of the bundles, must
-  hold `X509 CRL` blocks and nothing else (a certificate in it
-  would become a trust anchor; the start is refused), and is
-  read at start.
+- `auth.x509.revocation-list` applies to every certificate of
+  a client's chain. It needs a current list for every CA of the
+  bundles and for every intermediate CA that clients send: a
+  chain with a CA without a list is refused. It must hold
+  `X509 CRL` blocks and nothing else (a certificate in it would
+  become a trust anchor; the start is refused), and is read at
+  start.
+- When one CA is in both bundles, a proxy's certificate is also
+  an `x509` credential; the server warns at start
+  (`access.proxy-bundle-shared`). Use separate CAs.
 - Without `x509` and `trusted-proxy` in the chain the server
   requests no client certificate.
 
@@ -151,7 +156,8 @@ Reasons in `access.unauthenticated` records: `no-credential`, `invalid-token`, `
 | `access.decision` | info | always written |
 | `access.impersonation` | info | always written (`auth can-i`) |
 | `access.unauthenticated` | warning | `reason`, `status` |
-| `access.certificate-rejected` | warning | `reason` |
+| `access.certificate-rejected` | warning | `reason`; `cause` where known: `revocation-list-missing`, `revocation-list-expired`, `subject-not-readable` |
+| `access.library-warning` | warning | `category` only, no text |
 | access.principal-limit, access.server-limit | warning | `principal` |
 | security.* rejection codes | warning | `status` |
 | `security.header-timeout` | warning | connection closed |

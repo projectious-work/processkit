@@ -20,7 +20,14 @@ UNRESOLVED = "ontology.unresolved-reference"
 class RelationRules(RuleBase):
     """Resolves typed references and checks Bindings."""
 
-    def _references(self, live, kinds: KindTable, index, containers) -> None:
+    def _references(
+        self,
+        live,
+        kinds: KindTable,
+        index,
+        containers,
+        phantoms: frozenset[tuple[str, str, str]] = frozenset(),
+    ) -> None:
         unscoped = {i.kind for i in kinds.kinds if not i.namespaced}
         for item in live:
             if not item.kind:
@@ -32,8 +39,13 @@ class RelationRules(RuleBase):
                 key = None
                 if ref is not None and kinds.get(ref.kind) is not None:
                     key = target_key(ref, unscoped)
-                    resolved = key in index or (
-                        ref.kind == CONTAINER and ref.name in containers
+                    resolved = (
+                        key in index
+                        or (ref.kind == CONTAINER and ref.name in containers)
+                        # An item that exists outside the items given:
+                        # the reference of a stored item resolves
+                        # (N-17); a draft's does not.
+                        or (key in phantoms and not item.draft)
                     )
                 entry = {"pointer": pointer, "ref": text, "resolved": resolved}
                 target = index.get(key) if resolved and ref else None
