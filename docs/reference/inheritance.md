@@ -48,20 +48,45 @@ format.
 content, and the only one that uses the network. Git is an external
 prerequisite of `fetch` (see `docs/dependencies.md`). Every command
 names a private bare repository with `--git-dir` and runs in a private
-empty directory under `.processkit/upstreams/v1/tmp/`, which is removed
-afterwards. processkit adds no credential; the Git configuration of the
-operating-system user (credential helper, SSH agent) applies.
+empty directory. processkit adds no credential; the Git configuration
+of the operating-system user (credential helper, SSH agent) applies.
 
 | Purpose | Arguments after the fixed prefix |
 |---|---|
 | version probe | `version` |
-| private repository | `init --quiet --bare --template= --object-format=<sha1|sha256> <private>/repo.git` |
 | list references | `ls-remote -- <source> <name>... <name>^{}...` |
 | fetch one commit | `fetch --quiet --no-tags --no-recurse-submodules --no-write-fetch-head --no-auto-maintenance --depth=1 -- <source> <commit>` |
 | fallback | the same without `--depth=1`, with `+refs/heads/*:refs/pk/heads/*` and `+refs/tags/*:refs/pk/tags/*` |
 | confirm the commit | `rev-parse --verify --quiet --end-of-options <commit>^{commit}` |
 | list the tree | `ls-tree -r -z --full-tree --end-of-options <commit>` |
 | read blobs | `cat-file --batch` |
+
+### Private directory
+
+Each run of Git has a directory `git-<random>/` under
+`.processkit/upstreams/v1/tmp/` (mode 0700) with the bare repository
+`repo.git`, an empty `hooks` directory, an empty working directory
+`work`, and the output files of Git. processkit creates all of it
+itself, the bare repository included (no `git init`), and opens every
+directory and file relative to the descriptor of its parent, starting
+at the repository root, without following a link. A component that is
+a link, that is no directory, or that changes during the walk fails
+the upstream with `inheritance.upstream-unreachable`, reason
+`cache-directory`; nothing is created outside the repository.
+
+Git is given the three directories as descriptor paths
+(`/proc/<pid of processkit>/fd/<n>`), so a directory of the path that
+another process replaces while Git runs cannot redirect Git. Where the
+platform has no such paths, Git is started in the opened Git directory
+and names it `.`; Git itself then writes lock files by the absolute
+path of its working directory, so there a component that is replaced
+by a link while Git runs can still redirect those writes. In both
+cases the path from the root to the private directory is walked again
+before and after every Git process, and a run whose directory is no
+longer the one below the root fails with reason `cache-directory`.
+
+The private directory is removed afterwards, relative to the
+descriptor of its parent.
 
 Variables set for every Git process (the caller's environment is
 forwarded otherwise, without the variables that redirect Git to another

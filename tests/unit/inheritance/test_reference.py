@@ -43,6 +43,9 @@ def test_bounds_and_git_settings_of_the_page_are_those_of_the_code() -> None:
     assert lockfile.API_VERSION in text
     for option in git_fetch.FETCH_OPTIONS:
         assert option in text
+    # V1-01: no ``git init``.
+    assert "| private repository |" not in text and "`init " not in text
+    assert "reason `cache-directory`" in text
 
 
 @pytest.mark.req("PK-INH-056")
