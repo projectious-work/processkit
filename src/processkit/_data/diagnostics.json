@@ -602,7 +602,12 @@
       "nextAction": "fix-invocation",
       "owner": "content-kinds@v1",
       "scope": "invocation",
-      "severity": "error"
+      "severity": "error",
+      "variants": {
+        "path-operand": {
+          "fix": "To name a file or a directory, use -f PATH; an operand is a TYPE. Run processkit api-resources to list the kinds."
+        }
+      }
     },
     "content-kinds.unknown-section": {
       "category": "usage",

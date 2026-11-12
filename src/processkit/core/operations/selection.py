@@ -37,6 +37,16 @@ def _declared(ctx: Context, snapshot: Snapshot, relative: str) -> bool:
     )
 
 
+def _path_like(ctx: Context, kind: str, names: Sequence[str]) -> bool:
+    """Whether TYPE and NAME read like a path. No type name and no item
+    name holds a separator or a dot, and the content directory is no
+    kind, so a valid invocation is never taken for one."""
+    content = ctx.project.content_directory.split("/")[0]
+    return kind == content or any(
+        "/" in token or "." in token for token in (kind, *names)
+    )
+
+
 def select_items(
     ctx: Context,
     snapshot: Snapshot,
@@ -50,6 +60,13 @@ def select_items(
     if kind is not None:
         info, problems = resolve_kind(ctx, snapshot, kind)
         if info is None:
+            if _path_like(ctx, kind, names):
+                # ``validate PATH``: the fix names ``-f`` (PK1-P6 F-08).
+                problems = [
+                    ctx.catalog.make(
+                        problems[0].code, kind=kind, variant="path-operand"
+                    )
+                ]
             return [], problems
         scope = namespace or ROOT
         found = [

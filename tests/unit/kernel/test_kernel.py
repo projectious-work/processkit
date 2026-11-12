@@ -232,15 +232,18 @@ def test_a_variant_changes_only_the_message_and_the_fix() -> None:
         for name, variant in entry.get("variants", {}).items():
             seen += 1
             assert set(variant) <= {"message", "fix"}, (code, name)
-            assert "message" in variant, (code, name)
+            assert variant, (code, name)
             plain = catalog().make(code, file="f", path="p").to_json()
             other = (
                 catalog().make(code, file="f", path="p", variant=name).to_json()
             )
-            assert other["message"] != plain["message"]
+            assert (other["message"], other.get("fix")) != (
+                plain["message"],
+                plain.get("fix"),
+            )
             assert set(other) == set(plain), (code, name)
             for key in set(plain) - {"message", "fix"}:
                 assert other[key] == plain[key], (code, name, key)
-    assert seen >= 2
+    assert seen >= 3
     with pytest.raises(KeyError):
         catalog().make("cli.plan-stale", variant="missing")
