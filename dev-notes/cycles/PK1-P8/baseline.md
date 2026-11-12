@@ -197,6 +197,15 @@ OD-61 were found outside the plan amendments; that is an evidence gap
 (section 7) and they are listed so that nothing is decided twice or
 lost.
 
+Revision after the plan review (`plan-review.md`, finding 6 and section
+"Owner decisions missing from the list"; `plan-amendments.md`,
+"Owner-decision list"): the rows OD-54, OD-55, and OD-61 are corrected
+in place, and the rows OD-62 to OD-88 are added in the last two
+subsections. No row of this section is decided. Where an earlier record
+says "owner decision" for a choice of the integration owner, read it as
+an interim reading or a provisional default until the product owner
+answers.
+
 ### `ontology@v1` (2)
 
 | ID | Source | Subject | Interim reading in force | Proposed change |
@@ -304,20 +313,92 @@ lost.
 
 | ID | Specification | Source | Subject | State in force | Proposed change |
 |---|---|---|---|---|---|
-| OD-54 | `access-control@v1`, `security@v1` | P5 dev note "Deviations", implementation log D5-01 to D5-09 | Deviations of the shared server | TLS 1.3 only (resumption cannot be switched off for 1.2); the timing measurement raises the limits; decision records per N-16; idle and header timeouts split; stricter `auth.oidc.audience` check; raised dependency bounds | Owner accepts each; `access-control@v2` and `security@v2` state the protocol version and the timeouts |
-| OD-55 | `access-control@v1` | P5 verification round 1 (`feat/pk1-p5-access`, `8f797c29`) | V-02, V-03 (blocking), V-04: the validation outcome, the kinds, and `revision.uncommitted` of a readable item depend on unreadable items. V-08: a trusted-proxy rejection falls through to `x509`. V-09: a remote principal can assert `system:anonymous` | V-02 to V-04 open; V-08 and V-09 hardened by `62276557` (not merged here) | For V-02 to V-04 the owner chooses a correction or accepts each as a residual next to N-17 and N-34. `access-control@v2`: chain semantics of a proxy rejection; reserve `system:*` |
+| OD-54 | `access-control@v1`, `security@v1` | P5 dev note "Deviations", implementation log D5-01 to D5-09 (each named here after plan review item 8) | Deviations of the shared server | D5-01: TLS 1.3 only (resumption cannot be switched off for 1.2). D5-02: the timing measurement of `filtering.timing.measurement` raises the limits, because 2100 requests of one principal exceed the default of 600 per minute. D5-03: decision records per N-16, against "one record for the first call" of acc/J16. D5-04: `evidence.mode` of `credential_files.on_refusal` is not observable for `mcp serve` (no `-o json`); the message names the mode. D5-05: idle timeout until the first byte, header timeout from it (PK-SEC-025 is satisfied under this reading). D5-06: only `ontology.relation-endpoint` at the pointer of acc/J7. D5-07: see OD-57. D5-08: the readings E-01 to E-03, N-17, N-34 (OD-18, OD-24, OD-37, OD-40). D5-09: stricter `auth.oidc.audience` check (user information, query, and fragment refused). Also: raised lower bounds of two dependencies | Owner accepts each; `access-control@v2` and `security@v2` state the protocol version, the timeouts, the measurement limits, and the observable form of `evidence.mode` |
+| OD-55 | `access-control@v1` | P5 verification round 1 (`feat/pk1-p5-access`, `8f797c29`) | V-02, V-03 (blocking), V-04: the validation outcome, the kinds, and `revision.uncommitted` of a readable item depend on unreadable items. V-08: a trusted-proxy rejection falls through to `x509`. V-09: a remote principal can assert `system:anonymous` | Corrected after plan review item 1; the earlier text ("V-08 and V-09 hardened") was a misstatement. V-02 to V-04: corrected on the merged branch (a remote principal is served from a view of the items it may read); the corrections of verification round 2 are not independently verified again (OD-76). V-08 and V-09: **not hardened**. The restrictive changes of `62276557` contradicted PK-ACC-012, -035, -037, -039 and were withdrawn (`36b73c8b`); the contract behaviour ships: a proxy rejection falls through to the next authenticator, and a remote credential may assert `system:anonymous` or `system:unauthenticated` | The owner decides whether the fall-through and the unreserved prefix ship in a beta as documented residuals with operator mitigations (separate CAs; no Bindings to `system:` names), or whether `access-control@v2` changes them first: reject or refuse a shared CA; reserve `system:*` |
 | OD-56 | `access-control@v1` | P5 dev note "Open for the owner" | Cost of decision records | One record per item and verb (384 records per request on the corpus) dominates; about 110 requests per second with 50 principals | A reduction needs `access-control@v2` |
 | OD-57 | `inheritance@v1` | P5 dev note; implementation log D5-07 | Direct lock entry that the served repository does not declare | Still served under `inheritance.lock-outdated`; never a rule source | `inheritance@v2`: state whether it is served |
 | OD-58 | — (roadmap PK1-P6) | P6 dev note "Dogfooding: not done" | Converting this repository and the standards repository | Not done; four open questions (unreleased build as governance server; F-01 and F-02; order of the two conversions; OD-19) | Owner gives the go-ahead, or splits the dogfooding part out of PK1-P6 (A8-11) |
 | OD-59 | `mcp-context-serving@v1`, `content-kinds@v1`, `ontology@v1`, `repository-storage@v1` | P6 dev note, findings F-01, F-02, F-04 to F-07 | Product behaviour the proof questions | As implemented (plan section 5 separates what WP8-06 improves inside the contract) | F-01: report an invalid item to a session (readings N-09 and N-24 of P3). F-02: a warning for triggers that cannot match, new template text, or stemming. F-04: a command that prints a schema or template. F-05: templates for Role, Container, Binding. F-06: `status.references` per level. F-07: a warning for files outside declared locations |
 | OD-60 | `cli@v1` | P2 verification round 2, R-03 | `plan.inputs[].path` of an `apply -f` source outside the repository | An absolute path, against "Repository-relative path" of the plan schema | Correction (FU-02), or `cli@v2` states how outside sources are bound |
-| OD-61 | `inheritance@v1` | P4 dev note "What remains" | ADR 0003 (the upstream cache stores exported trees) and the contract defects D-01 to D-11 of the P4 implementation log | As implemented | Owner accepts the ADR; `inheritance@v2` for the defects not already in OD-25 to OD-35 |
+| OD-61 | `inheritance@v1` | P4 dev note "What remains"; P4 implementation log "Contract defects and open readings for the owner" (named here after plan review item 9) | ADR 0003 (the upstream cache stores exported trees) and the contract defects D-01 to D-11 | As implemented. Already rows: D-01 (OD-25), D-02 (OD-26), D-03 (OD-27), D-06 (OD-32), D-07 (OD-23), D-09 (OD-33). Not yet rows: D-04, `lock.schema.json` does not constrain `entry.source`; the declaration rules apply and a rejected source makes the lock invalid. D-05, under an outdated lock the direct entries of the lock are resolved (see OD-57). D-08, items of entries below a missing entry count as absent (PK-INH-058). D-10, a ref that is no valid reference name is `inheritance.upstream-missing` with category `environment`, although it is a configuration mistake. D-11 is a defect of the PK1-P3 code, not a contract question: `mcp serve --stdio` sometimes ended with SIGABRT at interpreter shutdown under load | Owner accepts the ADR; `inheritance@v2` states D-04, D-05, D-08, and D-10 |
+
+### Missing from the list, found by the plan review (14)
+
+The plan review lists thirteen items. Three correct existing rows
+(items 1, 8, 9), one is a rewording of earlier records (item 7), and
+the other nine become the fourteen rows OD-62 to OD-75. Every "state in
+force" is behaviour as built or a provisional default of the
+integration owner.
+
+| Review item | Where it is now |
+|---|---|
+| 1, V-08 and V-09 misstated | OD-55, corrected in place |
+| 2, N-38 (DR-05) | OD-62 |
+| 3, P4 decision (d), O-6 | OD-63 |
+| 4, N-01 narrowed | OD-64 |
+| 5, P2 implementation log D-01 to D-05, D-07, D-08 | OD-65 |
+| 6, P3 implementation log D-05 to D-07 | OD-66 |
+| 7, PK1-P7 records that claim owner decisions | Records reworded (`90440b34`; implementation log section 6). OD-05, OD-11, and OD-47 stay pending; none was decided by the owner |
+| 8, D5-01 to D5-09 unnamed | OD-54, each named in place |
+| 9, P4 defects unnamed | OD-61, each named in place |
+| 10, F-02 against the frozen worked example | OD-67 |
+| 11, PK-PROD-013 | OD-68 |
+| 12, PK-COMPAT-002 and the alpha line | OD-69 |
+| 13, M-01 to M-06 | OD-70 to OD-75 |
+
+| ID | Specification | Source | Subject | State in force | Proposed change |
+|---|---|---|---|---|---|
+| OD-62 | `access-control@v1` | P5 implementation log DR-05; P5 baseline N-38; P5 PA "Open for the owner" | An operation declared `verb: none` (`validate`, health) | Its filter writes no decision record. PK-ACC-026 and PK-ACC-053 are partially satisfied under this reading | `access-control@v2`: state it (the P5 log proposes a sentence) |
+| OD-63 | `inheritance@v1`, `security@v1` | P4 verification-2 section 1, decision (d); P4 implementation log O-6 | URL components of a source that start with `-`; a port that is no number | Refused with `cli.config-invalid-value`; user, host, port, and the first path segment are checked | Owner confirms; `inheritance@v2` or `security@v2` states it |
+| OD-64 | `inheritance@v1` | P4 implementation log, "Readings added" | Reading N-01 narrowed | `cli.upstream-not-fetched` is reported only for entries that the resolution asked for | `inheritance@v2`: state it, or fold it into OD-61 |
+| OD-65 | `ontology@v1`, `security@v1`, `cli@v1`, `content-kinds@v1`, `mcp-context-serving@v1` | P2 implementation log, "Contract defects and open readings for the owner", D-01 to D-05, D-07, D-08 | Seven readings that never reached an owner list: two codes on an extra file of a journey step; a Document front-matter key that names an outside path gets no diagnostic; `get WorkItem -A` is `content-kinds.unknown-kind` with exit 2; `schema-version` is omitted from the configuration report; category `validation` for `cli.root-normalized`; the scope of a duplicate gate id is one `from` state; `cursor-stale` when the generation and the access set change together | As implemented and recorded in that log | Each: a statement in the `@v2` of its specification, or an explicit acceptance |
+| OD-66 | `mcp-context-serving@v1` | P3 implementation log, same section, D-05 to D-07 | `revision` in a blocked state with a readable working copy; the `nextAction` values of 21 catalog codes, which are agent proposals; the reason `profile` against `pinned-profile` | As implemented | `mcp-context-serving@v2`; the `nextAction` texts with OD-02 (texts that no specification writes) |
+| OD-67 | `mcp-context-serving@v1`, `content-kinds@v1` | P6 dev note F-02; plan review finding 20 | Specification inconsistency: the frozen worked example uses triggers in sentence form, which never match under `matching.bases.trigger` | The matching rule is implemented literally; the guide warns (`docs/guide/authoring.md`) | Owner chooses: correct the example, add a warning for triggers that cannot match, or change the matching rule (with OD-59) |
+| OD-68 | `docs/v1` PK-PROD-013 | P6 dev note; plan review finding 2, M-07 | processkit's own repositories governed with processkit | Not done. The row is blocked by OD-58 and is not satisfied | Decided together with OD-58 and A8-11 |
+| OD-69 | `v0-migration@v1` PK-COMPAT-002 | Baseline A8-09; plan review finding 13 | Migration statement for the step from `v1.0.0-alpha.5` to the beta | No migration from the alpha line exists, and none was built or tested. The draft release notes state what the records support and mark the statement as open. This clone has the tags `v1.0.0-alpha.1` to `alpha.4` only; `CHANGELOG.md` and `release-notes/v1.0.0-alpha.5.md` name alpha.5 | **Before publication** the owner either has the manual path documented (uninstall the alpha, keep the content, `migrate --from v0` where the content is v0, re-author the rest; with rollback), or records that the alpha line is a separate product for PK-COMPAT-002 |
+| OD-70 | `docs/v1` PK-REL-001 | Plan review M-01 | `sourceCommit` of an artifact built on a release branch is unreachable after the squash merge; "built from an exact annotated tag" against the Git and host standards | The build records the commit and the tree ID. The artifact reports the commit only | Owner confirms that the publisher verifies "tag tree equals recorded tree", and decides whether the artifact also reports the tree ID |
+| OD-71 | `mcp-context-serving@v1` PK-PERF-003 | Plan review M-02 | Load model of the concurrency measurement: closed loop without think time, or a request rate | Not measured by the method in this cycle (OD-56, A8-03) | Owner; `mcp-context-serving@v2` |
+| OD-72 | `security@v1`, `cli@v1` | Plan review M-03 | Which dependency versions the release evidence covers | The locked closure only. `uv tool install` of the wheel resolves the ranges at install time; such versions are untested. The notes say so | Owner accepts, or requires a tested range or pinned dependencies in the wheel |
+| OD-73 | `docs/v1` | Plan review M-04 | Bill of materials of a pure wheel with platform-specific dependencies | Generated from the locked closure for every platform, with all locked files of each component. A choice of the integration owner, recorded for the owner | None unless the owner wants one document per target |
+| OD-74 | — (support policy) | Plan review M-05, finding 12 | Status of v0.x during the v1 beta | v0.x stays the supported default in `README.md`, `SECURITY.md`, and `MAINTENANCE.md`; v1 pages are labelled prerelease | Owner confirms, or states another policy |
+| OD-75 | — (roadmap) | Plan review M-06; A8-06 | Whether a beta is published at all, under which number, and whether with a stated partial platform matrix | PK1-P8 prepares a candidate only. The roadmap has no beta item | Owner; a publication needs a release record |
+
+### Added during PK1-P8 (13)
+
+Sources: PK1-P5 plan amendments, "Open for the owner" and "Closure
+state"; the guide pages written from observed behaviour; the release
+build (WP8-01); the implementation log of WP8-05 and WP8-06, "Items not
+done"; the artifact runs (`artifact-verification.md`).
+
+| ID | Specification | Source | Subject | State in force | Proposed change |
+|---|---|---|---|---|---|
+| OD-76 | `access-control@v1`, `security@v1` | P5 PA, "Closure state" | Independent verification of the shared server | Two rounds, each with a blocking finding; every finding corrected; the corrections of round 2 changed the design again and are **not independently verified**. The integration owner re-ran the verifier's reproduction scripts only, and does not accept the residual risk | Owner authorizes a third verification round (the execution budget allows two), recommended before any beta, or accepts the state in writing |
+| OD-77 | `access-control@v1` | P5 PA, "Open for the owner" (revocation file); P5 verification round 2 | Revocation lists | One full list per CA. A delta list, or two lists of one issuer, refuse the start (`access.file-unusable`). The list is read at start only | `access-control@v2`: state it; decide whether a reload is wanted |
+| OD-78 | `access-control@v1` | P5 PA, "Open for the owner" (residuals) | Residuals beyond N-17 and N-34 (OD-40) | One identity can be defined in several files; "readable" for the principal view means `get` or `list`; access depends on Containers, Roles, and Bindings that the principal cannot read (PK-ACC-021), and a finding of an item a caller may `get` can depend on an item it may only `list` | Owner accepts each as a residual, or `access-control@v2` |
+| OD-79 | `access-control@v1` | P5 PA, "Open for the owner" (view cache bounds) | Bounds of the principal-view cache | 64 views and 200 000 items, fixed in the code; beyond that a view is rebuilt for every request | Operator keys in `access-control@v2`, if wanted |
+| OD-80 | `cli@v1` | P5 PA, "Open for the owner" | `cli.server-extra-missing` | An interim diagnostic code outside the contract, exit 3, reported by `mcp serve --http` of an installation without the extra `server`. Depends on OD-38 | `cli@v2` adds the code, or the extra becomes a plain dependency |
+| OD-81 | `access-control@v1`, `repository-storage@v1` | `docs/guide/shared-server.md`, "Changes take effect at once"; `docs/guide/security.md`; P5 verification V-04 | The uncommitted-grant mark | An uncommitted Role or Binding in the served working copy takes effect at once. The caller's result does not mark it: after the V-04 correction `revision.uncommitted` and the briefing mark cover only the items the caller may read and the two root files, and the caller cannot read the Binding. Write access to the served working copy is therefore the right to grant access, without a trace in the results | Owner accepts with the operator mitigation (serve a checkout that only a reviewed process updates), or `access-control@v2`: serve committed access content only, or mark or log an uncommitted grant |
+| OD-82 | — (security standard) | `tools/release/static-analysis-review.json`; build record, gate `static-analysis` | Triage of the static analysis | The implementation track reviewed and accepted the 2 medium findings (B108, `adapters/upstream_cache_fs.py`: `tmp` is a directory of the upstream cache, not a shared temporary directory). 52 low findings are counted and not triaged one by one (B101 36, B105 7, B110 4, B404 2, B603 3). No high finding. No human reviewed the triage | Owner or a security reviewer confirms the accepted findings and the rule "low is counted only" |
+| OD-83 | `security@v1` PK-SEC-011 | `tools/release/licenses.json`; `docs/dependencies.md` | License allow-list and license review | Allowed: Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, MIT, MIT-0, PSF-2.0. The twelve packages of the locked runtime closure were reviewed by an agent on 2026-11-12 from their metadata. "Reviewed license" of PK-SEC-011 is satisfied by that review only | Owner confirms the allow-list and the review, or names the reviewer |
+| OD-84 | `docs/v1` PK-REL-002 | `docs/release-build.md`, "Allow-lists"; implementation log, note on `fixtures/generated/` | Tests are not in the source distribution | The source distribution holds what builds the package. The unit tests need `spec/`, `ontology/`, `fixtures/`, `examples/`, and `tools/`; a candidate is tested from its artifacts with the suite of the repository at the same commit. A recipient of the source distribution alone cannot run the tests | Owner accepts, or the source distribution carries the tests and what they need |
+| OD-85 | `inheritance@v1` | Implementation log, "Items not done" (`fsck` during `fetch`); plan review finding 18 | A fetched object that fails the consistency check | The contract names no code for it; `errors` gives `fetch` three codes, and `inheritance.digest-mismatch` is for a locked digest only. No change was made | `inheritance@v2`: a code, or another use of an existing one |
+| OD-86 | `ontology@v1` | Implementation log, "Items not done" (H-03); plan review finding 11, M-08 | The code for a well-formed typed reference of a kind that the field does not allow | `ontology.invalid-reference`, whose message names the wrong cause (P6 F-03). Not a text change; to be classified by the PK1-P8 verifier first | Verifier, then owner: `ontology@v2` names the code |
+| OD-87 | `cli@v1` | Implementation log, "Items not done" (FU-03, FU-11, TITLE column) | Three behaviours documented and not changed | FU-03: a signal before the handlers exist ends the process by the signal, without a result (documented in the reference). FU-11: a `SKILL.md` that changes after the last write of a `migrate` run is not refused (with OD-11). `get roles` has an empty TITLE column, because the frozen Role schema has no `title` | Owner accepts each as is, or `cli@v2` and `content-kinds@v2` |
+| OD-88 | `docs/v1` PK-REL-002, `cli@v1` PK-CLI-017 | `artifact-verification.md` | What the artifact run needs beside Git | The acceptance suite needs the program `openssl` on `PATH` for its certificate fixtures; the smoke of the installed program (`version`, `init`, `validate`) runs with Git only. The run used a `PATH` with links to `git` and `openssl` only. The candidate has the development version `1.0.0b1.dev0`; the final version is set by the release commit (A8-07), whose artifacts differ and must be tested again | Owner accepts the mechanism evidence for the beta candidate; the host repeats the run on the final artifacts |
+
+Not owner decisions, but open work of the implementation track that
+the same log lists: FU-07 (needs `tests/unit/server`) and H-04 for a
+remote principal (needs the differential non-disclosure oracle). Both
+were planned "after E0" and are not done.
 
 Totals: 53 decisions from the plan amendments and the P2 closure
 (ontology 2, repository-storage 3, content-kinds 2, cli 6, security 2,
 mcp-context-serving 9, inheritance 11, access-control 5, v0-migration
-10, roadmap and process 3) and 8 recorded elsewhere: 61. PK1-P8 adds its
-own in section 6.
+10, roadmap and process 3), 8 recorded elsewhere, 14 rows for the
+plan-review items (OD-62 to OD-75), and 13 added during PK1-P8 (OD-76
+to OD-88): 88. The ambiguities of PK1-P8 itself are in section 6;
+A8-02, A8-03, A8-06, A8-09, A8-11, A8-13, and A8-14 are owner decisions
+as well.
 
 ## 6. Unresolved ambiguities for PK1-P8 itself
 
