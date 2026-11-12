@@ -1,0 +1,13 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "ChannelSpecification",
+  "metadata": {
+    "annotations": {},
+    "labels": {},
+    "name": "a"
+  },
+  "spec": {
+    "channel": "Standard/example",
+    "title": "example"
+  }
+}

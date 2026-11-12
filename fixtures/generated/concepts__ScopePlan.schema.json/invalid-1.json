@@ -1,0 +1,13 @@
+{
+  "kind": "ScopePlan",
+  "metadata": {
+    "annotations": {},
+    "labels": {},
+    "name": "a"
+  },
+  "spec": {
+    "owner": "example",
+    "scope": "Standard/example",
+    "title": "example"
+  }
+}

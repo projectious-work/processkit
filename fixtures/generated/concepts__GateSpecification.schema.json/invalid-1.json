@@ -1,0 +1,15 @@
+{
+  "kind": "GateSpecification",
+  "metadata": {
+    "annotations": {},
+    "labels": {},
+    "name": "a"
+  },
+  "spec": {
+    "gate": "Standard/example",
+    "guard": {
+      "condition": "example"
+    },
+    "title": "example"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "kind": "Gate",
+  "metadata": {
+    "annotations": {},
+    "labels": {},
+    "name": "a"
+  },
+  "spec": {
+    "guard": {
+      "condition": "example"
+    },
+    "title": "example"
+  }
+}

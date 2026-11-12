@@ -1,0 +1,12 @@
+{
+  "kind": "Resource",
+  "metadata": {
+    "annotations": {},
+    "labels": {},
+    "name": "a"
+  },
+  "spec": {
+    "owner": "example",
+    "title": "example"
+  }
+}

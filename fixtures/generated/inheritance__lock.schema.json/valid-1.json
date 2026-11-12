@@ -1,0 +1,5 @@
+{
+  "apiVersion": "lock.processkit.projectious.work/v1",
+  "kind": "Lock",
+  "upstreams": []
+}

@@ -1,0 +1,16 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Roadmap",
+  "metadata": {
+    "annotations": {},
+    "labels": {},
+    "name": "a"
+  },
+  "spec": {
+    "owner": "example",
+    "plans": [
+      "Standard/example"
+    ],
+    "title": "example"
+  }
+}

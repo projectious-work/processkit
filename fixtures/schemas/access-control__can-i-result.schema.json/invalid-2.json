@@ -1,0 +1,20 @@
+{
+  "decision": "deny",
+  "principal": {
+    "user": "alice@example.invalid",
+    "groups": [
+      "reviewers"
+    ]
+  },
+  "request": {
+    "verb": "get",
+    "kind": "Standard",
+    "namespace": "root",
+    "name": "example-rule"
+  },
+  "grantedBy": {
+    "binding": "Binding/reviewers-read",
+    "role": "Role/reader",
+    "rule": 0
+  }
+}

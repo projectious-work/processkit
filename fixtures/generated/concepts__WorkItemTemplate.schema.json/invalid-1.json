@@ -1,0 +1,18 @@
+{
+  "kind": "WorkItemTemplate",
+  "metadata": {
+    "annotations": {},
+    "labels": {},
+    "name": "a"
+  },
+  "spec": {
+    "stateMachine": {
+      "initial": "example",
+      "states": [
+        "example"
+      ]
+    },
+    "title": "example",
+    "workItemType": "example"
+  }
+}

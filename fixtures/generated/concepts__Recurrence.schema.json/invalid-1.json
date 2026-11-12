@@ -1,0 +1,12 @@
+{
+  "kind": "Recurrence",
+  "metadata": {
+    "annotations": {},
+    "labels": {},
+    "name": "a"
+  },
+  "spec": {
+    "rule": "example",
+    "title": "example"
+  }
+}
