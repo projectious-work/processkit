@@ -137,6 +137,30 @@ def _copy(
     return entries
 
 
+def _below_kept(
+    env: service.Env,
+    cache: UpstreamCache,
+    kept: LockEntry,
+    current: Lock,
+    out: Planned,
+) -> list[LockEntry]:
+    """The transitive entries of a kept entry: taken from the lock at
+    that upstream's locked commit (PK-INH-041), so that a plain
+    ``lock`` repairs entries below it that contradict that lock. When
+    the commit or a usable own lock is not in the cache, the entries
+    stay as they are: a kept entry needs no cached data (N-09)."""
+    prefix = kept.name + "/"
+    as_they_are = [e for e in current.entries if e.name.startswith(prefix)]
+    record = service.usable(cache, kept)
+    if record is None:
+        return as_they_are
+    _, own, problem, _ = service.inspect(env, cache, record)
+    if problem is not None:
+        return as_they_are
+    out.inputs += cache.paths(kept.source, kept.commit)
+    return [e.renamed(prefix + e.name) for e in (own.entries if own else ())]
+
+
 def new_lock(
     env: service.Env,
     cache: UpstreamCache,
@@ -160,6 +184,7 @@ def new_lock(
             prefix = decl.name + "/"
             group = [kept]
             group += [e for e in current.entries if e.name.startswith(prefix)]
+            before = len(out.diagnostics)
             for entry in group:
                 # PK-INH-004, PK-INH-037: a cached commit that does not
                 # match its locked digest fails the run, also when
@@ -170,6 +195,8 @@ def new_lock(
                     out.diagnostics.append(
                         _mismatch(env, entry.name, entry.digest, stored.digest)
                     )
+            if len(out.diagnostics) == before:
+                group = [kept, *_below_kept(env, cache, kept, current, out)]
             entries += group
             continue
         entries += _resolve(env, cache, decl, out)

@@ -50,6 +50,10 @@ from processkit.core.writes.plan import build_plan
 
 COMMAND = "fetch"
 CACHE = "cache-directory"
+CACHE_FIX = (
+    "Make .processkit and the directories below it real directories "
+    "inside the repository (remove the link), then run processkit fetch."
+)
 
 
 def _by_name(entry: LockEntry) -> str:
@@ -127,6 +131,10 @@ class _Fetch:
                 {"reason": reason},
                 reason=reason,
             )
+            if reason == CACHE:
+                # The source was never contacted: the fix is about
+                # the local cache directory, not the network.
+                self.found[-1] = replace(self.found[-1], fix=CACHE_FIX)
 
     def check_interrupt(self) -> None:
         signal = self.ctx.interrupt.requested()
@@ -410,6 +418,15 @@ class _Fetch:
             first.append((entry.name, need))
         for name, need in sorted(first, key=lambda pair: pair[0]):
             self.expand(name, need, serving)
+        # PK-INH-036: every commit that the serving lock names is
+        # stored, each verified against the serving lock's digest for
+        # its entry, also below an entry that failed. Storing is not
+        # following: such a commit is not expanded, and reads use it
+        # only where the repository on its path declares it.
+        for entry in serving.entries:
+            self.needs.add(entry.source, entry.commit, entry.name, entry.digest)
+        for need in self.needs.pending():
+            self.obtain(need)
         self.finish()
         if self.writes and self.unusable is None:
             for decl in declared:

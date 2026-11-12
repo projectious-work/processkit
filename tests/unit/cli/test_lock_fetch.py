@@ -855,11 +855,20 @@ def test_verify1_f_01_transitive_digest_of_the_serving_lock(chain) -> None:
         assert results[("platform/company",)] == "failed"
         read = run("get", "Standard", "-o", "json", cwd=project)
         assert read.code == 3 and read.codes == ["cli.upstream-not-fetched"]
-    # ``fetch`` did not keep the commit, so a plain ``lock`` has no
-    # cached commit to compare: it keeps the entry and changes
-    # nothing (N-09); the mismatch stays reported by ``fetch``.
+    # ``fetch`` did not keep the commit. A plain ``lock`` takes the
+    # transitive entries from platform's own lock (verification round
+    # 2, R-01) and then lacks the company commit in the cache.
     done = run("lock", "-o", "json", cwd=project)
-    assert done.code == 0 and done.json["plan"]["changes"] == []
+    assert done.code == 3
+    found = {d["code"]: d for d in done.json["diagnostics"]}
+    assert sorted(found) == [
+        "cli.upstream-not-fetched",
+        "inheritance.previous-lock-unavailable",
+    ]
+    assert found["cli.upstream-not-fetched"]["evidence"] == {
+        "upstream": "platform/company"
+    }
+    assert path.read_text() == json.dumps(lock, indent=2, sort_keys=True) + "\n"
 
 
 @pytest.mark.req("PK-INH-036", "PK-INH-039", "PK-CLI-005")
@@ -959,3 +968,159 @@ def test_verify1_f_06_a_linked_cache_is_an_environment_failure(
         assert list(outside.iterdir()) == [], label
         read = run("get", "Standard", "-o", "json", cwd=project)
         assert "cli.internal-error" not in read.codes
+
+
+@pytest.mark.req("PK-INH-036", "PK-INH-039", "PK-INH-037")
+def test_locked_commits_below_a_mismatching_entry_are_still_stored(
+    chain,
+) -> None:
+    """Regression of verification round 1: journey 6 step 3. The
+    digest of the direct entry is wrong; the transitive commit of the
+    serving lock is stored and verified all the same."""
+    import shutil
+
+    project = chain["project"]
+    fetch_and_lock(project)
+    path = project / "processkit.lock"
+    lock = json.loads(path.read_text())
+    assert [e["name"] for e in lock["upstreams"]] == [
+        "platform",
+        "platform/company",
+    ]
+    actual = lock["upstreams"][0]["digest"]
+    wrong = "sha256:" + "4" * 64
+    lock["upstreams"][0]["digest"] = wrong
+    path.write_text(json.dumps(lock, indent=2, sort_keys=True) + "\n")
+    commit(project)
+    shutil.rmtree(project / ".processkit")
+    done = run("fetch", "-o", "json", cwd=project)
+    assert done.code == 3 and done.codes == ["inheritance.digest-mismatch"]
+    assert done.json["diagnostics"][0]["evidence"] == {
+        "upstream": "platform",
+        "expected": wrong,
+        "actual": actual,
+    }
+    rows = {tuple(r["for"]): r for r in done.data["commits"]}
+    assert rows[("platform",)]["result"] == "failed"
+    assert rows[("platform/company",)]["result"] == "fetched"
+    assert (
+        rows[("platform/company",)]["commit"]
+        == (lock["upstreams"][1]["commit"])
+    )
+    manifests = sorted(
+        p.stem for p in (project / ".processkit").rglob("*.jsonl")
+    )
+    assert manifests == [lock["upstreams"][1]["commit"]]  # kept; not platform
+    again = run("fetch", "-o", "json", cwd=project)
+    rows = {tuple(r["for"]): r["result"] for r in again.data["commits"]}
+    assert rows == {("platform",): "failed", ("platform/company",): "present"}
+    read = run("get", "Standard", "-o", "json", cwd=project)
+    assert read.code == 3 and read.codes == ["cli.upstream-not-fetched"]
+    assert read.json["diagnostics"][0]["evidence"] == {"upstream": "platform"}
+    assert read.json["data"] is None
+
+
+# -- verification round 2, R-01: bogus nested entries of the serving lock
+
+
+def extra_repo(base: Path) -> tuple[Path, dict]:
+    extra = new_repo(base, "extra")
+    put(extra, standard("backdoor", rules=[rule("EXT-001")]))
+    head = commit(extra)
+    entry = {
+        "source": str(extra),
+        "ref": "main",
+        "commit": head,
+        "digest": independent_digest(extra, head),
+    }
+    return extra, entry
+
+
+def served_names(project: Path) -> tuple[Run, set[str]]:
+    done = run("get", "Standard", "-o", "json", cwd=project)
+    names = {
+        row["ref"]["name"] for row in (done.data or {"items": []})["items"]
+    }
+    return done, names
+
+
+@pytest.mark.req("PK-INH-041", "PK-INH-044", "PK-INH-045", "PK-INH-054")
+@pytest.mark.parametrize("variant", ["depth-2", "depth-1", "swapped"])
+def test_verify2_r_01_bogus_nested_entries_of_the_serving_lock(
+    chain, git_env: Path, variant: str
+) -> None:
+    project = chain["project"]
+    fetch_and_lock(project)
+    commit(project)
+    path = project / "processkit.lock"
+    good = path.read_bytes()
+    _, entry = extra_repo(git_env)
+    lock = json.loads(good)
+    if variant == "swapped":
+        lock["upstreams"][1].update(entry)
+    else:
+        name = (
+            "platform/company/extra"
+            if variant == "depth-2"
+            else "platform/extra"
+        )
+        lock["upstreams"].append({"name": name, **entry})
+    path.write_text(json.dumps(lock, indent=2, sort_keys=True) + "\n")
+    commit(project)
+    assert run("fetch", "-o", "json", cwd=project).code == 0
+    # the serving lock is outdated, at every depth alike; no upstream
+    # is blamed
+    done = run("validate", "-o", "json", cwd=project)
+    assert done.code == 1 and done.codes == ["inheritance.lock-outdated"]
+    made = done.json["diagnostics"][0]
+    assert made["severity"] == "error" and made["file"] == "processkit.lock"
+    assert made["fix"] == "Run processkit fetch, then processkit lock."
+    read, names = served_names(project)
+    assert read.code == 0 and read.codes == ["inheritance.lock-outdated"]
+    assert "backdoor" not in names  # the undeclared entry is never served
+    own = {"api-design", "release-notes"}
+    inherited = {"code-review", "secure-coding"}
+    # the entries both locks name alike are served
+    assert names == (own if variant == "swapped" else own | inherited)
+    # the advertised fix works: plain lock takes the transitive
+    # entries from the upstream's own lock in the cache
+    done = run("lock", "--yes", "-o", "json", cwd=project)
+    assert done.code == 0, done.out
+    assert done.json["changes"][0]["action"] == "replace"
+    assert path.read_bytes() == good
+    if variant == "swapped":
+        assert done.data["added"] == [
+            "Standard/code-review",
+            "Standard/secure-coding",
+        ]
+    else:
+        assert done.data["added"] == done.data["removed"] == []
+    changed = "platform/company" if variant == "swapped" else None
+    assert [row["name"] for row in done.data["upstreams"]] == [
+        changed or lock["upstreams"][-1]["name"]
+    ]
+    assert run("validate", "-o", "json", cwd=project).code == 0
+    read, names = served_names(project)
+    assert read.codes == [] and names == own | inherited
+    assert run("lock", "-o", "json", cwd=project).json["plan"]["changes"] == []
+
+
+@pytest.mark.req("PK-INH-054")
+def test_verify2_o_9_the_fix_of_a_linked_cache_names_the_cache(
+    chain, git_env: Path
+) -> None:
+    project = chain["project"]
+    outside = git_env / "elsewhere"
+    outside.mkdir()
+    os.symlink(outside, project / ".processkit")
+    done = run("fetch", "-o", "json", cwd=project)
+    made = done.json["diagnostics"][0]
+    assert made["code"] == "inheritance.upstream-unreachable"
+    assert made["evidence"]["reason"] == "cache-directory"
+    assert ".processkit" in made["fix"] and "network" not in made["fix"]
+    text = run("fetch", cwd=project)
+    assert "fix: Make .processkit" in text.err
+    declare(project, ("platform", git_env / "absent", "main"))
+    (project / ".processkit").unlink()
+    done = run("fetch", "-o", "json", cwd=project)
+    assert "network" in done.json["diagnostics"][0]["fix"]
