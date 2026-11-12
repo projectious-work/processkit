@@ -8,24 +8,55 @@ standards in `.standards/`, and measurements in this development
 container (section 4). Companion files:
 [`conformance-matrix.md`](conformance-matrix.md), [`plan.md`](plan.md).
 
-Bottom line: the beta is not possible yet. Four things stand between
-this branch and a beta candidate, in this order:
+This record was written at `aea413e8`, before any PK1-P8 work. It was
+refreshed on 2026-11-12 after verification round 1
+(`verification-1.md`, findings V1-12 and V1-13): statements about the
+state of the branch give the state now and, where it matters, the
+state at the baseline. Sections 4.1 and 4.3 are measurements of the
+baseline day and are left as they were.
 
-1. PK1-P5 is not closed. Its verification round 1 found three blocking
-   findings; the report and one fix exist on other branches and are not
-   merged here (section 6, A8-01).
-2. 61 owner decisions are pending (section 5). OD-19 blocks release
-   journey 5 for validating clients; the signing requirement has its
-   own open decision (A8-02).
-3. The container work of `plan.md` (release build, artifact run,
-   measurements, hardening, documentation).
+Bottom line: "beta candidate ready" (section 3) is not reached.
+Verification round 1 says so, and these things stand between this
+branch and a beta candidate:
+
+1. PK1-P5 is corrected, not independently re-verified. Both
+   verification reports of PK1-P5 and every correction are on this
+   branch since the entry gate E0 (`8f797c29`, `62276557`, `36b73c8b`,
+   `e1129628`, `627c444f`, `7437460f` are ancestors). Each of the two
+   rounds found a blocking defect; all findings were corrected; the
+   corrections of round 2 were not verified again. A third round needs
+   the owner's authorization (OD-76). At the baseline the state was:
+   round 1 only, the report and one fix on other branches.
+2. Findings of PK1-P8 verification round 1. With the implementation
+   track, on its own branch: V1-01 (major, `fetch` writes through a
+   swapped ancestor directory) and V1-06 to V1-09 (minor). Corrected on
+   this branch and waiting for verification round 2: the conformance
+   matrix (V1-B1), the guide and the release notes (V1-03, V1-04,
+   V1-10, V1-11), the owner list and the records (V1-12, V1-13), and
+   the dev note with the roadmap links (V1-05).
+3. 94 owner decisions are pending (section 5), and ten ambiguities of
+   section 6 are the owner's as well. Five of them gate any
+   publication: a third verification round of PK1-P5 (OD-76), signing
+   (A8-02), the output schema that validating MCP clients reject
+   (OD-19, release journey 5), publishing with a partial platform
+   matrix (OD-75, A8-06), and the load model of the performance
+   objective (OD-71). At the baseline the list had 61 rows.
 4. Host and owner work that the container cannot do (section 4.2).
 
-One measured warning for the owner now: on this host the shared server
-answers 50 concurrent principals with a median of about 0.4 s per
-`get_context` (smoke run, section 4.1). The cached objective of
-PK-PERF-003 is 50 ms. The PK1-P5 dev note attributes the cost to the
-decision records (OD-56); this cycle did not check that cause.
+Done in the container since the baseline: the release build, the
+artifact runs on Linux arm64 for CPython 3.12 to 3.14, the performance
+measurement, the hardening and follow-ups, the user documentation, the
+draft release notes, and the host handover. The artifact runs must be
+repeated on the final candidate (`artifact-verification.md`).
+
+Measured for the owner (`performance.md`; the smoke run of section 4.1
+is superseded): by the method of the specification, on the development
+host and not on the reference host, the shared server answers 50
+principals in a closed loop without think time with a cached p95 of
+469 ms; the objective of PK-PERF-003 is 50 ms. With one call per
+principal per second the cached p95 is 24 ms. The cause is one
+interpreter on one CPU with about 8 ms per request, of which the
+decision records are the largest part (OD-56, OD-71).
 
 ## 1. Frozen specification versions
 
@@ -47,9 +78,12 @@ All nine versions are frozen (#212, tags `spec/<slug>/v1`); each has a
 
 The count was extracted by script (a list item that starts with
 `- **PK-<AREA>-<NNN>:**`, HTML comments removed first); every ID is
-unique across the nine files. `docs/v1` adds 19 non-normative IDs that
+unique across the nine files. `docs/v1` adds 22 non-normative IDs that
 this cycle also traces: PK-ARCH-001, -002, -010 to -015 (8), PK-TEST-001
-to -008 (8), PK-REL-001 to -003 (3). The matrix has 493 rows.
+to -008 (8), PK-REL-001 to -003 (3), and PK-PROD-002, -013, -024 (3,
+added by plan-review finding 2). The matrix has 496 rows. At the
+baseline it had 493; the numbers 493 in sections 2 and 3 below are
+read as 496.
 
 ## 2. Scope of PK1-P8 against PK1-P9 and PK1-P10
 
@@ -484,47 +518,60 @@ A8-02, and A8-11 are stop conditions for the parts they name.
 
 | ID | Ambiguity | Reading used by the plan | Who decides |
 |---|---|---|---|
-| A8-01 | PK1-P5 is not closed. `feat/pk1-p5-access` has `8f797c29` (verification round 1: three blocking findings V-01 to V-03, eight minor) and `feat/pk1-p5-access-impl` has `62276557` (fix for V-01, V-06 to V-09); neither is an ancestor of `feat/pk1-p8-beta`. Round 2 has not run. The cycle directory of PK1-P5 here has no verification report | WP8-00 closes PK1-P5 first. The matrix uses round 1 for the PK1-P5 rows and marks them | Integration owner; owner for V-02 to V-04 (OD-55) |
+| A8-01 | PK1-P5 is not closed. State at the baseline: `feat/pk1-p5-access` had `8f797c29` (verification round 1: three blocking findings V-01 to V-03, eight minor) and `feat/pk1-p5-access-impl` had `62276557` (fix for V-01, V-06 to V-09); neither was an ancestor of `feat/pk1-p8-beta`, round 2 had not run, and the cycle directory of PK1-P5 here had no verification report. **State now:** both branches are merged (entry gate E0, plan amendment F1); `verification-1.md` and `verification-2.md` of PK1-P5 are on this branch; round 2 ended "not passed" with one blocking and one major finding; every finding is corrected; the corrections of round 2 are not independently verified | At the baseline: WP8-00 closes PK1-P5 first. Replaced by plan amendment F1: PK1-P5 closed in its own cycle and PK1-P8 owns no PK1-P5 row. The matrix uses round 2 and the closure state for the PK1-P5 rows and marks each "closure not independently verified (OD-76)" | Owner: a third verification round or written acceptance (OD-76); V-08 and V-09 (OD-55) |
 | A8-02 | Signing. `security@v1` `release_signing` requires Sigstore keyless bundles signed by `.github/workflows/release.yml@refs/tags/v<version>`. The repository has no workflow; `MAINTENANCE.md` says GitHub Actions are not used; the existing material is a local Ed25519 key; the host standard puts signing on the human-controlled host | PK1-P8 signs nothing. PK-SEC-010 and -030 stay open until the owner introduces the workflow or changes `security@v2`. No signed beta before that | Owner |
 | A8-03 | Reference host. `performance.method.host` is a GitHub-hosted runner (ubuntu-24.04, x86_64, 4 vCPU, 16 GiB, CPython 3.12). Same conflict as A8-02; this container is aarch64 with 8 CPUs and 9 GiB | WP8-03 measures here and records the host; PK-PERF-004 stays open for PK1-P9 | Owner |
 | A8-04 | CPython 3.14. The pinned `uv` 0.7.22 offers only 3.14.0b4 | Evidence for PK-CLI-045 needs a final 3.14.x. WP8-02 obtains it with a newer `uv` used only to install the interpreter, and records both versions; a run on 3.14.0b4 is not evidence | Integration owner |
 | A8-05 | PK-CLI-047 and a pure wheel. `py3-none-any` installs on Windows | "No release artifacts for Windows" means no Windows-specific artifact, no Windows test, and no support claim; the notes say so. The build gate checks that only the wheel and the source distribution exist | Owner, if he wants the program to refuse to start on Windows (a behaviour change) |
 | A8-06 | Is a beta "a release" for PK-CLI-018 and PK-SEC-030? Both say "every release" | Yes. A published beta needs the full platform matrix and signatures. The container reaches "beta candidate ready" only (section 3) | Owner may accept a beta with a stated partial matrix; that needs a recorded exception |
 | A8-07 | Where the version changes. The package is `1.0.0b1.dev0`; the Git standard puts the version and the final changelog entry into the one commit of `release/v1.0.0-beta.1` | PK1-P8 keeps `1.0.0b1.dev0`, writes `release-notes/v1.0.0-beta.1.md` and the `Unreleased` changelog section as drafts; the release commit finalizes both | Integration owner |
-| A8-08 | Feature freeze against 61 open decisions, many of which propose `@v2` | The freeze covers features. A decision that changes behaviour after the freeze creates a `@v2` version through the small-change path or a cycle and a new beta number | Owner |
+| A8-08 | Feature freeze against 94 open decisions (61 at the baseline), many of which propose `@v2` | The freeze covers features. A decision that changes behaviour after the freeze creates a `@v2` version through the small-change path or a cycle and a new beta number | Owner |
 | A8-09 | "Previous release" for PK-COMPAT-002, -004, -005. The last published prerelease, `v1.0.0-alpha.5` (per `CHANGELOG.md`; this clone has tags up to alpha.4), is another product (entity API v2, installer, gateway) | The notes declare the five contracts new at version 1, state under `Breaking changes` that nothing of the alpha line carries over, and name `processkit migrate --from v0` as the only migration. Whether alpha installs can be migrated is not specified | Owner |
 | A8-10 | Message texts. WP8-06 changes message and fix texts of diagnostics. The specifications fix codes and conditions, not texts (`ontology/source/diagnostics.json` is release data); the acceptance track may still pin a text | Texts are not contract. The integration owner runs the acceptance suite after WP8-06 and classifies failures (cycle §6) | Integration owner |
 | A8-11 | PK1-P6 cannot become `done`: its dogfooding half is not done, and PK1-P7 and PK1-P8 depend on it in `roadmap.yaml` | The owner splits the dogfooding into its own roadmap item, or gives the go-ahead (OD-58). PK1-P8 does not convert any repository | Owner |
-| A8-12 | Roadmap state. Every item PK1-P1 to PK1-P10 is `planned`; nothing of v1 is merged to `main` (`ee2efce4`, 135 commits behind this branch); PK1-P5 and PK1-P6 have no `devNote` link | WP8-08 adds the links. Statuses change in separate `chore/` pull requests after the merge, by the owner's approval | Owner |
+| A8-12 | Roadmap state. Every item PK1-P1 to PK1-P10 is `planned`; nothing of v1 is merged to `main` (`ee2efce4`, 135 commits behind this branch at the baseline). At the baseline PK1-P5 and PK1-P6 had no `devNote` link; PK1-P5 has one since E0, and PK1-P6 and PK1-P8 get theirs with the dev note of PK1-P8 | WP8-08 adds the links and changes no status. Statuses change in separate `chore/` pull requests after the merge, by the owner's approval | Owner |
 | A8-13 | Remnants of v0 and the alpha line in the repository of the v1 package: `src/context/`, `installer/`, most of `scripts/`, the old `tests/` directories, `archive/` | WP8-01 limits the source distribution to what builds and tests the package. Removing the remnants from `main` is a separate `chore/` decision; `lts/v0` keeps the v0 line | Owner |
 | A8-14 | `docs-site/` describes the alpha product and is published under `/v1.x/` | WP8-07 writes the v1 user documentation under `docs/` (Markdown, from observed behaviour) and marks the site content as not describing this release; moving the pages into the site and deploying it is host and owner work | Owner |
 | A8-15 | Does every acceptance test use the harness command? One file below `tests/acceptance/inheritance/` matches `-m processkit` or an import (not read, information barrier) | Settled by measurement for this commit: the whole suite passed against the installed wheel from a runner environment without `processkit` (section 4.1). WP8-09 keeps the check | Acceptance track |
 
 ## 7. Evidence gaps in the cycle records
 
-1. PK1-P5: no verification report on this branch (A8-01); its plan
-   amendments have no section "Readings and decisions added during
-   integration and verification", so OD-54 to OD-56 are only in the dev
-   note, the implementation log, and the unmerged report.
+1. PK1-P5: at the baseline no verification report was on this branch
+   (A8-01). Both reports are on it now. The plan amendments of PK1-P5
+   gained the sections "Verification, corrections, and closure state"
+   and "Open for the owner"; OD-54 (D5-01 to D5-09) and OD-56 are still
+   recorded only in the dev note and the implementation log. Open
+   gap: the corrections of round 2 have no independent verification
+   (OD-76).
 2. PK1-P6 has no cycle directory. Its dev note is the only record; the
    phase was a proof without a plan review or an independent
    verification.
-3. PK1-P2: the second half of R-03 (OD-60) has no closure entry. The
-   two major findings of round 2 were re-checked by the integration
-   owner, not by the verifier (the two rounds were used).
-4. PK1-P4: R-01 was corrected after round 2 (`942e3d11`) and not
-   re-verified by the verifier. Sources over `https`, `ssh`, and an
-   authenticated source were never exercised. No measurement with
-   upstreams exists.
+3. PK1-P2: the second half of R-03 (OD-60) has no closure entry and
+   waits for the owner. At the baseline the two major findings of
+   round 2 had been re-checked by the integration owner only. Closed:
+   PK1-P8 verification round 1 re-verified R-01, R-02, the `format`
+   half of R-03, R-04, and Git status failing closed. New in the same
+   write path: finding V1-01 of that round (`fetch`), open with the
+   implementation track.
+4. PK1-P4: at the baseline R-01 (`942e3d11`) was not re-verified, no
+   source over `https`, `ssh`, or with authentication had been
+   exercised, and no measurement with upstreams existed. Closed: R-01
+   was re-verified in PK1-P8 verification round 1 (its reading is
+   OD-89); `https` and an authenticated source are exercised by unit
+   tests with a local TLS fixture (FU-04); `performance.md` measures
+   with two locked upstreams (FU-05). Open: `ssh` and a real remote
+   (host).
 5. PK1-P3 and PK1-P5: the traceability matrices name test files that do
    not exist (P3 V-08 was closed; P5 V-10 names 27). The PK1-P8 matrix
    therefore cites only directories that exist.
 6. The dev notes of PK1-P4 and PK1-P5 still say that they await runs
    that have happened.
-7. The 19 `docs/v1` rows were never rows of a traceability matrix. No
-   verifier classified them; their evidence is a statement in a cycle
-   record or an architecture test, and the three PK-REL rows have none
-   yet.
+7. The 22 `docs/v1` rows (19 at the baseline) were never rows of a
+   traceability matrix. PK1-P8 verification round 1 classified
+   PK-ARCH-001, -002, -014, -015, PK-TEST-001, -002, -008, PK-PROD-002,
+   -013, -024, and PK-REL-001 and -002; PK-ARCH-002 has weak evidence
+   only. The other rows rest on a statement in a cycle record or an
+   architecture test.
 8. The texts of the two supported MCP revisions were not compared
    method by method (PK1-P3 dev note).
 

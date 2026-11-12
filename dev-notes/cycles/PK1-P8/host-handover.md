@@ -37,10 +37,36 @@ Bottom line:
 | Bundle locator (relative to the repository root) | `dist/release-evidence/1.0.0b1.dev0/5763ed605c89315ec4826098af419fbe2413d9b3/` |
 
 The commit is not on `origin`. The host needs it by a bundle or a push
-that the owner authorizes (section 3, step 1). The later commits of
-the branch change only `release-notes/`, `CHANGELOG.md`, and
-`dev-notes/`; `CHANGELOG.md` is part of the source distribution, so a
-build of a later commit has other digests and is another candidate.
+that the owner authorizes (section 3, step 1).
+
+Later commits of the branch (refreshed on 2026-11-12 after
+verification round 1, finding V1-13; the earlier text said "only
+`release-notes/`, `CHANGELOG.md`, and `dev-notes/`"):
+
+| Commit | What changed | In an artifact |
+|---|---|---|
+| `c674e4a7` | `CHANGELOG.md`, `release-notes/` (2 files) | `CHANGELOG.md` is a member of the source distribution |
+| `7bd0e563`, `c147aa87`, `b4d61ef4` | `dev-notes/` | no |
+| `a098a2d0` | `tools/perf/` (`corpus.py`, `mcp_smoke.py`, `server_smoke.py`, `stages.py`, `stats.py`), `tests/unit/perf/` (4 files) | no |
+| `70901cc1` | `tools/perf/server_smoke.py`, `tests/unit/perf/test_server_load.py` | no |
+| Records corrections after verification round 1 (`add69fb5` and the commits that follow it on the branch) | `dev-notes/`, `docs/guide/`, `release-notes/`, `tools/gen/pages/shared-server-security.md` with its generated page `docs/reference/shared-server-security.md`, and the `devNote` lines of `roadmap.yaml` | no |
+
+`git log --stat 5763ed60..HEAD -- src tools pyproject.toml uv.lock`
+lists exactly `a098a2d0` and `70901cc1` (`tools/perf/`) and `add69fb5`
+(the generator page). `src/`, `pyproject.toml`, `uv.lock`, and
+`tools/release/` are unchanged since `5763ed60` on this branch, so the
+package content of a build of the branch tip equals that of the tested
+candidate except for the stamp, which holds the commit, and
+`CHANGELOG.md` in the source distribution. The digests therefore
+differ, and such a build is another candidate.
+
+**This handover describes `5763ed60` and does not carry over.** The
+corrections of the implementation track for the verification findings
+V1-01 and V1-06 to V1-09 change `src/` and `tools/release/`. The final
+candidate needs a new build, the artifact runs of
+`artifact-verification.md` again, and a new handover with its own
+digests. A host dry run on `5763ed60` exercises the procedure only; it
+is not evidence for the final candidate.
 
 ## 2. Transferred files
 
@@ -486,7 +512,7 @@ beta can be published". The ones that gate the steps above:
 | Proxy fall-through and unreserved `system:` names shipping as documented residuals | OD-55 (V-08, V-09) | step 1 |
 | The output schema that validating MCP clients reject (release journey 5) | OD-19 | step 1 |
 | Migration statement for the step from `v1.0.0-alpha.5` | OD-69, PK-COMPAT-002 | step 1 (the notes) |
-| Acceptance of the interim readings and of the conformance matrix | OD-01 to OD-88 | step 4 |
+| Acceptance of the interim readings and of the conformance matrix | OD-01 to OD-94 | step 4 |
 | Performance: reference host, load model, missed objective under 50 principals | A8-03, OD-56, OD-71 | step 1 (the notes), PK-PERF-001 to -004 |
 | Dependencies and platforms: the extra `server`, the Python 3.12 restriction, the Git floor, tested dependency versions | OD-38, OD-39, OD-35, OD-72 | step 1 |
 | Triage of the static analysis and the license allow-list | OD-82, OD-83 | step 3 |
@@ -498,6 +524,7 @@ beta can be published". The ones that gate the steps above:
 
 | Requirement of the standard | State |
 |---|---|
+| Normative security boundary: candidate-controlled data must not select commands, executable paths, environment assignments, or repository coordinates; host tools run with an allow-listed environment, bounded arguments, timeouts, captured output, and exact cleanup; inputs are validated before execution and again before use | **Not met; exception to be recorded by the owner before any host run.** The host steps of section 3 run candidate-controlled code: step 3 runs `uv run python -m tools.release.artifact_env` from the candidate checkout (the candidate's own tooling selects what is installed and run), `uv run` builds an environment from the candidate's `pyproject.toml` and `uv.lock`, and steps 6 and 7 run the candidate's test suite, whose fixtures start `git`, `openssl`, and the installed program. For a platform matrix, running the candidate's tests on the target is the property under test and cannot be removed. What can be kept out of the candidate is the tooling that selects the commands: a host gate program at a fixed location outside the candidate, with the commands of section 3 as its fixed content, does not exist (row "Lifecycle states" below). Until it exists, the operator runs the steps only on a commit he has reviewed, in an account without credentials and without access to release infrastructure, and treats the run as execution of untrusted code. No timeouts and no exact cleanup are enforced by a program; the operator removes `$W` by hand. The container side of the boundary is met: the container received no host shell, socket, credential, or mount |
 | Deterministic preparation and every check that can run in the restricted environment stay there | Met for the build, its 22 gates, and the Linux arm64 artifact runs |
 | The handover binds version and intended tag, repository and tree, producer and toolchain, every path and digest, the manifest schema version, and the target claims | Met by sections 1 and 2 for a dry run. The intended tag does not exist; the version is a development version |
 | Version-bound or relative locator; producer-local paths only as metadata | Met: the locator is relative to the repository root. Scratch paths appear only in `artifact-verification.md` |

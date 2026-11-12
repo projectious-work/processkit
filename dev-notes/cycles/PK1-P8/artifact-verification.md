@@ -49,10 +49,37 @@ uv run python -m tools.release.build
 | `SHA256SUMS` | 481 | `f0448522e2ce697c3d5e7570aabb9d639edceba9a6b9ea1e1f5fc7a9672d8f58` |
 | `build-record.json` | 17418 | `e2d6ec9a78424c84f0834dc4a4a3d9769b4ce8a22571133247b18dd429814ba7` |
 
-The commits after `5763ed60` on this branch change `release-notes/`,
-`CHANGELOG.md`, and `dev-notes/` only. `CHANGELOG.md` is a member of
-the source distribution and the stamp holds the commit, so a build of
-a later commit has other digests. The tested candidate is `5763ed60`.
+The tested candidate is `5763ed60`. Later commits of this branch
+(refreshed on 2026-11-12 after verification round 1, finding V1-13;
+the earlier text said "`release-notes/`, `CHANGELOG.md`, and
+`dev-notes/` only", which became false with `a098a2d0`):
+
+| Commit | What changed | In an artifact |
+|---|---|---|
+| `c674e4a7` | `CHANGELOG.md`, `release-notes/` (2 files) | `CHANGELOG.md` is a member of the source distribution |
+| `7bd0e563`, `c147aa87`, `b4d61ef4` | `dev-notes/` | no |
+| `a098a2d0` | `tools/perf/` (`corpus.py`, `mcp_smoke.py`, `server_smoke.py`, `stages.py`, `stats.py`), `tests/unit/perf/` (4 files) | no |
+| `70901cc1` | `tools/perf/server_smoke.py`, `tests/unit/perf/test_server_load.py` | no |
+| Records corrections after verification round 1 (`add69fb5` and the commits that follow it on the branch) | `dev-notes/`, `docs/guide/`, `release-notes/`, `tools/gen/pages/shared-server-security.md` with its generated page `docs/reference/shared-server-security.md`, and the `devNote` lines of `roadmap.yaml` | no |
+
+`git log --stat 5763ed60..HEAD -- src tools pyproject.toml uv.lock`
+lists exactly `a098a2d0` and `70901cc1` (`tools/perf/`) and `add69fb5`
+(the generator page). `src/`, `pyproject.toml`, `uv.lock`, and
+`tools/release/` are unchanged since `5763ed60` on this branch, so the
+package content of a build of the branch tip equals that of the tested
+candidate except for the stamp, which holds the commit, and
+`CHANGELOG.md` in the source distribution. The digests therefore
+differ, and such a build is another candidate.
+
+**The artifact runs of this record must be repeated on the final
+candidate.** The corrections of the implementation track for
+verification findings V1-01 and V1-06 to V1-09 change `src/` and
+`tools/release/` on another branch; once they are merged, the evidence
+of this record no longer covers the product code. The final candidate
+is the commit that the second verification round accepts; it needs the
+release build and the four acceptance runs and two unit runs of
+section 2 again, and its numbers replace the ones here. The release
+commit, which sets the final version, needs them once more (OD-88).
 
 ## 2. Runs
 
