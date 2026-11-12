@@ -204,11 +204,19 @@ Decision record (`spec.v1`):
   when the v0 record lacks `decided_at`, `deciders`, `context`,
   `decision`, `consequences`, or `state`, or when the v0 value does not
   convert (for example `decided_at` with a space instead of `T`).
+- `title`, when the v0 title is longer than 120 characters. The
+  v0 title is also copied to `summary`; state `summary` too when the
+  title is longer than 600 characters.
+- `name` (a member of the supplement beside `spec`), when the name
+  derived from `metadata.id` is longer than 80 characters. The
+  run reports `content-kinds.invalid-name` as the constraint.
 
 ```yaml
 spec:
   v1:
+    name: squash-merge
     spec:
+      title: Squash-merge every pull request
       triggers: ["Choosing a directory layout for entity files"]
       applicability: {profiles: ["*"]}
       deciders: ["Engineering leads"]

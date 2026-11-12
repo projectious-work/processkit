@@ -23,6 +23,7 @@ if str(REPO) not in sys.path:
 import yaml  # noqa: E402
 
 from tools.gen import (  # noqa: E402
+    cli,
     docs,
     fixtures,
     inheritance,
@@ -245,7 +246,16 @@ def build(repo: Path = REPO) -> dict[str, bytes]:
     pages.update(
         server.render(release, catalogs["config-keys"], catalogs["diagnostics"])
     )
+    limits.update(
+        migration.field_limits(json.loads(frozen["content-common.schema.json"]))
+    )
     pages.update(migration.render(mapping, contract["compatibility"], limits))
+    # The command table is product source. A partial tree (tests copy
+    # only the specification inputs) is rendered from this checkout.
+    table = repo / cli.TABLE
+    pages.update(
+        cli.render(table if table.is_file() else REPO / cli.TABLE, release)
+    )
     for name, text in pages.items():
         files[f"docs/reference/{name}"] = text.encode("utf-8")
     published = {name: json.loads(data) for name, data in frozen.items()}

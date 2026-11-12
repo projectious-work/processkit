@@ -224,6 +224,17 @@ def annotation_limits(
     return limits, failures
 
 
+def field_limits(common_schema: dict[str, Any]) -> dict[str, int]:
+    """The length limits of ``title``, ``summary``, and ``metadata.name``
+    in the frozen ``content-common`` schema, for the supplement cases."""
+    defs = common_schema["$defs"]
+    return {
+        "title_max": defs["title"]["maxLength"],
+        "summary_max": defs["summary"]["maxLength"],
+        "name_max": defs["name"]["maxLength"],
+    }
+
+
 def _code(text: Any) -> str:
     return f"`{text}`"
 
@@ -296,11 +307,19 @@ Decision record (`spec.v1`):
   when the v0 record lacks `decided_at`, `deciders`, `context`,
   `decision`, `consequences`, or `state`, or when the v0 value does not
   convert (for example `decided_at` with a space instead of `T`).
+- `title`, when the v0 title is longer than {title_max} characters. The
+  v0 title is also copied to `summary`; state `summary` too when the
+  title is longer than {summary_max} characters.
+- `name` (a member of the supplement beside `spec`), when the name
+  derived from `metadata.id` is longer than {name_max} characters. The
+  run reports `content-kinds.invalid-name` as the constraint.
 
 ```yaml
 spec:
   v1:
+    name: squash-merge
     spec:
+      title: Squash-merge every pull request
       triggers: ["Choosing a directory layout for entity files"]
       applicability: {profiles: ["*"]}
       deciders: ["Engineering leads"]
