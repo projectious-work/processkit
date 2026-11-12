@@ -1,31 +1,58 @@
-"""Smoke measurement of PK-PERF-001 and PK-PERF-002 on this host
-(``performance.method`` without upstreams). Not a gate; the release
-measurement on the reference host belongs to PK1-P8.
+"""Measurement of PK-PERF-001 and PK-PERF-002 over stdio with the
+real server process, by ``performance.method`` of
+``mcp-context-serving@v1`` (``interfaces.yaml``). Not a gate: the
+objectives hold for the reference host of the method only.
 
-    uv run python tools/perf/mcp_smoke.py [--seed N] [--samples N]
+    uv run python tools/perf/mcp_smoke.py [--seed N] [--upstreams 0|2]
+        [--samples N] [--runs N] [--repeat N] [--directory DIR]
+        [--stages FILE] [--cmd PROGRAM]
 
-Prints one JSON document with host, seed, corpus digest, sample
-counts, and p50, p95, and maximum in milliseconds.
+From the method: the corpus of ``tools/perf/corpus.py`` (500 items;
+``--upstreams 2`` splits it over the repository and two locked,
+fetched upstreams); start-up is the time from process start to the
+``initialize`` result with instructions, one discarded run, then the
+median of ``--runs`` (10) runs; cached is the p95 of ``--samples``
+(200) identical ``get_context`` calls after one warm-up call;
+uncached is the p95 of ``--samples`` calls with distinct ``task``
+values.
+
+Choices where the method is silent: the percentile is nearest-rank;
+``get_context`` is called with ``task`` only (level 0 by default);
+each class is measured in the server process that also served the
+warm-up call; standard error of the server goes to the null device;
+the measurement starts ``corpus.SETTLE`` seconds after the corpus was
+written, because the server reads the repository again on every
+request while a watched file is younger than two seconds;
+``--repeat`` (1) repeats the whole measurement on the same corpus
+with new server processes and reports median, minimum, and maximum
+over the repetitions. ``--stages FILE`` runs the server of the
+cached and uncached calls under ``tools/perf/stages.py`` and writes
+its stage timers to FILE. ``--cmd`` names the program under test (for
+example the ``processkit`` of an installed wheel); the default is
+this source tree with the running interpreter.
+
+Prints one JSON document with host, operating system, Python,
+filesystem, seed, corpus digest, sample counts, p50, p95, and
+maximum in milliseconds.
 """
 
 from __future__ import annotations
 
 import json
-import os
-import platform
-import statistics
 import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Sequence
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from tools.perf import corpus  # noqa: E402
+from tools.perf import corpus, stats  # noqa: E402
 
+TASK = "release ticket"
 INITIALIZE = {
     "jsonrpc": "2.0",
     "id": 0,
@@ -38,28 +65,17 @@ INITIALIZE = {
 }
 
 
-def _git(root: Path, *args: str) -> None:
-    env = dict(
-        os.environ,
-        GIT_CONFIG_GLOBAL=os.devnull,
-        GIT_CONFIG_NOSYSTEM="1",
-        GIT_AUTHOR_NAME="perf",
-        GIT_AUTHOR_EMAIL="perf@example.invalid",
-        GIT_COMMITTER_NAME="perf",
-        GIT_COMMITTER_EMAIL="perf@example.invalid",
-    )
-    subprocess.run(
-        ["git", *args], cwd=root, check=True, capture_output=True, env=env
-    )
-
-
-def _start(root: Path) -> subprocess.Popen:
-    env = dict(os.environ, PYTHONPATH=str(REPO / "src"))
-    for name in list(env):
-        if name.startswith("PROCESSKIT_"):
-            del env[name]
+def _start(
+    root: Path, cmd: Sequence[str] | None, stages: Path | None = None
+) -> subprocess.Popen:
+    command, env = corpus.program(cmd)
+    if stages is not None:
+        if cmd:
+            raise ValueError("--stages needs the source tree")
+        wrapper = str(REPO / "tools" / "perf" / "stages.py")
+        command = [sys.executable, wrapper, "--out", str(stages), "--"]
     return subprocess.Popen(
-        [sys.executable, "-m", "processkit", "mcp", "serve", "--stdio"],
+        [*command, "mcp", "serve", "--stdio"],
         cwd=root,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
@@ -83,100 +99,140 @@ def _stop(process: subprocess.Popen) -> None:
         process.stdout.close()
 
 
-def _call(
-    process: subprocess.Popen, serial: int, task: str
-) -> tuple[float, int]:
+def call(
+    process: subprocess.Popen, serial: int, arguments: dict
+) -> tuple[float, dict]:
+    """One ``get_context`` call: milliseconds and the result."""
     message = {
         "jsonrpc": "2.0",
         "id": serial,
         "method": "tools/call",
-        "params": {"name": "get_context", "arguments": {"task": task}},
+        "params": {"name": "get_context", "arguments": arguments},
     }
     began = time.perf_counter()
     reply = _exchange(process, message)
     elapsed = (time.perf_counter() - began) * 1000
     assert reply["result"]["isError"] is False, reply
-    return elapsed, len(reply["result"]["content"][0]["text"])
+    return elapsed, reply["result"]
 
 
-def _summary(samples: list[float]) -> dict[str, float]:
-    ordered = sorted(samples)
-    p95 = ordered[min(len(ordered) - 1, int(len(ordered) * 0.95))]
+def startup(root: Path, cmd: Sequence[str] | None) -> tuple[float, int]:
+    """Milliseconds from process start to the ``initialize`` result,
+    and the size of its instructions in bytes."""
+    began = time.perf_counter()
+    process = _start(root, cmd)
+    reply = _exchange(process, INITIALIZE)
+    elapsed = (time.perf_counter() - began) * 1000
+    instructions = reply["result"]["instructions"]
+    assert instructions, reply
+    _stop(process)
+    return elapsed, len(instructions.encode())
+
+
+def one_run(
+    root: Path,
+    samples: int,
+    runs: int,
+    cmd: Sequence[str] | None,
+    stages: Path | None = None,
+) -> dict:
+    """One measurement by the method on the corpus in ``root``."""
+    timings = [startup(root, cmd) for _ in range(runs + 1)]
+    process = _start(root, cmd, stages)
+    _exchange(process, INITIALIZE)
+    first, _ = call(process, 1, {"task": TASK})
+    cached = [call(process, 2, {"task": TASK})[0] for _ in range(samples)]
+    uncached = []
+    result: dict = {}
+    for index in range(samples):
+        elapsed, result = call(process, 3, {"task": f"{TASK} w{index}"})
+        uncached.append(elapsed)
+    data = result["structuredContent"]["data"]
+    _, level_1 = call(process, 4, {"task": TASK, "level": 1})
+    _stop(process)
     return {
-        "samples": len(ordered),
-        "p50": round(statistics.median(ordered), 2),
-        "p95": round(p95, 2),
-        "maximum": round(ordered[-1], 2),
+        "briefingBytes": timings[-1][1],
+        "discardedStartupMs": round(timings[0][0], 2),
+        "warmupCallMs": round(first, 2),
+        "contextItems": len(data.get("items", ())),
+        "level0ResultBytes": len(result["content"][0]["text"]),
+        "level1ResultBytes": len(level_1["content"][0]["text"]),
+        "startupMs": stats.summary([one[0] for one in timings[1:]]),
+        "cachedMs": stats.summary(cached),
+        "uncachedMs": stats.summary(uncached),
     }
 
 
-def measure(seed: int = 1, samples: int = 200, runs: int = 10) -> dict:
-    with tempfile.TemporaryDirectory() as directory:
-        root = Path(directory) / "repo"
-        root.mkdir()
-        _git(root, "init", "-q", "-b", "main")
-        corpus_digest = corpus.write(root, seed)
-        _git(root, "add", "-A")
-        _git(root, "commit", "-q", "-m", "corpus")
-        startup = []
-        for _ in range(runs + 1):
-            began = time.perf_counter()
-            process = _start(root)
-            reply = _exchange(process, INITIALIZE)
-            startup.append((time.perf_counter() - began) * 1000)
-            briefing = len(reply["result"]["instructions"].encode())
-            _stop(process)
-        process = _start(root)
-        _exchange(process, INITIALIZE)
-        _call(process, 1, "release ticket")
-        cached = [
-            _call(process, 2, "release ticket")[0] for _ in range(samples)
+def measure(
+    seed: int = 1,
+    samples: int = 200,
+    runs: int = 10,
+    upstreams: int = 0,
+    repeat: int = 1,
+    directory: Path | None = None,
+    cmd: Sequence[str] | None = None,
+    stages: Path | None = None,
+) -> dict:
+    with tempfile.TemporaryDirectory(
+        prefix="pk-perf-stdio-", dir=directory
+    ) as work:
+        built = corpus.build(Path(work), seed, upstreams, cmd)
+        root = Path(built["root"])
+        host = stats.host(root)
+        time.sleep(corpus.SETTLE)
+        done = [
+            one_run(root, samples, runs, cmd, stages) for _ in range(repeat)
         ]
-        uncached = []
-        size = 0
-        for index in range(samples):
-            elapsed, size = _call(process, 3, f"release ticket w{index}")
-            uncached.append(elapsed)
-        level_1 = _exchange(
-            process,
-            {
-                "jsonrpc": "2.0",
-                "id": 4,
-                "method": "tools/call",
-                "params": {
-                    "name": "get_context",
-                    "arguments": {"task": "release ticket", "level": 1},
-                },
-            },
-        )
-        _stop(process)
     return {
-        "host": {
-            "platform": platform.platform(),
-            "machine": platform.machine(),
-            "python": platform.python_version(),
-            "cpus": os.cpu_count(),
-        },
+        "host": host,
+        "program": list(cmd) if cmd else "source tree",
         "seed": seed,
-        "corpusDigest": "sha256:" + corpus_digest,
+        "corpusDigest": built["corpusDigest"],
         "items": sum(corpus.COUNTS.values()),
-        "upstreams": 0,
-        "briefingBytes": briefing,
-        "level0ResultBytes": size,
-        "level1ResultBytes": len(level_1["result"]["content"][0]["text"]),
-        "startupMs": _summary(startup[1:]),
-        "cachedMs": _summary(cached),
-        "uncachedMs": _summary(uncached),
+        "upstreams": upstreams,
+        "lock": built["lock"],
+        "parameters": {
+            "startupRuns": runs,
+            "startupDiscarded": 1,
+            "samples": samples,
+            "warmupCalls": 1,
+            "settleSeconds": corpus.SETTLE,
+            "percentile": "nearest-rank",
+            "repeat": repeat,
+        },
+        "runs": done,
+        "overRuns": stats.over_runs(
+            done, ("startupMs", "cachedMs", "uncachedMs")
+        ),
     }
 
 
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
-    seed = int(args[args.index("--seed") + 1]) if "--seed" in args else 1
-    samples = (
-        int(args[args.index("--samples") + 1]) if "--samples" in args else 200
+    given = corpus.options(
+        args,
+        {
+            "--seed": int,
+            "--samples": int,
+            "--runs": int,
+            "--upstreams": int,
+            "--repeat": int,
+            "--directory": Path,
+            "--stages": Path,
+            "--cmd": str,
+        },
     )
-    print(json.dumps(measure(seed, samples), indent=2, sort_keys=True))
+    record = measure(
+        given.get("--seed", 1),
+        given.get("--samples", 200),
+        given.get("--runs", 10),
+        given.get("--upstreams", 0),
+        given.get("--repeat", 1),
+        given.get("--directory"),
+        [given["--cmd"]] if "--cmd" in given else None,
+        given.get("--stages"),
+    )
+    print(json.dumps(record, indent=2, sort_keys=True))
     return 0
 
 
