@@ -1,0 +1,12 @@
+{
+  "accepted": [
+    {
+      "count": 2,
+      "file": "processkit/adapters/upstream_cache_fs.py",
+      "reason": "The string 'tmp' is a directory inside the processkit upstream cache layout, reached through directory descriptors; no path below a shared temporary directory is used.",
+      "reviewed": "2026-11-12",
+      "test": "B108"
+    }
+  ],
+  "description": "Reviewed medium-severity findings of bandit on the built package. A finding passes only for a listed (test, file) pair, up to 'count'. High severity always fails the release build."
+}
