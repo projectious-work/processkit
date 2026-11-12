@@ -58,25 +58,38 @@ E-05, E-06, N-28 to N-32.
 
 ## Known migration burdens (for the owner)
 
-The contract makes these necessary; the command reports each as a
-manual action and lists all of them in one dry run.
+The contract makes these necessary. `docs/reference/migration.md`
+("What a supplement must supply") lists them per kind with an
+example. A dry run reports the manual actions of all items at once.
+For one item it reports what validation reports: missing and wrong
+fields first; a rule that needs a well-formed item
+(`content-kinds.applicability-missing`, unresolved references, the
+state machine rules) appears only after those are corrected. So one
+dry run does not always list every manual action of an item. Reporting
+them together would mean running kind rules on an item whose shape is
+invalid, which `processkit validate` does not do (PK-MIG-018: validate
+"as `processkit validate` would"); the behavior was kept and the
+reference page names every member in advance.
 
-- Every real v0 item needs a v1 supplement: decision records
-  `triggers`; skills `triggers` and `sideEffects`; process
-  definitions `status`, `owner`, `workItemType`, `stateMachine` (and
-  for Artifacts `summary`, `triggers`). Migration is all or nothing.
-- A v0 skill without `uses` also needs `dependencies` in its
-  supplement, because the v1 schema requires the field.
-- A decision record or process definition without labels needs
-  `applicability` in its supplement
-  (`content-kinds.applicability-missing`).
+- Every real v0 item needs a v1 supplement. Decision record:
+  `triggers`; also `deciders`, `date`, `context`, `decision`,
+  `consequences`, or `status` when the v0 record lacks the source
+  field or its value does not convert. Skill: `triggers`,
+  `sideEffects`, and `dependencies` when the skill has no `uses`.
+  Process definition: `status`, `owner`, `workItemType`,
+  `stateMachine`; for an Artifact also `summary` and `triggers`; for a
+  Process `triggers` when it has no non-empty list. Migration is all
+  or nothing.
+- A decision record or process definition needs `applicability` in
+  its supplement unless valid labels are copied.
 - A state machine with a transition names a Role; that Role must
-  exist as v1 content before the run (`ontology.unresolved-reference`
-  otherwise).
-- Front matter with YAML anchors (written by the v0 tools for shared
-  lists) is unreadable; in `context/artifacts/` that blocks the run
-  (E-05).
-- A body or value over 4096 characters cannot be annotated.
+  exist as v1 content before the run.
+- Front matter with YAML anchors is unreadable; below a v0 directory
+  of a converted type that blocks the run (E-05).
+- A body or value over 4096 characters cannot be annotated. A value
+  with an integer beyond 2^53 that is no exact double, or a decimal
+  with more digits than a double keeps, cannot be annotated either;
+  quoting it as a string in the v0 source preserves it.
 - A moved skill script loses its executable bit (N-11).
 
 ## Open

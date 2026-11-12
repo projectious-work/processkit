@@ -11,7 +11,12 @@ import os
 import subprocess
 from collections.abc import Sequence
 
-from processkit.core.ports import GitError, GitStatus, TrackedFile
+from processkit.core.ports import (
+    GitError,
+    GitStatus,
+    TrackedFile,
+    UnmergedIndex,
+)
 
 _TIMEOUT_SECONDS = 60
 # Bound of one index listing (PK1-P7 plan review, finding 16).
@@ -128,7 +133,7 @@ class GitCli:
             if not tab or len(fields) != 3 or not name:
                 raise GitError("git ls-files output does not parse")
             if fields[2] != b"0":
-                raise GitError("the index holds an unmerged entry")
+                raise UnmergedIndex(name.decode("utf-8", "backslashreplace"))
             found.append(
                 TrackedFile(
                     name.decode("utf-8", "surrogateescape"),

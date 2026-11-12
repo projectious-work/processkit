@@ -214,6 +214,7 @@ def recognize(
                 loaded.body,
                 directory,
                 tuple(sorted(files)),
+                loaded.inexact,
             )
         )
         if actions:
@@ -247,7 +248,12 @@ def recognize(
             found.claimed.add(path)
             found.sources.append(
                 V0Source(
-                    kind, front["metadata"]["id"], path, front, loaded.body
+                    kind,
+                    front["metadata"]["id"],
+                    path,
+                    front,
+                    loaded.body,
+                    inexact=loaded.inexact,
                 )
             )
             if front.get("apiVersion") not in ALLOWED_API:

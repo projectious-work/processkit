@@ -55,11 +55,14 @@ def conflicts(
     tracked: Iterable[str],
     exists: Callable[[str], bool],
     catalog: DiagnosticCatalog,
+    obstructed: Callable[[str], bool] = lambda target: False,
 ) -> None:
     """Add ``migration.target-conflict`` to every candidate whose
     target is shared, exists without being a source file of the plan,
     collides with another path by case folding or normalization, or
-    lies below an existing file."""
+    lies below an existing file. ``obstructed`` says whether the
+    parent path of a target holds an entry that is no directory, or a
+    nested repository, in the working tree."""
     candidates = list(candidates)
     by_key: dict[str, set[int]] = {}
     for index, candidate in enumerate(candidates):
@@ -90,7 +93,7 @@ def conflicts(
                 if parent in tracked:
                     below_file = True
                 parent = paths.parent(parent)
-            if shared or foreign or folded or below_file:
+            if shared or foreign or folded or below_file or obstructed(target):
                 failing.setdefault(index, target)
     # Every source that shares a target is named, blocked or not.
     for indexes in by_key.values():
@@ -143,7 +146,7 @@ def invalid_actions(
                 constraint=made.code,
                 evidence=evidence,
                 path=candidate.draft.source.path,
-                reason=made.message,
+                reason=made.message.rstrip("."),
             )
         )
     return out

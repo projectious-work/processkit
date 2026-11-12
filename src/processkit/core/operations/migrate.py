@@ -36,7 +36,13 @@ from processkit.core.operations.common import result
 from processkit.core.operations.context import Context
 from processkit.core.operations.planned import validate_overlay, write
 from processkit.core.operations.repository import make_loader
-from processkit.core.ports import DIRECTORY, FILE, GitError
+from processkit.core.ports import (
+    DIRECTORY,
+    FILE,
+    LINK,
+    GitError,
+    UnmergedIndex,
+)
 from processkit.core.serving.snapshot import ReadOnlyFileSystem
 from processkit.core.text.frontmatter import join_json
 from processkit.core.text.jsonio import dumps
@@ -78,14 +84,26 @@ def run(
 # -- reading v0 files without following a link ------------------------
 
 
-def _reader(ctx: Context) -> Callable[[str], bytes | Bad | None]:
+def _reader(
+    ctx: Context, digests: dict[str, str]
+) -> Callable[[str], bytes | Bad | None]:
     """Bytes of a tracked file; None when it is absent; ``BAD`` when a
-    path component is a link or the file is not regular."""
+    path component is a link or the file is not regular. Every file is
+    read once; ``digests`` receives the digest of the bytes read, which
+    the plan binds (the analysis and the plan see the same bytes)."""
     root = ctx.root
     assert root is not None
     limit = ctx.settings.limits.file_bytes
+    cache: dict[str, bytes | Bad | None] = {}
 
     def read(path: str) -> bytes | Bad | None:
+        if path not in cache:
+            cache[path] = once(path)
+            if isinstance(cache[path], bytes):
+                digests[path] = sha256_digest(cache[path])
+        return cache[path]
+
+    def once(path: str) -> bytes | Bad | None:
         current = root
         parts = path.split("/")
         for index, part in enumerate(parts):
@@ -119,10 +137,17 @@ def _from_v0(
     catalog = ctx.catalog
     try:
         tracked = reading.git.tracked(root, "context/")
+    except UnmergedIndex as error:
+        # An unfinished merge: the conflicted file is not committed.
+        made = catalog.make(
+            "storage.target-not-committed", file=error.path, path=error.path
+        )
+        return result(ctx, COMMAND, data=_empty(MODE_V0), diagnostics=[made])
     except GitError:
         made = catalog.make("storage.not-a-working-copy", root=root)
         return result(ctx, COMMAND, data=_empty(MODE_V0), diagnostics=[made])
-    read = _reader(reading)
+    digests: dict[str, str] = {}
+    read = _reader(reading, digests)
     listed = {entry.path: entry for entry in tracked}
 
     # Step 2: the provenance marker, read only when Git tracks it.
@@ -130,9 +155,20 @@ def _from_v0(
     entry = listed.get(v0release.MARKER)
     if entry is not None and entry.regular:
         found = read(v0release.MARKER)
-        if found is not None:
-            # A marker that is no regular file cannot be read.
-            marker_bytes = found if isinstance(found, bytes) else b"\xff"
+        if isinstance(found, Bad):
+            # The marker is tracked as a file and is none on disk.
+            at = reading.fs.lstat(paths.join(root, v0release.MARKER))
+            linked = at is None or at.kind in (LINK, FILE)
+            made = catalog.make(
+                "storage.symlink-escape" if linked else "storage.special-file",
+                file=v0release.MARKER,
+                path=v0release.MARKER,
+                reason="the provenance marker is not read through a link",
+            )
+            return result(
+                ctx, COMMAND, data=_empty(MODE_V0), diagnostics=[made]
+            )
+        marker_bytes = found
     marker = v0release.check(marker_bytes, ctx.settings.limits.file_bytes)
     if marker.code is not None:
         made = catalog.make(
@@ -174,6 +210,7 @@ def _from_v0(
         listed,
         lambda path: reading.fs.lstat(paths.join(root, path)) is not None,
         catalog,
+        lambda target: _obstructed(reading, target),
     )
 
     # Validation of the unblocked items as validate will see them.
@@ -245,9 +282,14 @@ def _from_v0(
     inputs[v0release.MARKER] = current_digest(
         reading.fs, root, v0release.MARKER
     )
-    for candidate in candidates:
-        for path in candidate.sources:
-            inputs[path] = current_digest(reading.fs, root, path)
+    # Every source is bound with the digest of the bytes the analysis
+    # read, so a source that changed since then makes the plan stale.
+    known = {
+        path: digests[path]
+        for candidate in candidates
+        for path in candidate.sources
+        if path in digests
+    }
     plan = build_plan(
         reading.fs,
         operation=COMMAND,
@@ -259,6 +301,7 @@ def _from_v0(
         deletes=deletes,
         cleanup=CLEANUP,
         protected=PROTECTED,
+        known=known,
     )
     dry = request.dry_run != NONE
     if not candidates and not blocked:
@@ -277,6 +320,25 @@ def _from_v0(
     return _result(ctx, data, found, plan, written)
 
 
+def _obstructed(ctx: Context, target: str) -> bool:
+    """Whether the real run could not create ``target``: an entry on
+    its parent path is no directory, or a directory on it (the skill
+    directory included) is a nested repository."""
+    root = ctx.root
+    assert root is not None
+    current = root
+    for part in target.split("/")[:-1]:
+        current = paths.join(current, part)
+        found = ctx.fs.lstat(current)
+        if found is None:
+            return False
+        if found.kind != DIRECTORY:
+            return True
+        if ctx.fs.lstat(current + "/.git") is not None:
+            return True
+    return False
+
+
 def _result(ctx, data, found, plan: Plan, written) -> OperationResult:
     return result(
         ctx, COMMAND, data=data, diagnostics=found, plan=plan, written=written
@@ -289,6 +351,9 @@ def _convert(ctx: Context, known) -> list[Candidate]:
     table = json.loads(services.data.read("v0-mapping.json"))
     placer = Placer(services.kinds, ctx.project.content_directory)
     supplement = services.schemas.validator(SUPPLEMENT)
+    limits = mapping.AnnotationLimits.from_schema(
+        services.schemas.schema(METADATA)
+    )
     metadata = services.schemas.validator(METADATA)
 
     def labels_valid(value: Any) -> bool:
@@ -304,6 +369,7 @@ def _convert(ctx: Context, known) -> list[Candidate]:
             supplement.is_valid,
             ctx.catalog,
             placer.skill_file,
+            limits,
         )
 
     # The v1 names of the decision records, for ``supersedes``.

@@ -85,6 +85,7 @@ def build_plan(
     deletes: Sequence[str] = (),
     cleanup: str | None = None,
     protected: Sequence[str] = (),
+    known: Mapping[str, str] | None = None,
 ) -> Plan:
     """Bind the root, the operation, the release, and every digest.
 
@@ -93,13 +94,19 @@ def build_plan(
     ``cleanup`` and outside every ``protected`` directory; anything
     else is a defect of the caller (``ValueError``). A path that is
     both written and deleted is written only.
+
+    ``known`` maps a path to the digest of the bytes the caller read
+    and built the plan from. That digest, not a second read, is bound
+    for the path and is the ``digest_before`` of its change, so a file
+    that changed after the caller read it makes the plan stale.
     """
+    known = known or {}
     bound: dict[str, str | None] = dict(inputs or {})
     changes: list[FileChange] = []
     kept: dict[str, bytes] = {}
     for path in sorted(contents):
         data = contents[path]
-        before = current_digest(fs, root, path)
+        before = known.get(path) or current_digest(fs, root, path)
         bound[path] = before
         after = sha256_digest(data)
         if before == after:
@@ -111,11 +118,13 @@ def build_plan(
         if not deletable(path, cleanup, protected):
             raise ValueError(f"delete outside the cleanup prefix: {path!r}")
         found = fs.lstat(paths.join(root, path))
-        before = current_digest(fs, root, path)
+        before = known.get(path) or current_digest(fs, root, path)
         if found is None or found.kind != FILE or before is None:
             raise ValueError(f"delete of a path that is no file: {path!r}")
         bound[path] = before
         changes.append(FileChange(path, DELETE, before, None))
+    for path, digest in known.items():
+        bound[path] = digest
     changes.sort(key=lambda change: change.path)
     required = bool(changes) and (
         always_confirm or any(change.action != "create" for change in changes)

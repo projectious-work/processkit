@@ -32,14 +32,34 @@ def labels_valid(value) -> bool:
 ENV = Env({"DEC-old": "renamed-record"}, labels_valid)
 
 
-def convert(kind: str, front: dict, body: str = "", files=(), env=ENV):
+LIMITS = mapping.AnnotationLimits.from_schema(
+    S.schemas.schema(B + "resource-metadata.schema.json")
+)
+
+
+def convert(
+    kind: str, front: dict, body: str = "", files=(), env=ENV, inexact=()
+):
     source = V0Source(
-        kind, "ID", "context/x/src.md", front, body, "context/x", tuple(files)
+        kind,
+        "ID",
+        "context/x/src.md",
+        front,
+        body,
+        "context/x",
+        tuple(files),
+        frozenset(inexact),
     )
     rules = dict(TABLE["mappings"][MAPPING_OF[kind]])
     rules["annotationPrefix"] = P
     return mapping.convert(
-        source, rules, env, SUPPLEMENT.is_valid, S.catalog, PLACER.skill_file
+        source,
+        rules,
+        env,
+        SUPPLEMENT.is_valid,
+        S.catalog,
+        PLACER.skill_file,
+        LIMITS,
     )
 
 
@@ -456,7 +476,9 @@ def test_annotation_values_are_rfc_8785() -> None:
         record(
             text='a "q" \\ \n é   😀',
             number=10**20,
-            big=2**53 + 1,
+            big=2**53,
+            power=10**19,
+            huge=10**21,
             small=0.000001,
             negative=-0.0,
             flag=True,
@@ -468,6 +490,9 @@ def test_annotation_values_are_rfc_8785() -> None:
     assert notes[P + "spec/text"] == '"a \\"q\\" \\\\ \\n é   😀"'
     assert notes[P + "spec/number"] == "100000000000000000000"
     assert notes[P + "spec/big"] == "9007199254740992"
+    assert notes[P + "spec/power"] == "10000000000000000000"
+    assert notes[P + "spec/huge"] == "1e+21"
+    assert draft.actions == []
     assert notes[P + "spec/small"] == "0.000001"
     assert notes[P + "spec/negative"] == "0"
     assert (
@@ -570,3 +595,63 @@ def test_every_row_of_the_table_is_exercised() -> None:
             if row["treatment"] == "mapped":
                 wanted = (row["source"], "mapped", row["target"])
                 assert wanted in got, (kind, row)
+
+
+@pytest.mark.req("PK-MIG-005", "PK-MIG-016", "PK-MIG-017")
+@pytest.mark.parametrize(
+    "value",
+    [
+        12345678901234567890,
+        9007199254740993,
+        2**60,
+        -(2**53) - 1,
+        10**400,
+        {"deep": [1, {"n": 2**53 + 1}]},
+        [0.1],
+    ],
+)
+def test_a_number_the_annotation_cannot_hold_unchanged_blocks(value) -> None:
+    """Verification round 1, F-01: never a silently altered value."""
+    draft = convert("DecisionRecord", record(count=value), inexact=(0.1,))
+    assert [(a.code, a.pointer, a.file) for a in draft.actions] == [
+        ("migration.field-not-preservable", "/spec/count", "context/x/src.md")
+    ]
+    notes = draft.document["metadata"]["annotations"]
+    assert P + "spec/count" not in notes
+    assert "12345678901234567" not in draft.actions[0].message
+    assert mapping.exact(0.1, frozenset()) and mapping.exact(
+        "9" * 40, frozenset()
+    )
+    assert mapping.exact(True, frozenset()) and mapping.exact(None, frozenset())
+
+
+def test_the_annotation_limits_come_from_the_metadata_schema() -> None:
+    assert (LIMITS.count, LIMITS.key, LIMITS.value) == (64, 317, 4096)
+    small = mapping.AnnotationLimits(1, 40, 5)
+    source = V0Source(
+        "DecisionRecord",
+        "ID",
+        "p.md",
+        record(a="x", b="toolong", c=1),
+        "",
+    )
+    rules = dict(TABLE["mappings"]["DecisionRecord"])
+    rules["annotationPrefix"] = P
+    draft = mapping.convert(
+        source,
+        rules,
+        ENV,
+        SUPPLEMENT.is_valid,
+        S.catalog,
+        PLACER.skill_file,
+        small,
+    )
+    assert sorted(a.pointer for a in draft.actions) == [
+        "/metadata/id",
+        "/spec/b",
+        "/spec/c",
+    ]
+    import inspect
+
+    text = inspect.getsource(mapping)
+    assert "4096" not in text and "317" not in text

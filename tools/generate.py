@@ -145,6 +145,11 @@ def build(repo: Path = REPO) -> dict[str, bytes]:
         (repo / "spec/v0-migration/v1/interfaces.yaml").read_text("utf-8")
     )
     problems = migration.check(mapping, contract["field_mapping"])
+    limits, wrong = migration.annotation_limits(
+        json.loads(frozen["resource-metadata.schema.json"]),
+        contract["preservation"],
+    )
+    problems += wrong
     if problems:
         raise GenerationError(sorted(problems))
     put(
@@ -179,7 +184,7 @@ def build(repo: Path = REPO) -> dict[str, bytes]:
     pages["ontology.md"] = result.reference_md
     pages.update(mcp_tools.render(tools, release, catalogs["config-keys"]))
     pages.update(inheritance.render(release, catalogs["diagnostics"]))
-    pages.update(migration.render(mapping, contract["compatibility"]))
+    pages.update(migration.render(mapping, contract["compatibility"], limits))
     for name, text in pages.items():
         files[f"docs/reference/{name}"] = text.encode("utf-8")
     return files
