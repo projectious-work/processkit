@@ -259,20 +259,38 @@ class SnapshotManager:
     def current(self) -> Served:
         """The snapshot of a request that starts now."""
         with self._lock:
+            return self._current()
+
+    def current_or_last(self) -> Served:
+        """The snapshot for a caller that must not queue behind a
+        change check (``GET /healthz``, delta review DR-08): when
+        another thread holds the lock, the last served snapshot is
+        returned as it is."""
+        if not self._lock.acquire(blocking=False):
             served = self._served
-            if served is not None and not self._moved(served, strict=True):
+            if served is not None:
                 return served
-            for _ in range(MAX_LOADS):
-                served = self._read()
-                if not self._moved(served, strict=False):
-                    self._served = served
-                    return served
-            # The inputs moved during every load: what was read may mix
-            # two states, so it is never served (PK-MCP-042). The request
-            # gets a blocked state; the next request loads again.
-            assert served is not None
-            self._served = None
-            return replace(served, loaded=self._unsettled())
+            self._lock.acquire()
+        try:
+            return self._current()
+        finally:
+            self._lock.release()
+
+    def _current(self) -> Served:
+        served = self._served
+        if served is not None and not self._moved(served, strict=True):
+            return served
+        for _ in range(MAX_LOADS):
+            served = self._read()
+            if not self._moved(served, strict=False):
+                self._served = served
+                return served
+        # The inputs moved during every load: what was read may mix
+        # two states, so it is never served (PK-MCP-042). The request
+        # gets a blocked state; the next request loads again.
+        assert served is not None
+        self._served = None
+        return replace(served, loaded=self._unsettled())
 
     def _read(self) -> Served:
         repository = self._probe.repository(self._root)

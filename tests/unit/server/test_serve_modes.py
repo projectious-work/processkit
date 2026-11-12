@@ -8,7 +8,6 @@ from __future__ import annotations
 import json
 import os
 import socket
-import threading
 import time
 from pathlib import Path
 
@@ -104,6 +103,22 @@ def test_journey_10_start_up_conditions(world, root, tmp_path) -> None:
         code, codes, server = refusal(world, root, values)
         assert (code, codes) == (3, ["access.file-unusable"]), names
         assert "auth.x509.revocation-list" in server.stderr()
+    # A revocation-list file that also holds a CA certificate would
+    # make that CA a trust anchor: refused (delta review DR-01).
+    extra = identity.other_authority()
+    mixed = world.material.write(
+        "mixed-crl.pem",
+        world.ca.revocation_list() + extra.revocation_list() + extra.pem,
+    )
+    for names in (("oidc", "x509"), ("trusted-proxy",)):
+        values = world.values(*names)
+        values["auth.x509.revocation-list"] = mixed
+        if "trusted-proxy" in names:
+            values["auth.trusted-proxy.allowed-names"] = ["proxy-p"]
+        code, codes, server = refusal(world, root, values)
+        assert (code, codes) == (3, ["access.file-unusable"]), names
+        assert "auth.x509.revocation-list" in server.stderr()
+        assert "other than revocation lists" in server.stderr()
     # 6: the issuer cannot be reached.
     dead = {
         **common,
@@ -451,23 +466,28 @@ def test_journey_11_rate_limits(world, root) -> None:
     assert server.stop() == 0
 
 
-def slow_post(
-    caller: Caller, size: int = 400, hold: threading.Event | None = None
-):
-    """Send the head and a part of the body; return the client."""
-    client = caller.connect()
-    head = request(
-        "POST",
-        "/mcp",
-        None,
-        {
-            **caller.headers,
-            "Content-Type": "application/json",
-            "Content-Length": str(size),
-        },
-    )
-    client.send(head + b" " * 10)
-    return client
+def slow_post(caller: Caller, size: int = 400):
+    """Send the head and a part of the body, and return the client
+    once the server holds the request: a request that raced with
+    another one of the test and was turned away is sent again."""
+    for _ in range(20):
+        client = caller.connect()
+        head = request(
+            "POST",
+            "/mcp",
+            None,
+            {
+                **caller.headers,
+                "Content-Type": "application/json",
+                "Content-Length": str(size),
+            },
+        )
+        client.send(head + b" " * 10)
+        if not client.closed(0.4) and not client.buffer:
+            client.sock.settimeout(10)
+            return client
+        client.close()
+    raise AssertionError("the server never held the slow request")
 
 
 def until(caller: Caller, status: int, seconds: float = 5.0):

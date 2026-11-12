@@ -17,6 +17,7 @@ from processkit.core.operations.common import (
     is_remote,
     pinned_of,
     tables,
+    verb_of,
 )
 from processkit.core.operations.context import Context
 from processkit.core.operations.repository import open_snapshot
@@ -75,7 +76,7 @@ def list_resources(
     if opened.snapshot is None:
         return [catalog.health_resource()], None
     snapshot = opened.snapshot
-    decide_candidates(ctx, snapshot, "list")
+    decide_candidates(ctx, snapshot, verb_of("resources/list"))
     served = snapshot.served()
     if is_remote(ctx):
         # An item of a kind the principal cannot resolve is not
@@ -128,7 +129,9 @@ def list_prompts(
     if opened.snapshot is None:
         return [], None
     snapshot = opened.snapshot
-    decide_candidates(ctx, snapshot, "list", catalog.PROMPT_KINDS)
+    decide_candidates(
+        ctx, snapshot, verb_of("prompts/list"), catalog.PROMPT_KINDS
+    )
     items = catalog.listed(
         snapshot.served(),
         access_of(ctx, snapshot),

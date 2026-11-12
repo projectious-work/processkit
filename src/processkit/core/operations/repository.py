@@ -9,10 +9,11 @@ from dataclasses import dataclass
 import processkit.core.kinds  # noqa: F401  (registers the kind rules)
 from processkit.core import paths
 from processkit.core.config.project import FILE_NAME, LOCK_NAME
-from processkit.core.inheritance import access_import, service
+from processkit.core.inheritance import access_import, overrides, service
 from processkit.core.kernel.diagnostics import Diagnostic
 from processkit.core.kernel.digest import sha256_digest
 from processkit.core.operations.context import Context
+from processkit.core.operations.disclosure import blocked_for_remote
 from processkit.core.ports import PASSED, CheckOutcome, FileSystem
 from processkit.core.repository import revision
 from processkit.core.repository.itemset import Item, Snapshot
@@ -110,15 +111,30 @@ def open_snapshot(
     if ctx.request is not None and draft is None and fs is None:
         state = ctx.request.state
         loaded = state.loaded
-        return Opened(
-            state.snapshot, list(loaded.blocking), loaded.lock, loaded.upstreams
-        )
+        blocking = list(loaded.blocking)
+        if not ctx.request.local:
+            # Also a blocked state shows a non-local principal no
+            # finding that names an item or the operator
+            # configuration (delta review DR-02).
+            blocking = blocked_for_remote(blocking, ctx.catalog)
+        return Opened(state.snapshot, blocking, loaded.lock, loaded.upstreams)
     reader = fs or ctx.fs
     loader = make_loader(ctx, fs)
     items = loader.load(ctx.project.document_sources)
     request = ctx.request
     remote = draft is not None and request is not None and not request.local
-    if draft is not None and not remote:
+    # A non-local principal's override draft is resolved against its
+    # upstream target only when the principal may ``get`` that target
+    # (the inherited item of the draft's own identity); otherwise it
+    # is answered exactly as for a target that does not exist (delta
+    # review DR-06).
+    stated = (
+        overrides.declared(draft.kind, draft.doc)
+        if remote and draft.identified
+        else None
+    )
+    resolved = stated is not None and request.access.may("get", *draft.key)
+    if draft is not None and (not remote or resolved):
         items = [
             item
             for item in items
@@ -170,29 +186,55 @@ def open_snapshot(
                 "get", item.kind or "", item.namespace, item.name or ""
             )
 
+        def same(item: Item) -> bool:
+            # The resolved draft replaced or amended the inherited
+            # item of its identity; otherwise that item is left out.
+            return not resolved and draft.identified and item.key == draft.key
+
         kept = [
             item
             for item in items
-            if item.identified
-            and not (draft.identified and item.key == draft.key)
+            if item is not draft
+            and item.identified
+            and not same(item)
             and readable(item)
         ]
         # A namespace is known to the principal when it may get the
         # Container or an item in it (review F-05, N-32): such a
         # Container stays, so that the namespace of a readable item
         # is no unknown one for the draft.
-        known = {item.namespace for item in kept}
+        namespaces = {item.namespace for item in kept}
         kept += [
             item
             for item in items
-            if item.identified
+            if item is not draft
+            and item.identified
             and item.kind == "Container"
-            and item.name in known
+            and item.name in namespaces
             and not readable(item)
-            and not (draft.identified and item.key == draft.key)
+            and not same(item)
         ]
         items = kept
         items.append(draft)
+        if stated is not None and not resolved:
+            outcome = overrides.apply(
+                draft.kind or "",
+                draft.namespace,
+                draft.name or "",
+                draft.doc or {},
+                None,
+                (),
+            )
+            draft.diagnostics += [
+                ctx.catalog.make(
+                    finding.code,
+                    file=draft.path,
+                    pointer=finding.pointer,
+                    evidence=dict(finding.evidence),
+                    **finding.facts,
+                )
+                for finding in outcome.findings
+            ]
     validated = make_engine(ctx, profiles).validate(items)
     _attribute(items)
     stored = [item for item in items if not item.draft]

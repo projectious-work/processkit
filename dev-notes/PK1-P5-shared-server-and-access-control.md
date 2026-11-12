@@ -48,7 +48,7 @@ defects: `dev-notes/cycles/PK1-P5/implementation-log.md`.
 
 ```sh
 uv sync
-uv run pytest -q                                   # 1027 passed, 1 skipped
+uv run pytest -q                                   # 1048 passed, 1 skipped
 uv run python tools/generate.py --check
 uv run ruff check src tools tests/unit tests/fakes
 uv run python tools/perf/server_smoke.py           # not a gate
@@ -122,6 +122,18 @@ A session by hand uses the fixtures of `tests/fakes/identity.py` and
   second on this host with about 0.4 s median latency; one decision
   record per item and verb dominates (384 records per request on the
   corpus). A reduction needs a specification change.
+
+## Delta plan review
+
+The delta review of plan sections 4.2, 4.9, and 5
+(`dev-notes/cycles/PK1-P5/plan-review-delta.md`) approved the adapted
+design with one major and ten minor findings (DR-01 to DR-11). All
+are fixed with a negative test each; DR-05 is a recorded reading
+(baseline N-38). The major one: trust anchors for client certificates
+come from the two CA bundles only; a revocation-list file with
+anything but lists refuses the start, and the TLS context's trusted
+certificates are counted against the bundles. Details and the loader
+audit: implementation log, section "Delta plan review".
 
 ## What remains
 

@@ -15,6 +15,7 @@ from processkit.core.operations.common import (
     pinned_of,
     result,
     tables,
+    verb_of,
 )
 from processkit.core.operations.context import Context
 from processkit.core.operations.repository import open_snapshot
@@ -96,7 +97,8 @@ def run(ctx: Context, request: ContextRequest) -> OperationResult:
         access.digest,
     )
 
-    decide_candidates(ctx, snapshot, "get", arguments.requested_kinds)
+    verb = verb_of(TOOL)
+    decide_candidates(ctx, snapshot, verb, arguments.requested_kinds)
     visible, _ = tables(ctx, snapshot)
 
     def build() -> OperationResult:
@@ -105,7 +107,7 @@ def run(ctx: Context, request: ContextRequest) -> OperationResult:
             item
             for item in snapshot.served()
             if item.kind in wanted
-            and access.may("get", item.kind, item.namespace, item.name or "")
+            and access.may(verb, item.kind, item.namespace, item.name or "")
         ]
         check_cancelled(ctx)
         selection = matching.select(

@@ -7,6 +7,7 @@ The first failing check is reported and nothing listens."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any
@@ -26,6 +27,21 @@ MISSING_KEY = "access.config-missing-key"
 FILE_UNUSABLE = "access.file-unusable"
 PERMISSIONS = credfile.CODE
 STALE_LIST = "access.revocation-list-stale"
+_CRL_BLOCK = re.compile(
+    rb"-----BEGIN X509 CRL-----[A-Za-z0-9+/=\s]*-----END X509 CRL-----"
+)
+NOT_ONLY_LISTS = "it holds something other than revocation lists"
+ANCHORS = "the trusted certificates are not exactly those of the CA bundles"
+
+
+def only_revocation_lists(data: bytes) -> bool:
+    """Whether a file holds ``X509 CRL`` PEM blocks and nothing else.
+    The TLS library loads every certificate of a file it is given as
+    a trust anchor, so a revocation-list file must not carry one
+    (delta review DR-01)."""
+    return not _CRL_BLOCK.sub(b"", data).strip()
+
+
 SHARED_CA = "access.proxy-bundle-shared"
 
 
@@ -95,10 +111,13 @@ def check(
     build_context: Callable[[ServerSettings], Any],
     now: float,
     has_verified_chain: bool,
+    trusted: Callable[[Any], int],
 ) -> Failure | Prepared:
     """Checks 1 to 5. ``build_context`` loads the TLS material (it
-    raises ``Unusable``); ``now`` is only compared with the next
-    update of a revocation list, for a warning."""
+    raises ``Unusable``); ``trusted`` counts the certificates the
+    built context trusts for client certificates; ``now`` is only
+    compared with the next update of a revocation list, for a
+    warning."""
     # 1. TLS material is configured.
     if not settings.certificate or not settings.private_key:
         return Failure(TLS_NOT_CONFIGURED)
@@ -152,6 +171,8 @@ def check(
             return _unusable(key, path, "it cannot be read")
         if len(data) > MAX_FILE_BYTES:
             return _unusable(key, path, "it is too large")
+        if kind == "lists" and not only_revocation_lists(data):
+            return _unusable(key, path, NOT_ONLY_LISTS)
         try:
             if kind == "bundle":
                 parsed[key] = reader.bundle(data)
@@ -189,6 +210,19 @@ def check(
             )
     x509_set = frozenset(fact.der for fact in x509)
     proxy_set = frozenset(fact.der for fact in proxy)
+    # Defence in depth (delta review DR-01): trust anchors come from
+    # the two bundles only. Whatever file the TLS library read, the
+    # context must trust exactly the certificates that were parsed
+    # from the listed bundles, else nothing listens.
+    if trusted(context) != len(x509_set | proxy_set):
+        culprit = (
+            ("auth.x509.revocation-list", settings.revocation_list)
+            if settings.revocation_list
+            else ("auth.x509.ca-bundle", settings.x509_bundle)
+            if settings.has(X509)
+            else ("auth.trusted-proxy.ca-bundle", settings.proxy_bundle)
+        )
+        return _unusable(culprit[0], culprit[1] or "", ANCHORS)
     both = settings.has(X509) and settings.has(PROXY)
     if both and x509_set != proxy_set and not has_verified_chain:
         # No private API of the TLS module (provisional default R-03).

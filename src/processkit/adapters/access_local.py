@@ -9,6 +9,7 @@ from processkit.core.kernel.digest import sha256_digest
 from processkit.core.ports import AccessSet, ItemIdentity, Principal
 
 VERBS = ("get", "list")
+LOCAL = "local"
 
 
 class _Rows:
@@ -46,6 +47,11 @@ class LocalAccess:
         request_time: float | None = None,
         declared: Sequence[str] | None = None,
     ) -> AccessSet:
+        if principal.authenticator != LOCAL:
+            # Everything is allowed for the local principal only; any
+            # other principal needs the rule policy (PK-ACC-046;
+            # delta review DR-07).
+            raise ValueError("the local policy serves only local")
         rows = [
             [verb, item.kind or "", item.namespace, item.name or ""]
             for item in items

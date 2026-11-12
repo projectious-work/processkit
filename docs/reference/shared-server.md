@@ -135,8 +135,12 @@ client cancels a request by closing its connection. Supported
   must remove identity headers sent by its clients. Header
   values are read as UTF-8.
 - `auth.x509.revocation-list` applies to every client
-  certificate, needs a list for every CA of the bundles, and is
+  certificate, needs a list for every CA of the bundles, must
+  hold `X509 CRL` blocks and nothing else (a certificate in it
+  would become a trust anchor; the start is refused), and is
   read at start.
+- Without `x509` and `trusted-proxy` in the chain the server
+  requests no client certificate.
 
 Reasons in `access.unauthenticated` records: `no-credential`, `invalid-token`, `expired`, `not-yet-valid`, `wrong-audience`, `wrong-issuer`, `bad-signature`, `rejected-algorithm`, `missing-user`, `untrusted-proxy-header`.
 

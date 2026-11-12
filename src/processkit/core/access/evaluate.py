@@ -15,7 +15,11 @@ from processkit.core.access.model import (
     Grant,
     RuleBase,
 )
-from processkit.core.access.sources import admitted, restricted_by
+from processkit.core.access.sources import (
+    admitted,
+    importable,
+    restricted_by,
+)
 from processkit.core.ports import Principal
 from processkit.core.repository.itemset import Item
 
@@ -60,6 +64,49 @@ def grants_of(
             or (grant.subject_kind == GROUP and grant.subject_name in groups)
         )
     ]
+
+
+def bound_grants(
+    base: RuleBase,
+    principal: Principal,
+    time: float,
+    imports: Iterable[object],
+    declared: Iterable[str] | None,
+) -> list[Grant]:
+    """The one assembly of rule sources and grants, for the shared
+    server and for ``auth can-i`` alike (delta review DR-11):
+    ``imports`` is the operator's import list, ``declared`` the
+    upstream names the served repository declares. Without the
+    declared names nothing is imported."""
+    return grants_of(base, principal, time, importable(imports, declared))
+
+
+def explain(
+    base: RuleBase,
+    items: Iterable[Item],
+    principal: Principal,
+    time: float,
+    imports: Iterable[object],
+    declared: Iterable[str] | None,
+    verb: str,
+    kind: str,
+    namespace: str,
+    name: str | None,
+) -> Decision:
+    """The decision for one request of ``principal``: with ``name``
+    for the served item of that identity (``deny`` when there is
+    none), without it on kind and verb alone (PK-ACC-047)."""
+    grants = bound_grants(base, principal, time, imports, declared)
+    if name is None:
+        return decide_kind(grants, base, verb, kind, namespace)
+    for item in items:
+        if (
+            item.identified
+            and not item.unserved
+            and item.key == (kind, namespace, name)
+        ):
+            return decide(grants, base, verb, item)
+    return DENY
 
 
 def _first(

@@ -16,6 +16,16 @@ CA = CaFacts(b"der-a", b"name-a", b"key-a")
 OTHER = CaFacts(b"der-b", b"name-b", b"key-b")
 
 
+def crl(tag: bytes) -> bytes:
+    """A file with one ``X509 CRL`` block; the fake reader maps the
+    whole content to list facts."""
+    return b"-----BEGIN X509 CRL-----\n" + tag + b"\n-----END X509 CRL-----\n"
+
+
+CRL = b"-----BEGIN X509 CRL-----\nAAAA\n-----END X509 CRL-----\n"
+CERT = b"-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"
+
+
 class Reader:
     """Bundles and lists by file content."""
 
@@ -27,9 +37,12 @@ class Reader:
         b"cert": (CaFacts(b"leaf", b"server", b"k"),),
     }
     lists = {
-        b"crl-a": (CrlFacts(b"name-a", NOW + 100),),
-        b"crl-ab": (CrlFacts(b"name-a", NOW + 100), CrlFacts(b"name-b", None)),
-        b"crl-stale": (CrlFacts(b"name-a", NOW - 1),),
+        crl(b"crlA"): (CrlFacts(b"name-a", NOW + 100),),
+        crl(b"crlAB"): (
+            CrlFacts(b"name-a", NOW + 100),
+            CrlFacts(b"name-b", None),
+        ),
+        crl(b"stale"): (CrlFacts(b"name-a", NOW - 1),),
     }
 
     def leaf(self, der):
@@ -55,9 +68,9 @@ def files() -> MemoryFS:
         "/etc/tls/ca-b.pem": b"ca-b",
         "/etc/tls/ca-ab.pem": b"ca-ab",
         "/etc/tls/rekeyed.pem": b"ca-a-rekeyed",
-        "/etc/tls/crl-a.pem": b"crl-a",
-        "/etc/tls/crl-ab.pem": b"crl-ab",
-        "/etc/tls/stale.pem": b"crl-stale",
+        "/etc/tls/crl-a.pem": crl(b"crlA"),
+        "/etc/tls/crl-ab.pem": crl(b"crlAB"),
+        "/etc/tls/stale.pem": crl(b"stale"),
         "/etc/tls/junk": b"junk",
         "/etc/tls/empty.key": b"  \n",
     }.items():
@@ -75,7 +88,7 @@ BASE = {
 }
 
 
-def check(fs=None, chain=True, build=None, **changes):
+def check(fs=None, chain=True, build=None, trusted=None, **changes):
     values = {**BASE, **changes}
     built: list = []
 
@@ -83,13 +96,28 @@ def check(fs=None, chain=True, build=None, **changes):
         built.append(settings)
         return "context"
 
+    used = fs or files()
+
+    def honest(context) -> int:
+        """Counts the distinct certificates of the listed bundles."""
+        settings = ServerSettings(**values)
+        seen = set()
+        for listed, path in (
+            (settings.has("x509"), settings.x509_bundle),
+            (settings.has("trusted-proxy"), settings.proxy_bundle),
+        ):
+            if listed and path:
+                seen |= {fact.der for fact in Reader.table[used.files[path]]}
+        return len(seen)
+
     found = startup.check(
         ServerSettings(**values),
-        fs or files(),
+        used,
         Reader(),
         build or default,
         NOW,
         chain,
+        trusted or honest,
     )
     return found, built
 
@@ -296,4 +324,91 @@ def test_two_bundles() -> None:
     assert (ambiguous.code, ambiguous.evidence["key"]) == (
         "access.file-unusable",
         "auth.trusted-proxy.ca-bundle",
+    )
+
+
+@pytest.mark.req("PK-ACC-014", "PK-ACC-038", "PK-ACC-039")
+def test_dr_01_a_revocation_list_file_holds_lists_only() -> None:
+    """Delta review DR-01: the TLS library trusts every certificate
+    of a file it loads, so a list file with anything else is refused
+    before the context is built."""
+    assert startup.only_revocation_lists(CRL)
+    assert startup.only_revocation_lists(b"\n" + CRL + b"\n\n" + CRL)
+    for bad in (
+        CRL + CERT,
+        CERT + CRL,
+        CRL + b"-----BEGIN TRUSTED CERTIFICATE-----\nAA\n"
+        b"-----END TRUSTED CERTIFICATE-----\n",
+        CRL + b"-----BEGIN X509 CERTIFICATE-----\nAA\n",
+        CRL + b"# a comment\n",
+        b"text" + CRL,
+        CRL.replace(b"AAAA", b"AA\n-----BEGIN CERTIFICATE-----\nAA"),
+        CERT,
+    ):
+        assert not startup.only_revocation_lists(bad), bad
+
+    class Both(Reader):
+        def revocation_lists(self, pem):
+            return self.lists[crl(b"crlA")]
+
+    for content in (CRL + CERT, CERT + CRL, CRL + b"junk"):
+        fs = files()
+        fs.put("/etc/tls/mixed.pem", content)
+        built: list = []
+
+        def build(settings, built=built):
+            built.append(settings)
+            return "context"
+
+        found = startup.check(
+            ServerSettings(**BASE, revocation_list="/etc/tls/mixed.pem"),
+            fs,
+            Both(),
+            build,
+            NOW,
+            True,
+            lambda context: 1,
+        )
+        assert isinstance(found, startup.Failure)
+        assert (found.code, found.evidence) == (
+            "access.file-unusable",
+            {"key": "auth.x509.revocation-list", "path": "/etc/tls/mixed.pem"},
+        )
+        assert found.facts["reason"] == startup.NOT_ONLY_LISTS
+        assert built == []
+
+
+@pytest.mark.req("PK-ACC-014", "PK-ACC-038", "PK-ACC-039")
+def test_dr_01_the_context_trusts_exactly_the_bundles() -> None:
+    """Defence in depth: whatever a loader read, a context that
+    trusts more or fewer certificates than the listed bundles hold
+    refuses the start."""
+    for count in (0, 2, 5):
+        found, _ = check(trusted=lambda context, count=count: count)
+        assert isinstance(found, startup.Failure), count
+        assert found.code == "access.file-unusable"
+        assert found.evidence["key"] == "auth.x509.ca-bundle"
+        assert found.facts["reason"] == startup.ANCHORS
+    listed, _ = check(
+        revocation_list="/etc/tls/crl-a.pem", trusted=lambda context: 2
+    )
+    assert listed.evidence["key"] == "auth.x509.revocation-list"
+    both = {
+        "authenticators": ("trusted-proxy", "x509"),
+        "proxy_names": ("p",),
+        "proxy_bundle": "/etc/tls/ca-ab.pem",
+    }
+    assert isinstance(check(**both)[0], startup.Prepared)
+    assert isinstance(
+        check(**both, trusted=lambda context: 3)[0], startup.Failure
+    )
+    # Without a certificate authenticator nothing may be trusted.
+    oidc = {
+        "authenticators": ("oidc",),
+        "oidc_issuer": "https://i",
+        "oidc_audience": "https://a",
+    }
+    assert isinstance(check(**oidc)[0], startup.Prepared)
+    assert check(**oidc, trusted=lambda context: 1)[0].code == (
+        "access.file-unusable"
     )
