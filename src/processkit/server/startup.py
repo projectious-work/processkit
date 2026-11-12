@@ -257,16 +257,17 @@ def check(
                 )
             )
     if both and x509_set & proxy_set:
-        # One CA in both bundles: a proxy's certificate could also be
-        # an x509 identity. The server never serves a configured
-        # proxy's connection as that identity, in either chain order
-        # (verification round 1, V-08); the operator is told all the
-        # same.
+        # One CA in both bundles: the chain of PK-ACC-035 accepts a
+        # proxy's certificate as its own x509 identity, first when
+        # x509 precedes trusted-proxy (review F-28), and otherwise
+        # when the proxy's identity headers are missing or invalid
+        # (verification round 1, V-08: open owner decision). A log
+        # record only; no decision depends on it.
         warnings.append(
             (
                 SHARED_CA,
                 "a CA is in both bundles: a certificate of a configured "
-                "proxy is never accepted by x509; use separate CAs",
+                "proxy is also accepted by x509; use separate CAs",
             )
         )
     return Prepared(resolved, context, x509_set, proxy_set, tuple(warnings))

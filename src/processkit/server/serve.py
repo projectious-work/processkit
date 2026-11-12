@@ -176,15 +176,13 @@ def run(
                 catalog.make("access.oidc-unavailable", reason=failure.reason),
             )
     verifier = PyJwtVerifier()
-    proxy_authenticator = None
     for name in settings.authenticators:
         if name == OIDC and keys is not None:
             authenticators.append(oidc.authenticator(settings, verifier, keys))
         elif name == X509:
             authenticators.append(x509.authenticator())
         elif name == PROXY:
-            proxy_authenticator = proxy.authenticator(settings)
-            authenticators.append(proxy_authenticator)
+            authenticators.append(proxy.authenticator(settings))
     # The only access policy of a shared server: Roles and Bindings.
     policy = RuleAccess(settings.imports)
     ctx.access = policy
@@ -232,7 +230,6 @@ def run(
         log=log,
         messages={code: catalog.make(code).message for code in MESSAGE_CODES},
         versions=services.release["mcpProtocolVersions"],
-        proxy_authenticator=proxy_authenticator,
     )
     listener = Listener(
         address,
