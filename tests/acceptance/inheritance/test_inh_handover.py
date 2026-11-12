@@ -383,8 +383,11 @@ def test_mcp_results_equal_the_cli_for_inherited_items(cli, mixed):
 
     with hm.serve(cli, repo) as server:
         for kind, name in KINDS:
+            # Without -n the CLI passes the root Container's namespace
+            # (cli@v1 PK-CLI-051, mcp_mapping).
             hm.assert_equivalent(
-                run("get", kind), server.tool("list", kind=kind), "get")
+                run("get", kind),
+                server.tool("list", kind=kind, namespace="root"), "get")
             if kind in LEVELLED:
                 hm.assert_equivalent(
                     run("get", kind, name, "--level", "1"),

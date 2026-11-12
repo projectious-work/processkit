@@ -455,10 +455,13 @@ def _extra_direct(doc):
     doc["upstreams"].append(dict(doc["upstreams"][0], name="zeta"))
 
 
+# "other-source" is arranged in the declaration, not in the lock: the
+# lock entry keeps the source its commit was fetched from, so that the
+# upstream counts as fetched and the exit code follows from the
+# outdated lock alone.
 LOCK_OUTDATED = {
     "other-ref": lambda doc: doc["upstreams"][0].update(ref="develop"),
-    "other-source": lambda doc: doc["upstreams"][0].update(
-        source="/srv/git/elsewhere"),
+    "other-source": None,
     "undeclared-direct-entry": _extra_direct,
     "missing-direct-entry": _drop_entry,
 }
@@ -469,9 +472,14 @@ LOCK_OUTDATED = {
 def test_outdated_lock_fails_validate_and_warns_elsewhere(
         cli, git, w, fault):
     pay = w.payments
-    hi.edit_lock(pay, LOCK_OUTDATED[fault])
+    if fault == "other-source":
+        hi.set_tables(pay, hi.upstream(
+            "platform", "/srv/git/elsewhere", "main"))
+    else:
+        hi.edit_lock(pay, LOCK_OUTDATED[fault])
     edited = hi.lock_bytes(pay)
     found = hi.fails(hi.validate(cli, pay), OUTDATED)
+    assert found["severity"] == "error", found
     assert found["scope"] == "file", found
     assert "processkit fetch" in found["fix"], found
     assert "processkit lock" in found["fix"], found
