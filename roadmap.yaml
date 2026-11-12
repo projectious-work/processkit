@@ -78,6 +78,7 @@ groups:
           explicit reviewed overrides, and record provenance for every served
           item.
         status: planned
+        devNote: dev-notes/PK1-P4-inheritance.md
         specs:
           - inheritance@v1
         dependencies: [PK1-P3]
