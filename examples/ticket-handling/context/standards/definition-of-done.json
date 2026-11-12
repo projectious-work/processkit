@@ -1,0 +1,57 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Standard",
+  "metadata": {
+    "labels": {
+      "process": "ticket-handling"
+    },
+    "name": "definition-of-done"
+  },
+  "spec": {
+    "applicability": {
+      "profiles": [
+        "engineering"
+      ]
+    },
+    "owner": "Engineering lead",
+    "references": [
+      {
+        "ref": "ProcessSpecification/ticket-handling",
+        "title": "Ticket handling process"
+      }
+    ],
+    "rules": [
+      {
+        "id": "DOD-001",
+        "level": "MUST",
+        "text": "The pull request names the ticket and describes the change and how it was verified."
+      },
+      {
+        "id": "DOD-002",
+        "level": "MUST",
+        "text": "Automated tests cover the changed behavior and pass."
+      },
+      {
+        "id": "DOD-003",
+        "level": "MUST",
+        "rationale": "A second person finds what the author no longer sees.",
+        "text": "A reviewer who did not write the change approves the pull request."
+      },
+      {
+        "id": "DOD-004",
+        "level": "SHOULD",
+        "text": "User-visible changes are described in the documentation or the changelog."
+      }
+    ],
+    "status": "active",
+    "summary": "What must be true before the change for a ticket goes to review and before the ticket counts as resolved.",
+    "title": "Definition of done for tickets",
+    "triggers": [
+      "definition of done",
+      "resolve ticket",
+      "review ticket",
+      "pull request"
+    ],
+    "version": "1.0.0"
+  }
+}

@@ -1,0 +1,5 @@
+schema-version = 1
+profiles = ["engineering", "support"]
+
+[content]
+directory = "context"

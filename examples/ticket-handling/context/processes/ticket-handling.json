@@ -1,0 +1,369 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "ProcessSpecification",
+  "metadata": {
+    "labels": {
+      "process": "ticket-handling"
+    },
+    "name": "ticket-handling"
+  },
+  "spec": {
+    "applicability": {
+      "profiles": [
+        "*"
+      ]
+    },
+    "decisions": [
+      "closed-tickets-stay-closed"
+    ],
+    "instanceSystem": {
+      "mcpServer": "MCPServer/issue-tracker",
+      "title": "Issue tracker",
+      "url": "https://tracker.example.invalid/"
+    },
+    "owner": "Support lead",
+    "shape": "state-machine",
+    "stateMachine": {
+      "initial": "new",
+      "states": [
+        {
+          "artifacts": [
+            {
+              "description": "A comment on the ticket with the reproduction result, the severity, the priority, and the reasons.",
+              "direction": "produced",
+              "name": "triage-note",
+              "title": "Triage note"
+            }
+          ],
+          "description": "The reporter created the ticket. Nobody has assessed it yet.",
+          "guidance": "Work through `Skill/triage-ticket`. Write the triage note as a comment on the ticket in the issue tracker, never as a file in this repository.\n\nA ticket leaves this state in one of two ways: *Accept* (to `triaged`, behind the gate `triage-complete`) or *Reject* (to `rejected`).",
+          "id": "new",
+          "inputs": [
+            {
+              "class": "working",
+              "description": "The ticket as the reporter wrote it, read from the issue tracker."
+            },
+            {
+              "class": "instruction",
+              "description": "The triage rules.",
+              "ref": "Standard/ticket-triage"
+            },
+            {
+              "class": "instruction",
+              "description": "The step-by-step triage procedure.",
+              "ref": "Skill/triage-ticket"
+            }
+          ],
+          "intent": "Assess the ticket: reproduce it, classify it, set severity and priority, and assign it or reject it.",
+          "references": [
+            "Standard/ticket-triage",
+            "Skill/triage-ticket",
+            "MCPServer/issue-tracker"
+          ],
+          "title": "New"
+        },
+        {
+          "artifacts": [
+            {
+              "direction": "required",
+              "name": "triage-note",
+              "title": "Triage note"
+            }
+          ],
+          "description": "The ticket has a severity, a priority, and an assignee. Work has not started.",
+          "id": "triaged",
+          "inputs": [
+            {
+              "artifact": "triage-note",
+              "class": "working",
+              "description": "The triage note of the ticket."
+            }
+          ],
+          "intent": "Wait in priority order until the assignee starts the work.",
+          "references": [
+            "MCPServer/issue-tracker"
+          ],
+          "title": "Triaged"
+        },
+        {
+          "artifacts": [
+            {
+              "description": "The pull request with the change. It names the ticket.",
+              "direction": "produced",
+              "name": "pull-request",
+              "title": "Pull request"
+            }
+          ],
+          "description": "The assignee works on the change that resolves the ticket.",
+          "guidance": "Keep the change as small as the ticket allows. When review comments sent the ticket back to this state, answer every comment in the pull request before you request the review again.",
+          "id": "in-progress",
+          "inputs": [
+            {
+              "artifact": "triage-note",
+              "class": "working",
+              "description": "The ticket and its triage note."
+            },
+            {
+              "class": "instruction",
+              "description": "What the change must fulfil before review.",
+              "ref": "Standard/definition-of-done"
+            },
+            {
+              "class": "reference",
+              "description": "Why a closed ticket is never reopened, in case the ticket links a closed one.",
+              "ref": "DecisionRecord/closed-tickets-stay-closed"
+            }
+          ],
+          "intent": "Implement the change and open a pull request that meets the definition of done.",
+          "references": [
+            "Standard/definition-of-done",
+            "MCPServer/issue-tracker"
+          ],
+          "title": "In progress"
+        },
+        {
+          "artifacts": [
+            {
+              "direction": "required",
+              "name": "pull-request",
+              "title": "Pull request"
+            },
+            {
+              "description": "The approval or the change request of the reviewer on the pull request.",
+              "direction": "produced",
+              "name": "review-record",
+              "title": "Review record"
+            }
+          ],
+          "description": "A reviewer examines the pull request.",
+          "guidance": "The reviewer is never the author of the change. Record the outcome of the gate `review-approved` on the ticket as `passed`, `failed`, or `waived`. A waiver states who granted it, the reason, its scope, and when it is reviewed.",
+          "id": "in-review",
+          "inputs": [
+            {
+              "artifact": "pull-request",
+              "class": "working",
+              "description": "The pull request under review."
+            },
+            {
+              "class": "instruction",
+              "description": "The criteria of the review.",
+              "ref": "Standard/definition-of-done"
+            }
+          ],
+          "intent": "Review the pull request against the definition of done, then approve it or request changes.",
+          "references": [
+            "Standard/definition-of-done"
+          ],
+          "title": "In review"
+        },
+        {
+          "description": "The change is approved and merged. The reporter has not confirmed the result yet.",
+          "guidance": "If the reporter does not answer within ten working days, a triager may waive the gate `reporter-confirmation` and close the ticket. The waiver is recorded on the ticket.",
+          "id": "resolved",
+          "inputs": [
+            {
+              "artifact": "review-record",
+              "class": "working",
+              "description": "The review record of the merged change."
+            }
+          ],
+          "intent": "Let the reporter check the result, then close the ticket or reopen it.",
+          "references": [
+            "MCPServer/issue-tracker"
+          ],
+          "title": "Resolved"
+        },
+        {
+          "description": "The ticket is done. It is never reopened; a returning problem gets a new ticket.",
+          "id": "closed",
+          "terminal": true,
+          "title": "Closed"
+        },
+        {
+          "description": "The ticket is a duplicate or is not actionable. The reason is on the ticket.",
+          "id": "rejected",
+          "terminal": true,
+          "title": "Rejected"
+        }
+      ],
+      "transitions": [
+        {
+          "from": "new",
+          "gates": [
+            {
+              "authority": [
+                "Role/triager"
+              ],
+              "blocking": true,
+              "description": "The ticket has what the assignee needs to start.",
+              "evidence": [
+                {
+                  "artifact": "triage-note",
+                  "description": "Link to the triage note on the ticket."
+                }
+              ],
+              "id": "triage-complete",
+              "kind": "check",
+              "title": "Triage complete",
+              "validator": {
+                "description": "The ticket carries one severity, one priority, an assignee, and a triage note, as the triage standard requires.",
+                "mcpServer": "MCPServer/issue-tracker",
+                "standard": "Standard/ticket-triage"
+              }
+            }
+          ],
+          "roles": [
+            "Role/triager"
+          ],
+          "title": "Accept",
+          "to": "triaged"
+        },
+        {
+          "from": "new",
+          "roles": [
+            "Role/triager"
+          ],
+          "title": "Reject",
+          "to": "rejected"
+        },
+        {
+          "from": "triaged",
+          "roles": [
+            "Role/assignee"
+          ],
+          "title": "Start work",
+          "to": "in-progress"
+        },
+        {
+          "from": "in-progress",
+          "gates": [
+            {
+              "authority": [
+                "Role/assignee"
+              ],
+              "blocking": true,
+              "evidence": [
+                {
+                  "artifact": "pull-request",
+                  "description": "Link to the pull request with a passing test run."
+                }
+              ],
+              "id": "change-ready",
+              "kind": "check",
+              "title": "Change ready for review",
+              "validator": {
+                "description": "The pull request names the ticket and its automated tests pass (DOD-001, DOD-002).",
+                "standard": "Standard/definition-of-done"
+              }
+            }
+          ],
+          "roles": [
+            "Role/assignee"
+          ],
+          "title": "Request review",
+          "to": "in-review"
+        },
+        {
+          "from": "in-review",
+          "roles": [
+            "Role/reviewer"
+          ],
+          "title": "Request changes",
+          "to": "in-progress"
+        },
+        {
+          "from": "in-review",
+          "gates": [
+            {
+              "authority": [
+                "Role/reviewer"
+              ],
+              "blocking": true,
+              "description": "A second person approved the change.",
+              "evidence": [
+                {
+                  "artifact": "review-record",
+                  "description": "Link to the approval on the pull request."
+                }
+              ],
+              "id": "review-approved",
+              "kind": "approval",
+              "title": "Review approved",
+              "validator": {
+                "description": "A reviewer who did not write the change approved the pull request (DOD-003).",
+                "standard": "Standard/definition-of-done"
+              },
+              "waiver": {
+                "authority": [
+                  "Role/triager"
+                ]
+              }
+            }
+          ],
+          "roles": [
+            "Role/reviewer"
+          ],
+          "title": "Approve",
+          "to": "resolved"
+        },
+        {
+          "from": "resolved",
+          "gates": [
+            {
+              "authority": [
+                "Role/reporter"
+              ],
+              "blocking": true,
+              "evidence": [
+                {
+                  "description": "Link to the confirming comment of the reporter on the ticket."
+                }
+              ],
+              "id": "reporter-confirmation",
+              "kind": "approval",
+              "title": "Reporter confirmation",
+              "validator": {
+                "description": "The reporter confirmed on the ticket that the problem is fixed.",
+                "mcpServer": "MCPServer/issue-tracker"
+              },
+              "waiver": {
+                "authority": [
+                  "Role/triager"
+                ]
+              }
+            }
+          ],
+          "roles": [
+            "Role/reporter",
+            "Role/triager"
+          ],
+          "title": "Confirm and close",
+          "to": "closed"
+        },
+        {
+          "from": "resolved",
+          "roles": [
+            "Role/reporter",
+            "Role/triager"
+          ],
+          "title": "Reopen",
+          "to": "in-progress"
+        }
+      ]
+    },
+    "status": "active",
+    "summary": "How a ticket moves from report to closure: a triager assesses it, an assignee implements the change, a reviewer approves it, and the reporter confirms the result. Tickets live in the issue tracker.",
+    "title": "Ticket handling",
+    "triggers": [
+      "ticket",
+      "tickets",
+      "ticket handling",
+      "triage ticket",
+      "resolve ticket",
+      "review ticket",
+      "close ticket"
+    ],
+    "version": "1.0.0",
+    "workItemType": "ticket"
+  }
+}

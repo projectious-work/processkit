@@ -1,0 +1,80 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Standard",
+  "metadata": {
+    "labels": {
+      "process": "ticket-handling"
+    },
+    "name": "ticket-triage"
+  },
+  "spec": {
+    "applicability": {
+      "profiles": [
+        "support"
+      ]
+    },
+    "owner": "Support lead",
+    "references": [
+      {
+        "ref": "ProcessSpecification/ticket-handling",
+        "title": "Ticket handling process"
+      },
+      {
+        "ref": "Skill/triage-ticket",
+        "title": "Triage skill"
+      }
+    ],
+    "rules": [
+      {
+        "id": "TRI-001",
+        "level": "MUST",
+        "rationale": "Reporters need to know early whether and when the ticket is handled.",
+        "text": "Triage every new ticket within one working day."
+      },
+      {
+        "id": "TRI-002",
+        "level": "MUST",
+        "text": "Reproduce a reported defect, or record why it cannot be reproduced, before you set a priority."
+      },
+      {
+        "id": "TRI-003",
+        "level": "MUST",
+        "section": "priority-matrix",
+        "text": "Set exactly one severity (critical, major, minor) and one priority (P1, P2, P3) on the ticket."
+      },
+      {
+        "id": "TRI-004",
+        "level": "MUST",
+        "text": "Write a triage note on the ticket: the reproduction result, the severity, the priority, and the reason for both."
+      },
+      {
+        "id": "TRI-005",
+        "level": "MUST",
+        "text": "When you reject a ticket, state the reason and, for a duplicate, link the original ticket."
+      },
+      {
+        "id": "TRI-006",
+        "level": "SHOULD",
+        "text": "Ask the reporter at most once for missing information before you reject the ticket as not actionable."
+      }
+    ],
+    "sections": [
+      {
+        "body": "| Severity | Many users affected | Few users affected |\n|---|---|---|\n| critical | P1 | P1 |\n| major | P1 | P2 |\n| minor | P2 | P3 |\n\n*critical*: data loss, a security problem, or the product cannot be used. *major*: a main function fails and there is no workaround. *minor*: everything else.",
+        "id": "priority-matrix",
+        "title": "Priority matrix"
+      }
+    ],
+    "status": "active",
+    "summary": "How a triager assesses a new ticket: reproduce, classify, set severity and priority, assign or reject.",
+    "title": "Ticket triage",
+    "triggers": [
+      "triage ticket",
+      "triage tickets",
+      "ticket priority",
+      "ticket severity",
+      "reject ticket"
+    ],
+    "version": "1.0.0"
+  }
+}

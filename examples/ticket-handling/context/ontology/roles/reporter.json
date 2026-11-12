@@ -1,0 +1,17 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Role",
+  "metadata": {
+    "labels": {
+      "process": "ticket-handling"
+    },
+    "name": "reporter"
+  },
+  "spec": {
+    "responsibilities": [
+      "Reports a problem or a request as a ticket in the issue tracker.",
+      "Answers questions about the ticket.",
+      "Confirms that a resolved ticket is fixed, or reopens it."
+    ]
+  }
+}

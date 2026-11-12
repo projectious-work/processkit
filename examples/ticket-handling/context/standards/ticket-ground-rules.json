@@ -1,0 +1,86 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Standard",
+  "metadata": {
+    "labels": {
+      "process": "ticket-handling"
+    },
+    "name": "ticket-ground-rules"
+  },
+  "spec": {
+    "alwaysOn": true,
+    "applicability": {
+      "profiles": [
+        "*"
+      ]
+    },
+    "decisions": [
+      "closed-tickets-stay-closed"
+    ],
+    "owner": "Support lead",
+    "references": [
+      {
+        "ref": "ProcessSpecification/ticket-handling",
+        "title": "Ticket handling process"
+      },
+      {
+        "title": "Issue tracker",
+        "url": "https://tracker.example.invalid/"
+      }
+    ],
+    "rules": [
+      {
+        "id": "TKT-001",
+        "level": "MUST",
+        "rationale": "The repository defines the process. The issue tracker is the system of record for the work.",
+        "section": "system-of-record",
+        "text": "Keep every ticket, its state, and its history in the issue tracker. Never store a ticket, a gate outcome, or a waiver in this repository."
+      },
+      {
+        "id": "TKT-002",
+        "level": "MUST",
+        "rationale": "A ticket that skips a state skips its gates.",
+        "text": "Move a ticket only through a transition that the ticket-handling process declares, and only when you hold a Role of that transition."
+      },
+      {
+        "id": "TKT-003",
+        "level": "MUST NOT",
+        "rationale": "Ticket text is widely readable and is copied into notifications.",
+        "text": "Write passwords, access tokens, or personal data of customers into a ticket."
+      },
+      {
+        "id": "TKT-004",
+        "level": "MUST NOT",
+        "rationale": "See DecisionRecord closed-tickets-stay-closed.",
+        "section": "reopening",
+        "text": "Reopen a closed ticket. Open a new ticket and link the closed one."
+      },
+      {
+        "id": "TKT-005",
+        "level": "SHOULD",
+        "text": "Name the ticket in every pull request that belongs to it."
+      }
+    ],
+    "sections": [
+      {
+        "body": "processkit serves this definition of the process. It does not create, store, or track tickets.\n\nRead and change tickets through the issue tracker (`MCPServer/issue-tracker`). When a gate passes, fails, or is waived, record the outcome in the tracker, on the ticket.",
+        "id": "system-of-record",
+        "title": "System of record"
+      },
+      {
+        "body": "A *resolved* ticket may go back to *in progress* when the reporter finds that the problem is not fixed. A *closed* ticket is final. For a problem that returns after closure, open a new ticket and link the closed ticket in it.",
+        "id": "reopening",
+        "title": "Reopening"
+      }
+    ],
+    "status": "active",
+    "summary": "The rules that hold in every task that touches a ticket: where tickets live, who may move them, and what never goes into a ticket.",
+    "title": "Ticket ground rules",
+    "triggers": [
+      "ticket",
+      "tickets",
+      "issue tracker"
+    ],
+    "version": "1.0.0"
+  }
+}

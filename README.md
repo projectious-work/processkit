@@ -498,6 +498,15 @@ Reference: [`docs/reference/shared-server.md`](docs/reference/shared-server.md);
 security model:
 [`docs/reference/shared-server-security.md`](docs/reference/shared-server-security.md).
 
+### Worked example: ticket handling (pre-release)
+
+[`examples/ticket-handling/`](examples/ticket-handling/) is a complete
+governing repository written from a natural-language description: a
+process with states, Roles, and Gates, the Standards and the Skill it
+uses, a decision record, and an issue-tracker catalog entry. Its README
+maps each sentence to the ontology and shows how to validate, inspect,
+and serve it. processkit stores the definition and never a ticket.
+
 ## Contributing
 
 Issues and pull requests are welcome. Start with

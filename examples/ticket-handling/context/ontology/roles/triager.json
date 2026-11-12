@@ -1,0 +1,21 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Role",
+  "metadata": {
+    "labels": {
+      "process": "ticket-handling"
+    },
+    "name": "triager"
+  },
+  "spec": {
+    "capabilities": [
+      "Skill/triage-ticket"
+    ],
+    "responsibilities": [
+      "Assesses every new ticket within one working day.",
+      "Sets the severity and the priority and assigns the ticket.",
+      "Rejects tickets that are duplicates or not actionable, with a reason.",
+      "Decides on waivers of the review gate and of the reporter confirmation."
+    ]
+  }
+}
