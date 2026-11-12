@@ -1,0 +1,16 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Role",
+  "metadata": {
+    "labels": {
+      "process": "ticket-handling"
+    },
+    "name": "assignee"
+  },
+  "spec": {
+    "responsibilities": [
+      "Implements the change that resolves the ticket.",
+      "Opens the pull request and requests the review."
+    ]
+  }
+}
