@@ -529,7 +529,7 @@ beta can be published". The ones that gate the steps above:
 | Proxy fall-through and unreserved `system:` names shipping as documented residuals | OD-55 (V-08, V-09) | step 1 |
 | The output schema that validating MCP clients reject (release journey 5) | OD-19 | step 1 |
 | Migration statement for the step from `v1.0.0-alpha.5` | OD-69, PK-COMPAT-002 | step 1 (the notes) |
-| Acceptance of the interim readings and of the conformance matrix | OD-01 to OD-98 | step 4 |
+| Acceptance of the interim readings and of the conformance matrix | OD-01 to OD-100 | step 4 |
 | Performance: reference host, load model, missed objective under 50 principals | A8-03, OD-56, OD-71 | step 1 (the notes), PK-PERF-001 to -004 |
 | Dependencies and platforms: the extra `server`, the Python 3.12 restriction, the Git floor, tested dependency versions | OD-38, OD-39, OD-35, OD-72 | step 1 |
 | Triage of the static analysis and the license allow-list | OD-82, OD-83 | step 3 |

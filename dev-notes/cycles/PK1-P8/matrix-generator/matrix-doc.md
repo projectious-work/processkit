@@ -1,8 +1,9 @@
 What each matrix needs before it passes:
 
 - **contract:** verification round 2 checks the corrections of
-  PK-STORE-013 (findings V1-01, V1-07), PK-CLI-027 (V1-06), and
-  PK-ARCH-013 (V1-08); the owner decides OD-19
+  PK-STORE-013 (findings V1-01, V1-07), PK-CLI-027 (V1-06, corrected
+  twice), and PK-ARCH-013 (V1-08); the owner decides OD-99 (readers
+  open a checked path by path), OD-19
   (output schema, release journey 5, PK-PROD-004), OD-60 (PK-CLI-012),
   OD-69 (PK-COMPAT-002), and OD-58 (PK-PROD-013), and answers the 22
   interim readings and the 6 specification inconsistencies.

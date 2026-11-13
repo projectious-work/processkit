@@ -1,17 +1,18 @@
 Cycle: roadmap phase PK1-P8, branch `feat/pk1-p8-beta`.
 
-**This matrix describes the product code of the commit
-`@DESCRIBED@`**, the merge of the implementation track's corrections
-for the findings V1-01 and V1-06 to V1-09 of the independent
-verification round 1 of PK1-P8
-([`verification-1.md`](verification-1.md)). That round judged the
-commit `@VERIFIED@`. Between `@VERIFIED@` and `@DESCRIBED@`, `spec/`,
+**This matrix describes the product code of the commit `@DESCRIBED@`**.
+It holds the implementation track's corrections for the findings V1-01
+and V1-06 to V1-09 of the independent verification round 1 of PK1-P8
+([`verification-1.md`](verification-1.md)), merged with `0c77171a`, and
+the second correction for V1-06 (link resolution identical on CPython
+3.12 to 3.14), merged with `@DESCRIBED@`. That round judged the commit
+`@VERIFIED@`. Between `@VERIFIED@` and `@DESCRIBED@`, `spec/`,
 `.standards/`, `tests/acceptance`, `tests/golden`, `pyproject.toml`,
 `uv.lock`, `ontology/`, and `src/processkit/_data` are unchanged; five
 product files, `tools/release/`, unit tests, and records changed
-(`implementation-log.md` section 9). The commits after `@DESCRIBED@`
-change records and documentation only. No verifier has seen any commit
-after `@VERIFIED@`.
+(`implementation-log.md` sections 9 and 10). The commits after
+`@DESCRIBED@` change records and documentation only. No verifier has
+seen any commit after `@VERIFIED@`.
 
 **The statuses are taken from the verification records.** A status is
 the last statement of the verifier of the delivering phase, or, for

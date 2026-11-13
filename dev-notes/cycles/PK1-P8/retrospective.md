@@ -102,20 +102,23 @@ that names several specifications counts under each):
 
 | Specification | Rows |
 |---|---|
-| `inheritance@v1` | 18 |
+| `inheritance@v1` | 20 |
 | `access-control@v1` | 17 |
 | `mcp-context-serving@v1` | 16 |
-| `cli@v1` | 12 |
+| `cli@v1` | 14 |
 | `v0-migration@v1` | 11 |
-| `security@v1` | 8 |
+| `security@v1` | 10 |
 | `ontology@v1` | 6 |
-| `repository-storage@v1` | 5 |
+| `repository-storage@v1` | 7 |
 | `content-kinds@v1` | 5 |
-| `docs/v1` | 5 |
-| none (roadmap, process, policy) | 7 |
+| `docs/v1` | 6 |
+| none (roadmap, process, policy) | 8 |
 
-94 rows in all. The matrix has 7 specification inconsistencies and 41
-rows that are satisfied only under an interim reading.
+100 rows in all (94 when this retrospective was written; OD-95 to OD-100
+were added after the corrections for verification round 1, and the table
+above was brought to that state). The matrix has 7 specification
+inconsistencies and 41 rows that are satisfied only under an interim
+reading.
 
 ## 5. Late defect detection: PK1-P5
 

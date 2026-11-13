@@ -33,9 +33,11 @@ OUT = "dev-notes/cycles/PK1-P8/conformance-matrix.md"
 # the verifier are statements about this commit.
 VERIFIED = "c147aa87"
 # The commit whose product code the matrix describes: the merge of the
-# corrections for V1-01 and V1-06 to V1-09. Later commits of the branch
-# change records and documentation only.
-DESCRIBED = "0c77171a"
+# second correction for V1-06 (link resolution identical on CPython
+# 3.12 to 3.14). The corrections for V1-01 and V1-06 to V1-09 were
+# merged before it with `0c77171a`. Later commits of the branch change
+# records and documentation only.
+DESCRIBED = "ad763eb9"
 # Who closes a row whose correction after PK1-P8 verification round 1
 # no verifier has checked.
 ROUND2 = "integration owner: PK1-P8 verification round 2"
@@ -198,13 +200,27 @@ put(CO, "V1-01, V1-07", "FU-01 is closed for the write pipeline and for "
     "major) and the directories it left behind (V1-07) were corrected "
     "after that round (`763c17bb`, `4002c5d3`; implementation log "
     "section 9). A window remains on platforms without descriptor "
-    "paths (OD-96)", "PK-STORE-013", closer=ROUND2 + "; host: the "
-    "window on macOS (OD-96)")
-put(CO, "V1-06", "P2 R-02 re-verified in " + P8V + " (closure "
-    "verified); the minor finding V1-06 (an internal error under a "
-    "racing swap) was corrected after that round (`71313b43`, "
-    "`9925bfd1`; implementation log section 9)", "PK-CLI-027",
-    "PK-SEC-004", closer=ROUND2)
+    "paths (OD-96). Open beside the findings: readers check a path "
+    "and then open it by path, so a racing local writer can make "
+    "processkit read through a link (OD-99); writes are not affected",
+    "PK-STORE-013", closer=ROUND2 + "; host: the window on macOS "
+    "(OD-96); owner: descriptor-based reads (OD-99)")
+V106 = ("P2 R-02 re-verified in " + P8V + " (closure verified); the "
+        "minor finding V1-06 (an internal error under a racing swap) "
+        "was corrected after that round (`71313b43`, `9925bfd1`; "
+        "implementation log section 9). The candidate runs at "
+        "`d25f0450` showed that the correction did not hold on CPython "
+        "3.13 and 3.14; corrected again (`9f0160fd`; implementation log "
+        "section 10). ")
+put(CO, "V1-06", V106 + "Seen and not changed: a `processkit.toml` "
+    "that vanishes during root selection would be `cli.internal-"
+    "error` (OD-100)", "PK-CLI-027",
+    closer=ROUND2 + "; implementation track: OD-100")
+put(CO, "V1-06", V106 + "The verifier's table of matrix corrections "
+    "names V1-06 for PK-CLI-027 only; the finding itself and \"Return "
+    "to implementation track\", item 2, name this row as well (a "
+    "bounded diagnostic instead of an internal error), so it shares "
+    "the status", "PK-SEC-004", closer=ROUND2)
 put(CO, "V1-09", "gates `lock-check`, `immutable-inputs`, `dependency-"
     "record`, `license-review`; " + P8V + ", release build; the minor "
     "finding V1-09 (digests were checked for presence, not truth) was "
@@ -223,11 +239,13 @@ put(PS, "CPython 3.12, 3.13, 3.14 on Linux arm64", "`artifact-"
     "to OD-75")
 put(PS, "", "artifact half shown on Linux arm64 with a `PATH` of `git` "
     "and `openssl` and an empty home directory (`artifact-"
-    "verification.md` section 6; `DEFERRED-part2.md`); a read-only "
-    "home directory and the other targets are open", "PK-CLI-017",
-    closer="integration owner: the read-only home directory in the "
-    "artifact run on the final candidate; host: the other targets "
-    "(WP8-10)")
+    "verification.md`; `DEFERRED-part2.md`). A first-use run with a "
+    "read-only home directory was done once, at `d25f0450`, with the "
+    "base install on CPython 3.12 only, and passed; it was not run on "
+    "3.13 or 3.14, not with the extra `server`, and by no verifier. "
+    "The other targets are open", "PK-CLI-017",
+    closer="integration owner: the read-only home directory on "
+    "CPython 3.13 and 3.14; host: the other targets (WP8-10)")
 
 # --- interim readings ----------------------------------------------
 put(SI, "E-01 (P2)", "", "PK-CONT-020")
@@ -303,7 +321,10 @@ put(S, "", "`version -o json` of the installed wheel reports the built "
     "provenance after a squash merge is open (OD-70)", "PK-OUT-005")
 put(S, "", "gate `security-policy`; `SECURITY.md`; " + P8V,
     "PK-SEC-012")
-put(S, "", "gate `lock-check` fails on a changed specifier; " + P8V,
+put(S, "", "gate `lock-check` fails on a changed specifier; " + P8V +
+    ". The finding V1-09 is filed on PK-SEC-011 only; its correction "
+    "added the gate `locked-digests` and left `lock-check` and the "
+    "dependency record unchanged, so the verifier's status stands",
     "PK-SEC-031")
 put(S, "draft notes", "notes \"Breaking changes\" and \"Relative to "
     "v0.x\"; " + P8V + "; `migrate` seam", "PK-COMPAT-004")

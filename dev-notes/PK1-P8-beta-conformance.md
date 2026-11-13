@@ -17,8 +17,11 @@ this note changes no status.
 
 Since that round the records were corrected, and the implementation
 track corrected the findings V1-01 and V1-06 to V1-09; its branch is
-merged (`0c77171a`; `implementation-log.md` section 9). **No verifier
-has seen any of these corrections.** What still stands between this
+merged (`0c77171a`; `implementation-log.md` section 9). The candidate
+runs at `d25f0450` then found that the correction of V1-06 did not
+hold on CPython 3.13 and 3.14; that was corrected and merged as well
+(`ad763eb9`; section 10 of the log). **No verifier has seen any of
+these corrections.** What still stands between this
 branch and "beta candidate ready":
 
 1. Verification round 2 of PK1-P8: the corrections of V1-01 and V1-06
@@ -29,18 +32,20 @@ branch and "beta candidate ready":
    platform matrix), the owner, or the artifact run on the candidate
    (PK-CLI-017, PK-REL-002).
 4. The declaration of the feature freeze (A8-08).
-5. The open items of the implementation track below, first the unit
-   test that fails on CPython 3.13 and 3.14 ("Validation"), then the
-   intermittent failures of two server test files (OD-97).
+5. The owner's answer on reads that open a checked path by path
+   (OD-99), a design decision with security weight.
+6. The open items of the implementation track below, first the
+   intermittent failures of two server test files (OD-97) and the
+   unhandled vanishing `processkit.toml` (OD-100).
 
 The definition is `baseline.md` section 3. State of its nine
 conditions, which verification round 2 has not yet seen:
 
 | # | Condition | State | Why |
 |---|---|---|---|
-| 1 | Every row has one status and evidence; no row partially satisfied or silently open | not held | The matrix is regenerated for `0c77171a` with 496 rows; 6 rows are partially satisfied, each names who closes it. Five rows (PK-STORE-013, PK-CLI-027, PK-SEC-004, PK-SEC-011, PK-ARCH-013) are "corrected, closure not independently verified" until verification round 2 |
-| 2 | PK1-P1 to PK1-P7 verified, no blocking or major finding open | not held | PK1-P5 is corrected, not independently re-verified (OD-76). The major finding V1-01 in the PK1-P2 and PK1-P4 write path is corrected and merged, not verified; a window remains on platforms without descriptor paths (OD-96) |
-| 3 | Suites pass from source and from the wheel, CPython 3.12 to 3.14, Linux arm64 | **not held** from source: one unit test fails on CPython 3.13 and 3.14; held from the wheel at `d25f0450` | The product code changed with the corrections for V1-01 and V1-06 to V1-09; the runs are repeated on the candidate commit and recorded in `artifact-verification.md` |
+| 1 | Every row has one status and evidence; no row partially satisfied or silently open | not held | The matrix is regenerated for `ad763eb9` with 496 rows; 6 rows are partially satisfied, each names who closes it. Five rows (PK-STORE-013, PK-CLI-027, PK-SEC-004, PK-SEC-011, PK-ARCH-013) are "corrected, closure not independently verified" until verification round 2 |
+| 2 | PK1-P1 to PK1-P7 verified, no blocking or major finding open | not held | PK1-P5 is corrected, not independently re-verified (OD-76). The major finding V1-01 in the PK1-P2 and PK1-P4 write path is corrected and merged, not verified; a window remains on platforms without descriptor paths (OD-96), and reads open a checked path by path (OD-99) |
+| 3 | Suites pass from source and from the wheel, CPython 3.12 to 3.14, Linux arm64 | see "Validation" | The product code changed with the corrections for V1-01 and V1-06 to V1-09; the runs are repeated on the candidate commit and recorded in `artifact-verification.md` |
 | 4 | Release build from a clean tree, fails closed | held at `d25f0450`, not verified | The minor findings V1-08 and V1-09 are corrected (gates `spec-freeze` with the freeze tags, `locked-digests`), not verified. The build now needs index access and the freeze tags (OD-98) |
 | 5 | PK-PERF-001 to -003 measured by the method on the development host | held | `performance.md` |
 | 6 | Documentation and notes describe observed behaviour | corrected, not verified | V1-03, V1-04, V1-10, V1-11, V1-12 are corrected on this branch, `MAINTENANCE.md`, `CONTRIBUTING.md`, and `docs/release-build.md` among them; open: the migration guide (table below) |
@@ -70,10 +75,10 @@ release candidates, signing, tags, publication, the merge to `main`
 | Beta documentation (WP8-07) | `docs/guide/` (eleven pages), `docs/reference/` (generated), `README.md`, `SECURITY.md`, `MAINTENANCE.md`, `CONTRIBUTING.md` | Written from observed behaviour; corrected after verification round 1 |
 | Release-notes draft (WP8-04) | `release-notes/v1.0.0-beta.1.md`, `CHANGELOG.md` `Unreleased` | Draft; the release commit finalizes both |
 | Conformance matrix | `cycles/PK1-P8/conformance-matrix.md` with its generator in `matrix-generator/` | 496 rows; not accepted |
-| Owner-decision list | `cycles/PK1-P8/baseline.md` section 5 | 98 rows and ten ambiguities; none decided |
+| Owner-decision list | `cycles/PK1-P8/baseline.md` section 5 | 100 rows and ten ambiguities; none decided |
 | Host handover | `cycles/PK1-P8/host-handover.md` | Fit for a host dry run on `d25f0450` only; not a publication handover |
 
-Matrix counts for `0c77171a`: 419 satisfied, 41 satisfied under an
+Matrix counts for `ad763eb9`: 419 satisfied, 41 satisfied under an
 interim reading, 9 corrected without an independent verification of
 the correction (4 of PK1-P5; 5 after PK1-P8 verification round 1), 6
 partially satisfied, 9 blocked by an owner decision, 3 deferred to the
@@ -200,7 +205,10 @@ acceptance run, which still passed.
   be authenticated. V1-01 (a local writer who races `fetch` could make
   it create directories outside the repository) is corrected on Linux
   and not verified; on platforms without descriptor paths an escape is
-  detected afterwards, not prevented (OD-96).
+  detected afterwards, not prevented (OD-96). Reads are weaker than
+  writes: a reader checks a path and then opens it by path, so a local
+  writer who wins a race can make processkit read and serve a file
+  outside the repository (OD-99, open, nothing accepted).
   The host steps run candidate-controlled code; that exception waits
   for the owner.
 - **Compatibility.** v1 breaks every interface of v0.x and of the v1
@@ -247,7 +255,8 @@ these items yet; opening issues is part of the owner's merge approval.
 | Item | What is open | Place |
 |---|---|---|
 | V1-01, V1-06 to V1-09 | Corrected and merged (`0c77171a`); not verified | `implementation-log.md` section 9; verification round 2 |
-| `real_path` on CPython 3.13 and 3.14 | The correction of V1-06 relies on an exception that `os.path.realpath` raises on 3.12 only; its unit test fails on 3.13 and 3.14; the consequence for callers is not assessed | `src/processkit/adapters/fs_local.py`; `cycles/PK1-P8/artifact-verification.md` section 3; before verification round 2 accepts V1-06 |
+| `real_path` on CPython 3.13 and 3.14 | Corrected and merged (`9f0160fd`, `ad763eb9`): the path is walked by the adapter itself, identical on the three versions. Before it, on 3.13 and 3.14 the item loader could read through a link that could not be resolved at that instant (a racing writer was needed). Not verified | `implementation-log.md` section 10; verification round 2 |
+| A vanishing `processkit.toml` during root selection (OD-100) | `core/repository/root.py` reads an ancestor's file after an existence test without handling an error; would be `cli.internal-error`. Seen in the code, not reproduced | `src/processkit/core/repository/root.py`; before the release candidate |
 | Intermittent test failures (OD-97) | `tests/unit/server/test_serve_process.py` and `test_serve_modes.py` fail in some full runs under machine load and pass alone; cause not looked for | `tests/unit/server/`; before the release candidate |
 | `fetch` interrupted while Git lists references (OD-95) | Ends `failed`, exit 3, instead of `cancelled`, 130 or 143 (PK-CLI-029); a correction changes an exit code | `src/processkit/core/operations/fetch.py`; after the owner's answer to OD-95 |
 | FU-07 | No real-process test for the warning `inheritance.import-unknown-upstream` at shared-server start (PK-INH-059) | `tests/unit/server/`; before the final candidate |
@@ -286,7 +295,8 @@ these items yet; opening issues is part of the owner's merge approval.
 | The five publication gates | A third verification round of PK1-P5 (OD-76); signing (A8-02); the output schema for validating MCP clients (OD-19); publishing with a partial platform matrix (OD-75, A8-06); the load model (OD-71, A8-03) | `baseline.md` section 5, "Decide first" |
 | V-08, V-09 | Proxy fall-through and unreserved `system:` names: documented residuals with operator mitigations, or `access-control@v2` | OD-55 |
 | Rows blocked by a decision | PK-PROD-013 (OD-58), PK-CLI-012 (OD-60), PK-COMPAT-002 (OD-69) | `baseline.md` section 5, "Decide next" |
-| The other decisions | 98 rows and ten ambiguities in all | `baseline.md` sections 5 and 6 |
+| Reads that open a checked path by path (OD-99) | A local writer who swaps a checked path for a link between check and open makes processkit read through it; writes are not affected. Descriptor-based reads in the file-system port are proposed as hardening before the release candidate, or a written acceptance of the window | `baseline.md` section 5; `implementation-log.md` section 10 |
+| The other decisions | 100 rows and ten ambiguities in all | `baseline.md` sections 5 and 6 |
 | Security-boundary exception | The host steps run candidate-controlled code | `host-handover.md` section 7, first row |
 | Feature freeze | Declare it, with its definition | this note; A8-08 |
 | Merge, statuses, release | Acceptance of the matrix, the squash merge to `main`, the roadmap statuses in a separate `chore/` pull request, `release/v1.0.0-beta.1`, tag, signatures, publication | A8-12; `host-handover.md` section 5 |
