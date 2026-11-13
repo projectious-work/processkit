@@ -49,7 +49,7 @@ conditions as round 2 gives them, updated for the corrections since:
 |---|---|---|---|
 | 1 | Every row has one status and evidence; none partially satisfied or silently open | **not held** | The six row corrections of round 2 are applied. PK-STORE-013 (V2-01) and PK-CLI-029 (V2-02), which round 2 classified "partially satisfied", are corrected and "closure not independently verified": the owner accepts the corrections or has them verified, and answers OD-99 for the remaining window. The host for PK-CLI-016, -017, -018, -045 and PK-REL-002 (WP8-10, PK1-P9) |
 | 2 | PK1-P1 to PK1-P7 verified; no blocking or major finding open | **not held** | The owner: PK1-P5 is corrected, not independently re-verified (OD-76). V2-01 (major) is corrected and not independently verified; the remaining window waits for OD-99. V1-01 is closed on Linux; macOS is the host's (OD-96) |
-| 3 | Suites pass from source and from the wheel, CPython 3.12 to 3.14, Linux arm64 | held at `ef6b43a4` (round 2); repeated on the final candidate ("Validation") | — |
+| 3 | Suites pass from source and from the wheel, CPython 3.12 to 3.14, Linux arm64 | held: at `ef6b43a4` (round 2) and again at `75e761a1`, the candidate after the corrections ("Validation"); the second run is not verified | — |
 | 4 | Release build from a clean tree, fails closed | held | Minor V2-03 is corrected, not verified; the residuals of OD-98 are recorded |
 | 5 | PK-PERF-001 to -003 measured by the method on the development host | held | — (the measurement was not repeated after the corrections) |
 | 6 | Documentation and notes describe observed behaviour | held, with one correction | V2-04: the OD-99 statements in the release notes and in the list are reworded; not verified. Two outcome changes without a race are in the release notes, the changelog, and the troubleshooting page, each observed with the CLI |
@@ -73,14 +73,14 @@ release candidates, signing, tags, publication, the merge to `main`
 |---|---|---|
 | Integrated branch | `feat/pk1-p8-beta`: the phase branches of PK1-P1 to PK1-P7 and the PK1-P8 tracks, merged without squashing; more than 180 commits ahead of `main` (`ee2efce4`) | PK1-P5 entered through entry gate E0 with both verification reports |
 | Release build (WP8-01) | `tools/release/`, `docs/release-build.md` | 23 gates since the correction of V1-09 (22 before); clean tree; stamped `sourceCommit`; wheel and source distribution with allow-listed content; `SHA256SUMS`; CycloneDX bill of materials; advisory, static-analysis, secret, and license gates; two byte-identical builds; nothing signed |
-| Artifact verification (WP8-02) | `cycles/PK1-P8/artifact-verification.md` | At `ef6b43a4`, Linux arm64: the acceptance suite against the installed wheel with the extra `server` on CPython 3.12.11, 3.13.5, and 3.14.10, 1827 passed each; the base install on 3.12.11, 1587 passed; the unit suite from source passed on all three versions; no failure |
+| Artifact verification (WP8-02) | `cycles/PK1-P8/artifact-verification.md` | At `75e761a1`, Linux arm64: the acceptance suite against the installed wheel with the extra `server` on CPython 3.12.11, 3.13.5, and 3.14.10, 1827 passed each; the base install on 3.12.11, 1587 passed; the unit suite from source passed on all three versions; no failure |
 | Performance record (WP8-03) | `cycles/PK1-P8/performance.md`, `tools/perf/` | By the method of the specification on the development host: the stdio objectives met; the cached objective of the shared server not met under the literal closed loop (p95 469 ms with 50 principals), met under a request-rate reading; causes classified |
 | Hardening and follow-ups (WP8-05, WP8-06) | `cycles/PK1-P8/implementation-log.md` | FU-01, FU-04, FU-10, FU-13, real-signal tests, schema fixtures, H-04 (local principal), H-05, H-08 done; contract unchanged |
 | Beta documentation (WP8-07) | `docs/guide/` (eleven pages), `docs/reference/` (generated), `README.md`, `SECURITY.md`, `MAINTENANCE.md`, `CONTRIBUTING.md` | Written from observed behaviour; corrected after verification round 1 |
 | Release-notes draft (WP8-04) | `release-notes/v1.0.0-beta.1.md`, `CHANGELOG.md` `Unreleased` | Draft; the release commit finalizes both |
 | Conformance matrix | `cycles/PK1-P8/conformance-matrix.md` with its generator in `matrix-generator/` | 496 rows; the six row corrections of round 2 applied; two rows corrected since, not verified |
 | Owner-decision list | `cycles/PK1-P8/baseline.md` section 5 | 100 rows and ten ambiguities; none decided |
-| Host handover | `cycles/PK1-P8/host-handover.md` | Fit for a host dry run on `ef6b43a4` only; not a publication handover |
+| Host handover | `cycles/PK1-P8/host-handover.md` | Fit for a host dry run on `75e761a1` only; not a publication handover |
 
 Matrix counts for `9b453f70`: 422 satisfied, 41 satisfied under an
 interim reading, 6 corrected without an independent verification of
@@ -168,36 +168,33 @@ Run for the records corrections on this branch, from the source tree:
 | Standards | `python3 .standards/standards.py check` | `company standards v2.2.0: ok` |
 | Guide statements | each corrected statement run with `uv run python -m processkit` in temporary Git repositories | observations are in the pages |
 
-Run on the candidate `ef6b43a4` (tree `beb8a733`), which holds the
-corrections for V1-01 and V1-06 to V1-09, the second correction of
-V1-06 for CPython 3.13 and 3.14 (`ad763eb9`), and the corrected
+Run on the candidate `75e761a1` (tree `14704f23`), which holds the
+corrections after verification round 2 (`9b453f70`) and the corrected
 records; by the integration owner's session, not by a verifier
-(`cycles/PK1-P8/artifact-verification.md`):
+(`cycles/PK1-P8/artifact-verification.md`). Round 2 re-read the
+earlier runs at `ef6b43a4` and ran its own spot checks there.
 
 | Check | Command or source | Result |
 |---|---|---|
-| Release build | `uv run python -m tools.release.build` | 23 gates passed, among them `locked-digests` (459 locked files, 635 requirement digests) and `spec-freeze` (9 versions against their tags); two byte-identical builds; nothing signed |
+| Release build | `uv run python -m tools.release.build` | 23 gates passed, among them `locked-digests` (459 locked files, 635 requirement digests, each against its pinned version) and `spec-freeze` (9 versions against their tags); two byte-identical builds; nothing signed |
 | Acceptance against the installed wheel, extra `server` | section 2 of the record; CPython 3.12.11, 3.13.5, 3.14.10, one after another | 1827 passed on each; 0 failed, 0 skipped, no rerun |
-| Acceptance against the base install | the suite without `tests/acceptance/access`, CPython 3.12.11, uninterrupted run | 1587 passed; `mcp serve --http` reports `cli.server-extra-missing`, exit 3, on all three versions |
+| Acceptance against the base install | the suite without `tests/acceptance/access`, CPython 3.12.11 | 1587 passed; `mcp serve --http` reports `cli.server-extra-missing`, exit 3, on all three versions |
 | First use with a read-only home directory | `version`, `init`, `create`, `validate`, one stdio session | all exit 0 and the home directory stayed empty on CPython 3.12.11, 3.13.5, and 3.14.10 |
-| Unit suite from source, CPython 3.12.11 | `uv run --python 3.12 pytest -q` | 1745 passed, 1 skipped (needs 3.13), 60 deselected |
-| Unit suite from source, CPython 3.13.5 | the same with 3.13 | 1746 passed, 60 deselected |
-| Unit suite from source, CPython 3.14.10 | the same with 3.14 | 1746 passed, 60 deselected |
-| Slow unit tests, CPython 3.12.11 | `uv run --python 3.12 pytest -q -m slow tests/unit` | 60 passed |
+| Unit suite from source, CPython 3.12.11 | `uv run --python 3.12 pytest -q` | 1772 passed, 1 skipped (needs 3.13), 87 deselected |
+| Unit suite from source, CPython 3.13.5 | the same with 3.13 | 1773 passed, 87 deselected |
+| Unit suite from source, CPython 3.14.10 | the same with 3.14 | 1773 passed, 87 deselected |
+| Slow unit tests, CPython 3.12.11 | `uv run --python 3.12 pytest -q -m slow tests/unit` | 87 passed |
 
-No failure. The unit test that failed on CPython 3.13 and 3.14 at
-`d25f0450` passes on all three versions after `ad763eb9`. A first base
-run of the sequence also passed but was interrupted by a pause of the
-machine; it was repeated alone and the uninterrupted run is the one of
-record.
+No failure, and no run was paused by the host: for each run the
+wall-clock span equals the duration `pytest` measured.
 
 Known gaps of the validation: nothing ran on x86_64 Linux or macOS;
 nothing ran on the reference host; no harness session and no real
-identity provider; no verifier has seen the corrections of this
-branch or of the implementation track; the performance measurement
-was not repeated after the corrections; OD-99 (reads that open a
-checked path by path) and OD-100 (a vanishing `processkit.toml`) are
-not corrected and no run provokes them.
+identity provider; the corrections after verification round 2 (V2-01,
+V2-02, V2-03, OD-100) are not independently verified, and these runs
+are no verification of them; the performance measurement was not
+repeated after the corrections; the remaining window of repository
+reads (OD-99) is not provoked by any run.
 
 ## Consequences
 
