@@ -528,3 +528,136 @@ changes an exit code and is not part of these findings (PK-CLI-029).
 3. A release build now needs the freeze tags in the repository it
    builds from (`git fetch --tags`) and the package index for the
    full build.
+
+## 10. V1-06 on CPython 3.13 and 3.14
+
+Source: the final-candidate runs. The unit test of `real_path`
+(`test_v106_real_path_survives_a_component_that_changes`) failed from
+source on CPython 3.13.5 and 3.14.10 and passed on 3.12.11. Branch
+`feat/pk1-p8-hardening`, started at `28be975f`; commit `9f0160fd`.
+
+### Cause
+
+Confirmed, with one addition. `os.path.realpath` (not strict) gives
+the same answers on the three interpreters for a tree that does not
+change: a missing component, a dangling link, a link to itself, a
+component whose directory cannot be searched (measured, ten cases).
+It differs in one case: a component that `lstat` reports as a link
+and that `readlink` then cannot read. 3.12.11 raises (`ENOENT`,
+`EINVAL`, and `EACCES` alike); 3.13.5 and 3.14.10 answer the path
+with the link left in it, as if the link were a directory or file of
+that name. The V1-06 correction of section 9 retried on the
+exception, so on 3.13 and 3.14 it never retried and never answered
+`/`.
+
+The addition: on 3.13 and 3.14 this was not only a missing retry. A
+link in the content directory that leads to a file outside the
+repository, examined while its target could not be read, was taken
+for a file inside the content directory; `check_file` then followed
+it with `stat`, found a regular file, and the file outside was read
+and served as an item. `validate` reported nothing. This needs a
+writer who replaces the link at that moment and puts it back; it is
+a read, not a write. Reproduced by the new test, which fails on 3.13
+before the change and passes on 3.12.
+
+### Change
+
+`adapters/fs_local.py`: `real_path` no longer calls
+`os.path.realpath`. `_resolve` walks the path component by component
+with `lstat` and `readlink`:
+
+- a link whose target cannot be read, a path with a NUL, and links
+  nested deeper than can be followed raise inside the adapter; the
+  resolution starts again, eight times at most, and then answers `/`,
+  which is inside no repository;
+- a component that does not exist or cannot be examined stays as it
+  is named, with what follows it; a link that leads back to itself
+  stays in the answer, unresolved. These are the answers of all three
+  interpreters, kept on purpose: answering `/` for them changes the
+  code and exit code of cases without a race (a content directory
+  that is a link to itself: `storage.symlink-escape`, exit 1, would
+  become `storage.invalid-content-directory`, exit 2; an item that is
+  such a link: `storage.special-file` would become
+  `storage.symlink-escape`). Each caller examines the answer again
+  and refuses the link; a test pins every such case.
+
+No code, category, exit code, or result shape changed on 3.12. On
+3.13 and 3.14 the racing cases now end as on 3.12.
+
+### Call sites
+
+Every use of `os.path.realpath`, `Path.resolve`, `os.readlink`, and
+`os.path.abspath` under `src/processkit` and `tools`:
+
+| Place | Call | On 3.12, 3.13, 3.14 |
+|---|---|---|
+| `adapters/fs_local.py` `real_path` | was `os.path.realpath`; now `_resolve` (`os.lstat`, `os.readlink`) | identical by construction; before: differed for a link that cannot be read |
+| `adapters/git_fetch.py` | `os.path.abspath` of the `git` program found on `PATH` | lexical, no link is read; identical |
+| `core/inheritance/tree.py` `real_path` | own resolution over the stored manifest of an upstream commit | no file-system call; identical |
+| `core/writes/overlay.py`, `core/serving/snapshot.py` `real_path` | pass the call on to the port | as `fs_local` |
+| `tools/release/gates.py` `source_identity` | `Path.resolve()` of the Git top level and of the repository | paths that exist; compared for equality; identical |
+| `tools/release/gates.py` `_freeze_tag` | `os.readlink` of a link in a frozen directory | an error fails the gate through `source-input`; identical |
+| `tools/release/artifact_env.py`, `tools/release/build.py`, `tools/generate.py`, `tools/gen/server.py`, `tools/perf/*`, `tools/v0_field_inventory.py` | `Path.resolve()` of the tool's own file, of arguments, of the installed module | build tooling on paths that exist; no decision depends on raising; identical |
+
+No other module of `src/processkit` resolves links; the core may not
+import `os` or `pathlib` (`tests/unit/test_architecture.py`).
+
+### Callers of `real_path`
+
+What each did on 3.13 and 3.14 with an unresolved answer (the path
+with the unreadable link left in it), before the change:
+
+| Caller | Use | With the unresolved answer | Safe |
+|---|---|---|---|
+| `repository/loader.py` `check_file` (items, companions, document sources) | a link is accepted when its resolution is inside the content directory (documents: the root), then `stat`, then the read by path | the link's own path is inside, `stat` follows the link, the file outside is read | **no**; fixed, test `test_an_item_link_that_cannot_be_resolved_is_never_read` |
+| `operations/context.py` `read_project` (content directory) | must resolve inside the working copy, not into `.git` or `.processkit` | passes; the loader then finds the link with `lstat` and reports `storage.symlink-escape` | yes, but another code and exit code than on 3.12 (1 instead of 2); fixed, test `test_a_content_directory_link_that_cannot_be_resolved_is_outside` |
+| `operations/context.py`, `operations/serve.py` (working copy) | the resolved Git top level must equal the root | unequal or equal; the root itself was resolved before | yes |
+| `repository/root.py` `select_root` (`--root`, `PROCESSKIT_ROOT`, discovery) | the resolved directory becomes the root | the link's path becomes the root; the comparison with the Git top level then fails (`storage.not-a-working-copy`) | yes |
+| `operations/selection.py` (`-f FILE`) | used only when the lexical path is outside the root | still outside: `storage.undeclared-path` | yes |
+| `server/startup.py` (private key) | the mode of the resolved file must be owner-only | `stat` follows the link and checks the file that is used | yes |
+| upstream cache (`adapters/upstream_cache_fs.py`) | does not call `real_path`; checks each cache directory with `lstat` | not affected | yes |
+
+After the change the eight cases without a race of
+`scratchpad/p8h/rp/callers.py` (content directory, item, `--root`,
+and `-f` as a link to itself, a dangling link, a link inside) give
+the same codes and exit codes on 3.12.11, 3.13.5, and 3.14.10.
+
+Not changed, on every interpreter: a reader checks a path (`lstat`,
+`real_path`, `stat`) and then opens it by path. A writer who replaces
+a checked file or directory by a link after the check and before the
+open makes processkit read through it. Writes go through descriptors
+(section 9, FU-01); reads do not. The upstream cache verifies what it
+reads by digest; repository items are not verified against anything.
+Closing this needs reads through descriptors in the file-system port
+and is larger than a correction.
+
+Also seen, not changed: `repository/root.py` reads `processkit.toml`
+of an ancestor after it tested that the file exists, without a
+handler for `OSError` (`--root` naming a content directory). A file
+that disappears in between would be `cli.internal-error`.
+
+### Tests
+
+- `tests/unit/adapters/test_adapters.py`: the walk against fifteen
+  paths of a tree that does not change, each also compared with
+  `os.path.realpath`; a link that cannot be read (`ENOENT`, `EINVAL`,
+  `EACCES`) answers `/` after eight attempts; a component that cannot
+  be examined; the V1-06 test, unchanged.
+- `tests/unit/cli/test_main.py`: the item link, the content
+  directory link, and the links that lead nowhere, through the real
+  entry point.
+
+### Gates
+
+| Interpreter | `pytest -q` |
+|---|---|
+| CPython 3.12.11 | 1745 passed, 1 skipped |
+| CPython 3.13.5 | 1746 passed |
+| CPython 3.14.10 | 1746 passed |
+
+Before the change, 3.13.5 and 3.14.10: the V1-06 test and seven new
+tests failed; 3.12.11 passed them all. The skipped test
+on 3.12 is the one that needs 3.13 (`tests/unit/server/test_tls.py`).
+`pytest -q -m slow tests/unit` on 3.13.5: 60 passed in 454 seconds.
+`tools/generate.py --check`, `ruff check` and `ruff format --check`
+on `src tools tests/unit tests/fakes`, and `uv lock --check`: clean.
