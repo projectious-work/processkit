@@ -30,6 +30,7 @@ from processkit.core.ports import (
     GitReader,
     Identity,
     Interrupt,
+    LinkRefused,
     LogSink,
     Principal,
     ReleaseData,
@@ -285,7 +286,19 @@ def read_project(ctx: Context, *, for_init: bool = False) -> bool:
     if ctx.fs.lstat(config_path) is None:
         return for_init
     try:
-        data = ctx.fs.read_bytes(config_path, ctx.services.keys.max_bytes)
+        data = ctx.fs.read_bytes(
+            config_path, ctx.services.keys.max_bytes, root=root
+        )
+    except LinkRefused:
+        ctx.diagnostics.append(
+            catalog.make(
+                "storage.symlink-escape",
+                file=FILE_NAME,
+                path=FILE_NAME,
+                reason="its target is outside its root",
+            )
+        )
+        return False
     except OSError as error:
         ctx.diagnostics.append(
             catalog.make(

@@ -17,6 +17,8 @@ from processkit.core.ports import (
     FileStat,
     GitError,
     GitStatus,
+    LinkRefused,
+    NotRegularFile,
 )
 
 
@@ -40,6 +42,9 @@ class MemoryFS:
         self.before_remove: Any = None
         # Writing calls that named no root (PK1-P8 FU-01).
         self.unrooted: list[str] = []
+        # Reads with and without a root (PK1-P8 round 2, V2-01).
+        self.rooted: list[str] = []
+        self.unrooted_reads: list[str] = []
         self._cwd = cwd
         self.mkdir(cwd)
 
@@ -114,13 +119,40 @@ class MemoryFS:
         resolved = self._resolve(path)
         return None if resolved in self.links else self.lstat(resolved)
 
-    def read_bytes(self, path: str, limit: int) -> bytes:
+    def _rooted(self, path: str, root: str, within: str | None) -> str:
+        """The rooted read of the local adapter: links are followed only
+        while they stay inside ``within`` (default ``root``)."""
+        self.rooted.append(path)
+        boundary = (within or root).rstrip("/")
         resolved = self._resolve(path)
+        if resolved != boundary and not resolved.startswith(boundary + "/"):
+            raise LinkRefused(f"a link leaves its root: {path}")
+        return resolved
+
+    def read_bytes(
+        self,
+        path: str,
+        limit: int,
+        *,
+        root: str | None = None,
+        within: str | None = None,
+    ) -> bytes:
+        if root is None:
+            self.unrooted_reads.append(path)
+            resolved = self._resolve(path)
+        else:
+            resolved = self._rooted(path, root, within)
+        if resolved in self.specials or resolved in self.dirs:
+            raise NotRegularFile(f"not a regular file: {path}")
         if resolved not in self.files:
             raise FileNotFoundError(path)
         return self.files[resolved][: limit + 1]
 
-    def list_dir(self, path: str) -> list[str]:
+    def list_dir(self, path: str, *, root: str | None = None) -> list[str]:
+        if root is not None:
+            self._walk("list_dir", path + "/.", root)
+            if path in self.links:
+                raise OSError(f"a link: {path}")
         resolved = self._resolve(path)
         if resolved not in self.dirs:
             raise NotADirectoryError(path)
@@ -135,9 +167,15 @@ class MemoryFS:
     def real_path(self, path: str) -> str:
         return self._resolve(path)
 
-    def read_regular(self, path: str, limit: int) -> bytes:
+    def read_regular(
+        self, path: str, limit: int, *, root: str | None = None
+    ) -> bytes:
+        if root is not None:
+            self._walk("read_regular", path, root)
+        if path in self.links:
+            raise LinkRefused(f"a link: {path}")
         if path not in self.files:
-            raise OSError(f"not a regular file: {path}")
+            raise NotRegularFile(f"not a regular file: {path}")
         return self.files[path][: limit + 1]
 
     def _walk(self, call: str, path: str, root: str | None) -> None:

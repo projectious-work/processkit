@@ -347,7 +347,7 @@ class FsUpstreamCache:
         if self._fs.lstat(path) is None:
             return None
         try:
-            data = self._fs.read_bytes(path, limit)
+            data = self._fs.read_bytes(path, limit, root=self._root)
         except OSError:
             return None
         return data if len(data) <= limit else None
@@ -380,7 +380,9 @@ class FsUpstreamCache:
     def blob(self, sha256: str, limit: int) -> bytes:
         if not self._contained():
             raise FileNotFoundError(sha256)
-        return self._fs.read_bytes(self._absolute(blob_path(sha256)), limit)
+        return self._fs.read_bytes(
+            self._absolute(blob_path(sha256)), limit, root=self._root
+        )
 
     def paths(self, source: str, commit: str | None = None) -> list[str]:
         found = [refs_path(source)]

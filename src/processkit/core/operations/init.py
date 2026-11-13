@@ -31,11 +31,14 @@ def run(ctx: Context, request: InitRequest) -> OperationResult:
     """Plan configuration and the ignore block; always confirm."""
     assert ctx.root is not None
     ignore_path = paths.join(ctx.root, IGNORE_FILE)
-    existing = (
-        ctx.fs.read_bytes(ignore_path, READ_LIMIT)
-        if ctx.fs.lstat(ignore_path) is not None
-        else None
-    )
+    existing = None
+    if ctx.fs.lstat(ignore_path) is not None:
+        try:
+            existing = ctx.fs.read_bytes(ignore_path, READ_LIMIT, root=ctx.root)
+        except OSError:
+            # Gone, a link out of the root, or no file: planned as new;
+            # the write path refuses a link in its place.
+            existing = None
     plan = build_plan(
         ctx.fs,
         operation=COMMAND,

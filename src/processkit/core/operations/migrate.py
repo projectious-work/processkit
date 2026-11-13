@@ -115,7 +115,7 @@ def _reader(
             if found.kind != wanted:
                 return BAD
         try:
-            return ctx.fs.read_regular(current, limit)
+            return ctx.fs.read_regular(current, limit, root=root)
         except OSError:
             return BAD
 

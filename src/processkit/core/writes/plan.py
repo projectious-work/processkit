@@ -67,7 +67,13 @@ def current_digest(fs: FileSystem, root: str, path: str) -> str | None:
     if fs.lstat(absolute) is None:
         return None
     try:
-        return sha256_digest(fs.read_bytes(absolute, READ_LIMIT))
+        # A repository file is read by the walk from the root; an input
+        # outside it (``apply -f``) is no repository read.
+        inside = paths.is_inside(absolute, root)
+        data = fs.read_bytes(
+            absolute, READ_LIMIT, root=root if inside else None
+        )
+        return sha256_digest(data)
     except OSError:
         return None
 

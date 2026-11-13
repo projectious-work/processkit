@@ -18,7 +18,14 @@ from processkit.core.ontology.kinds import (
     KindTable,
 )
 from processkit.core.ontology.references import is_name
-from processkit.core.ports import DIRECTORY, FILE, LINK, FileSystem
+from processkit.core.ports import (
+    DIRECTORY,
+    FILE,
+    LINK,
+    FileSystem,
+    LinkRefused,
+    NotRegularFile,
+)
 from processkit.core.repository.itemset import Item
 from processkit.core.text import frontmatter
 from processkit.core.text.encoding import TextError, decode_text
@@ -116,8 +123,27 @@ class Loader:
         if problem:
             return None, problem
         limit = self.limits.file_bytes
+        boundary = self.root if document else self.absolute(self.content)
         try:
-            data = self.fs.read_bytes(self.absolute(relative), limit)
+            # Opened by the walk from the root, so a link that replaced
+            # the checked file or one of its directories after the
+            # check is not followed out of the boundary (PK-STORE-013;
+            # PK1-P8 round 2, V2-01). The refusals are those of the
+            # check for the same state.
+            data = self.fs.read_bytes(
+                self.absolute(relative), limit, root=self.root, within=boundary
+            )
+        except LinkRefused:
+            return None, self.catalog.make(
+                "storage.symlink-escape",
+                file=relative,
+                path=relative,
+                reason="its target is outside its root",
+            )
+        except NotRegularFile:
+            return None, self.catalog.make(
+                "storage.special-file", file=relative, path=relative
+            )
         except OSError as error:
             return None, self.catalog.make(
                 "cli.io-error",
@@ -228,7 +254,7 @@ class Loader:
         """Every non-directory entry below ``directory``, sorted."""
         out: list[str] = []
         try:
-            names = self.fs.list_dir(self.absolute(directory))
+            names = self.fs.list_dir(self.absolute(directory), root=self.root)
         except OSError:
             return out
         for name in names:
@@ -335,7 +361,7 @@ class Loader:
         if self.linked_component(directory) is not None:
             return []
         try:
-            names = self.fs.list_dir(self.absolute(directory))
+            names = self.fs.list_dir(self.absolute(directory), root=self.root)
         except OSError:
             return []
         out = []
@@ -394,7 +420,7 @@ class Loader:
         if self.is_nested_repository(directory):
             return
         try:
-            names = self.fs.list_dir(self.absolute(directory))
+            names = self.fs.list_dir(self.absolute(directory), root=self.root)
         except OSError:
             return
         suffix = info.extension_suffix if info else ".json"
@@ -502,7 +528,7 @@ class Loader:
         if directory and self.is_nested_repository(directory):
             return out
         try:
-            names = self.fs.list_dir(absolute)
+            names = self.fs.list_dir(absolute, root=self.root)
         except OSError:
             return out
         for name in names:

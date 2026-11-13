@@ -32,6 +32,16 @@ class AtomicReplaceError(OSError):
     """The atomic replace of a destination failed (PK-STORE-059)."""
 
 
+class LinkRefused(OSError):
+    """A rooted read met a link it may not follow: one whose target
+    leaves the boundary of the read, or any link for a read that
+    follows none (PK-STORE-013; PK1-P8 round 2, V2-01)."""
+
+
+class NotRegularFile(OSError):
+    """A read opened something that is not a regular file."""
+
+
 class GitError(Exception):
     """The Git state could not be determined; callers fail closed."""
 
@@ -87,17 +97,39 @@ class FileSystem(Protocol):
 
     def stat(self, path: str) -> FileStat | None: ...
 
-    def read_bytes(self, path: str, limit: int) -> bytes:
-        """Read at most ``limit + 1`` bytes."""
+    def read_bytes(
+        self,
+        path: str,
+        limit: int,
+        *,
+        root: str | None = None,
+        within: str | None = None,
+    ) -> bytes:
+        """Read at most ``limit + 1`` bytes of a regular file.
+
+        With ``root`` (a read of a repository file, PK-STORE-013):
+        ``path`` lies below ``root``, and every component below it is
+        opened relative to a descriptor of its parent without
+        following a link. A link that is met is read and followed by
+        the walk itself, only while the resolved path stays inside
+        ``within`` (default ``root``); otherwise ``LinkRefused``. The
+        kind is taken from the opened descriptor: anything but a
+        regular file is ``NotRegularFile``. ``root`` itself is trusted.
+        """
         ...
 
-    def read_regular(self, path: str, limit: int) -> bytes:
-        """Like ``read_bytes``, but ``OSError`` when the last path
-        component is a link or not a regular file (never followed)."""
+    def read_regular(
+        self, path: str, limit: int, *, root: str | None = None
+    ) -> bytes:
+        """Like ``read_bytes``, but no link is followed: the last
+        component (with ``root``: any component below it) being a link
+        is ``LinkRefused``; not a regular file is ``NotRegularFile``."""
         ...
 
-    def list_dir(self, path: str) -> list[str]:
-        """Entry names sorted by Unicode code point."""
+    def list_dir(self, path: str, *, root: str | None = None) -> list[str]:
+        """Entry names sorted by Unicode code point. With ``root`` the
+        directory is opened by the walk of ``make_dirs``: a component
+        below ``root`` that is a link is ``OSError``."""
         ...
 
     def real_path(self, path: str) -> str:

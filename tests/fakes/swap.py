@@ -87,6 +87,12 @@ class Swapper:
         self._busy = True
         try:
             shutil.rmtree(self.outside, ignore_errors=True)
+            if self.outside.is_file() or self.outside.is_symlink():
+                self.outside.unlink()
+            if self.ancestor.is_file() and not self.ancestor.is_symlink():
+                # A file is swapped too (PK1-P8 round 2, V2-01).
+                shutil.copy2(self.ancestor, self.outside)
+                return {""}
             if self.ancestor.is_dir():
                 shutil.copytree(self.ancestor, self.outside, symlinks=True)
             else:
@@ -142,7 +148,8 @@ class Swapper:
         if self.count == self.at and not self.swapped:
             self._busy = True
             try:
-                if self.ancestor.is_dir() and not self.ancestor.is_symlink():
+                real = self.ancestor.is_dir() or self.ancestor.is_file()
+                if real and not self.ancestor.is_symlink():
                     self.ancestor.rename(self.away)
                     if self.mode == LINK:
                         self.ancestor.symlink_to(self.outside)

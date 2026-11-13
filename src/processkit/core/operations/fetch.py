@@ -467,7 +467,9 @@ def run(
     if ctx.fs.lstat(lock_path) is not None:
         try:
             lock_now = sha256_digest(
-                ctx.fs.read_bytes(lock_path, ctx.settings.limits.file_bytes)
+                ctx.fs.read_bytes(
+                    lock_path, ctx.settings.limits.file_bytes, root=ctx.root
+                )
             )
         except OSError:
             lock_now = None

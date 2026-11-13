@@ -73,3 +73,22 @@ def test_discovery_stops_at_a_filesystem_boundary() -> None:
     assert found.root is None
     assert select(fs, "/w/a/sub/deep", flag="/w/a").root == "/w/a"
     assert select(fs, "/w/a/sub/deep", env="/w/a").root == "/w/a"
+
+
+@pytest.mark.req("PK-CLI-010", "PK-CLI-027")
+def test_od100_a_configuration_that_vanishes_during_selection() -> None:
+    """OD-100: the ancestor's ``processkit.toml`` was seen, then cannot
+    be read; the selection reports the root as not found, as for an
+    absent file, instead of raising."""
+    fs = tree()
+    real = fs.read_bytes
+
+    def gone(path, limit, **kwargs):
+        if path.endswith("/processkit.toml"):
+            raise FileNotFoundError(path)
+        return real(path, limit, **kwargs)
+
+    fs.read_bytes = gone
+    found = select(fs, "/w/a", flag="context")
+    assert found.root is None
+    assert [d.code for d in found.diagnostics] == ["cli.root-not-found"]

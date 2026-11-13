@@ -54,7 +54,13 @@ def select_root(
         for ancestor in _ancestors(directory):
             if not _has_config(fs, ancestor):
                 continue
-            data = fs.read_bytes(paths.join(ancestor, FILE_NAME), _READ_LIMIT)
+            try:
+                data = fs.read_bytes(
+                    paths.join(ancestor, FILE_NAME), _READ_LIMIT
+                )
+            except OSError:
+                # Gone since it was seen (OD-100): as if absent.
+                break
             content = lenient_content_directory(data)
             if content and paths.join(ancestor, content) == directory:
                 note = catalog.make(

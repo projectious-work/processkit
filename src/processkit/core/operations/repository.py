@@ -372,11 +372,16 @@ def open_snapshot(
     )
     limit = ctx.services.keys.max_bytes
     lock_path = paths.join(ctx.root, LOCK_NAME)
-    lock = (
-        sha256_digest(reader.read_bytes(lock_path, limit))
-        if reader.lstat(lock_path)
-        else None
-    )
+    lock = None
+    if reader.lstat(lock_path):
+        try:
+            lock = sha256_digest(
+                reader.read_bytes(lock_path, limit, root=ctx.root)
+            )
+        except OSError:
+            # Gone or refused since the check: as if absent; the read
+            # of the lock itself reports it.
+            lock = None
     config = sha256_digest(ctx.project_bytes or b"")
     snapshot = Snapshot(
         root=ctx.root,

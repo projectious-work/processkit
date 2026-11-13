@@ -21,6 +21,8 @@ from processkit.core.ports import (
     SPECIAL,
     AtomicReplaceError,
     GitError,
+    LinkRefused,
+    NotRegularFile,
     UnmergedIndex,
 )
 
@@ -502,3 +504,141 @@ def test_real_path_keeps_a_component_it_cannot_examine(tmp_path: Path) -> None:
         assert FS.real_path(f"{locked}/in/f") == f"{locked}/in/f"
     finally:
         locked.chmod(0o755)
+
+
+def _tree(base: Path) -> Path:
+    """root/content/{a.json, sub/b.json, links}, root/other.json, and
+    outside/secret.json next to the root."""
+    root = base / "root"
+    (root / "content/sub").mkdir(parents=True)
+    (root / "content/a.json").write_text("a")
+    (root / "content/sub/b.json").write_text("b")
+    (root / "other.json").write_text("other")
+    (base / "outside").mkdir()
+    (base / "outside/secret.json").write_text("SECRET")
+    (root / "content/rel.json").symlink_to("sub/b.json")
+    (root / "content/abs.json").symlink_to(root / "content/a.json")
+    (root / "content/chain.json").symlink_to("rel.json")
+    (root / "content/up.json").symlink_to("../other.json")
+    (root / "content/out.json").symlink_to(base / "outside/secret.json")
+    (root / "content/far.json").symlink_to("../../outside/secret.json")
+    (root / "content/loop.json").symlink_to("loop.json")
+    (root / "content/dir").symlink_to("sub")
+    (root / "content/linked").symlink_to(base / "outside")
+    os.mkfifo(root / "content/pipe")
+    return root
+
+
+@pytest.mark.req("PK-STORE-013")
+def test_v201_a_rooted_read_follows_links_only_inside_its_boundary(
+    tmp_path: Path,
+) -> None:
+    """The contract allows a link whose target is a regular file
+    inside the root; the walk resolves it itself, never by path."""
+    root = _tree(Path(os.path.realpath(tmp_path)))
+    content = f"{root}/content"
+
+    def read(name: str, within: str | None = content) -> bytes:
+        return FS.read_bytes(
+            f"{content}/{name}", 100, root=str(root), within=within
+        )
+
+    assert read("a.json") == b"a"
+    assert read("sub/b.json") == b"b"
+    assert read("rel.json") == b"b"
+    assert read("abs.json") == b"a"
+    assert read("chain.json") == b"b"
+    assert read("dir/b.json") == b"b"
+    assert read("up.json", within=None) == b"other"
+    for name in ("up.json", "out.json", "far.json", "linked/secret.json"):
+        with pytest.raises(LinkRefused):
+            read(name)
+    for name in ("out.json", "far.json", "linked/secret.json"):
+        with pytest.raises(LinkRefused):
+            read(name, within=None)
+    with pytest.raises(LinkRefused):
+        read("loop.json")
+    with pytest.raises(NotRegularFile):
+        read("pipe")  # never blocks on the FIFO
+    with pytest.raises(NotRegularFile):
+        read("sub")
+    with pytest.raises(FileNotFoundError):
+        read("missing.json")
+    with pytest.raises(OSError):
+        read("a.json/x")
+    with pytest.raises(LinkRefused):
+        FS.read_bytes(f"{tmp_path}/outside/secret.json", 100, root=str(root))
+
+
+@pytest.mark.req("PK-STORE-013")
+def test_v201_rooted_reads_that_follow_no_link(tmp_path: Path) -> None:
+    root = _tree(Path(os.path.realpath(tmp_path)))
+    content = f"{root}/content"
+    assert FS.read_regular(f"{content}/sub/b.json", 9, root=str(root)) == b"b"
+    for name in ("rel.json", "dir/b.json", "out.json"):
+        with pytest.raises(LinkRefused):
+            FS.read_regular(f"{content}/{name}", 9, root=str(root))
+    # Without a root only the last component is not followed.
+    assert FS.read_regular(f"{content}/dir/b.json", 9) == b"b"
+    with pytest.raises(LinkRefused):
+        FS.read_regular(f"{content}/rel.json", 9)
+    with pytest.raises(NotRegularFile):
+        FS.read_regular(f"{content}/pipe", 9, root=str(root))
+    assert FS.list_dir(f"{content}/sub", root=str(root)) == ["b.json"]
+    for name in ("dir", "linked"):
+        with pytest.raises(OSError):
+            FS.list_dir(f"{content}/{name}", root=str(root))
+    assert "a.json" in FS.list_dir(content, root=str(root))
+
+
+@pytest.mark.req("PK-STORE-013", "PK-SEC-001")
+@pytest.mark.parametrize(
+    "ancestor", ["content", "content/sub", "content/sub/b.json"]
+)
+@pytest.mark.parametrize("hold", [None, 1, 2])
+def test_v201_a_rooted_read_under_a_swap_at_every_call(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ancestor: str, hold
+) -> None:
+    """The ancestor is replaced by a link to a copy outside the root
+    with other content before each system call of the read in turn,
+    and optionally put back: the read returns the real bytes or
+    fails; it never returns the outside copy."""
+    from fakes.swap import LINK, Swapper
+
+    base = Path(os.path.realpath(tmp_path))
+    root = base / "root"
+    (root / "content/sub").mkdir(parents=True)
+    (root / "content/sub/b.json").write_text("inside")
+    outside = base / "outside"
+    swapper = Swapper(monkeypatch, root, ancestor, outside, LINK)
+    path = f"{root}/content/sub/b.json"
+    swapper.arm(None)
+    assert FS.read_bytes(path, 99, root=str(root), within=f"{root}/content")
+    total = swapper.count
+    assert total >= 3
+    seen = set()
+    for at in range(1, total + 1):
+        swapper.arm(None)
+        swapper.mirror()
+        for found in [outside, *outside.rglob("*")]:
+            if found.is_file():
+                found.write_text("OUTSIDE")
+        swapper.arm(at, hold)
+        for reader in ("bytes", "regular", "list"):
+            try:
+                if reader == "bytes":
+                    data = FS.read_bytes(
+                        path, 99, root=str(root), within=f"{root}/content"
+                    )
+                elif reader == "regular":
+                    data = FS.read_regular(path, 99, root=str(root))
+                else:
+                    data = " ".join(
+                        FS.list_dir(f"{root}/content/sub", root=str(root))
+                    ).encode()
+                seen.add(data)
+            except OSError as error:
+                seen.add(type(error).__name__)
+        swapper.arm(None)
+        swapper.restore()
+    assert b"OUTSIDE" not in seen

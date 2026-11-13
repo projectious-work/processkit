@@ -51,24 +51,33 @@ class OverlayFS:
             return None
         return self._base.stat(path)
 
-    def read_bytes(self, path: str, limit: int) -> bytes:
+    def read_bytes(
+        self,
+        path: str,
+        limit: int,
+        *,
+        root: str | None = None,
+        within: str | None = None,
+    ) -> bytes:
         if path in self._files:
             return self._files[path][: limit + 1]
         if path in self._hidden:
             raise FileNotFoundError(path)
-        return self._base.read_bytes(path, limit)
+        return self._base.read_bytes(path, limit, root=root, within=within)
 
-    def read_regular(self, path: str, limit: int) -> bytes:
+    def read_regular(
+        self, path: str, limit: int, *, root: str | None = None
+    ) -> bytes:
         if path in self._files:
             return self._files[path][: limit + 1]
         if path in self._hidden:
             raise FileNotFoundError(path)
-        return self._base.read_regular(path, limit)
+        return self._base.read_regular(path, limit, root=root)
 
-    def list_dir(self, path: str) -> list[str]:
+    def list_dir(self, path: str, *, root: str | None = None) -> list[str]:
         names: set[str] = set()
         if self._base.lstat(path) is not None:
-            names.update(self._base.list_dir(path))
+            names.update(self._base.list_dir(path, root=root))
         prefix = path.rstrip("/") + "/"
         for item in self._hidden:
             if item.startswith(prefix) and "/" not in item[len(prefix) :]:

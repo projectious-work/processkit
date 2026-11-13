@@ -154,14 +154,22 @@ class TreeReader:
             return OUTSIDE
         return f"{ROOT}/{resolved}" if resolved else ROOT
 
-    def list_dir(self, path: str) -> list[str]:
+    def list_dir(self, path: str, *, root: str | None = None) -> list[str]:
+        # A tree is resolved from its manifest; ``root`` changes nothing.
         relative = self._relative(path)
         resolved = None if relative is None else self._resolve(relative, True)
         if resolved is None or resolved not in self._dirs:
             raise NotADirectoryError(path)
         return sorted(self._dirs[resolved])
 
-    def read_bytes(self, path: str, limit: int) -> bytes:
+    def read_bytes(
+        self,
+        path: str,
+        limit: int,
+        *,
+        root: str | None = None,
+        within: str | None = None,
+    ) -> bytes:
         relative = self._relative(path)
         resolved = None if relative is None else self._resolve(relative, True)
         entry = self._entries.get(resolved) if resolved is not None else None
