@@ -172,7 +172,7 @@ os.execv({git!r}, [{git!r}, *sys.argv[1:]])
 @pytest.mark.parametrize(
     ("number", "code"), [(signal.SIGINT, 130), (signal.SIGTERM, 143)]
 )
-def test_v107_a_real_signal_during_fetch_leaves_no_private_directory(
+def test_v107_v202_a_real_signal_while_git_lists_references(
     git_env: Path, number: int, code: int
 ) -> None:
     """The operating system delivers the signal while Git lists the
@@ -216,15 +216,19 @@ def test_v107_a_real_signal_during_fetch_leaves_no_private_directory(
         if process.poll() is None:
             process.kill()
             process.communicate()
-    # The process ends by itself. Which code it ends with is not the
-    # subject here: today the interrupted listing is reported as
-    # ``inheritance.upstream-unreachable`` (reason ``interrupted``,
-    # exit 3) when no commit is left to fetch; see the PK1-P8
-    # implementation log, "Observed, not changed".
-    assert process.returncode in (3, code), err
+    # PK-CLI-029 (verification round 2, V2-02): the interrupt is the
+    # outcome, also when it came while Git listed the references.
+    assert process.returncode == code, err
     assert "Traceback" not in out + err
     document = json.loads(out)
     ENVELOPE.validate(document)
+    assert document["outcome"] == "cancelled"
     codes = [d["code"] for d in document["diagnostics"]]
-    assert "cli.internal-error" not in codes
+    assert "cli.interrupted" in codes and "cli.internal-error" not in codes
+    interrupted = next(
+        d for d in document["diagnostics"] if d["code"] == "cli.interrupted"
+    )
+    assert interrupted["category"] == "cancelled"
+    # fetch changes no repository file; the cache it began is gone.
+    assert document["changes"] == []
     assert not (root / ".processkit").exists()
