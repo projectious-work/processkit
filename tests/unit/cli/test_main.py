@@ -1410,6 +1410,128 @@ def test_fu01_an_ancestor_swapped_at_the_write_is_not_followed(
     assert list((governed / "context.real/processes").iterdir()) == []
 
 
+def _unreadable_links(monkeypatch, times: int | None) -> list[str]:
+    """Make reading a link fail, as it does when a racing writer has
+    replaced the link since it was seen; ``times`` None: always."""
+    real = os.readlink
+    failed: list[str] = []
+
+    def readlink(path, *args, **kwargs):
+        if times is None or len(failed) < times:
+            failed.append(os.fspath(path))
+            raise FileNotFoundError(path)
+        return real(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "readlink", readlink)
+    return failed
+
+
+@pytest.mark.req("PK-STORE-013", "PK-CLI-045", "PK-SEC-001")
+@pytest.mark.parametrize("times", [1, 3, None])
+def test_an_item_link_that_cannot_be_resolved_is_never_read(
+    governed: Path, tmp_path: Path, monkeypatch, times
+) -> None:
+    """A link in the content directory leads to a file outside the
+    repository. While the link is examined, reading its target fails
+    (a racing writer; once, three times, or always). On CPython 3.13
+    and 3.14 ``os.path.realpath`` then answers the path of the link
+    itself, which lies inside the content directory, and the file
+    outside was read and served as an item. On every interpreter the
+    link is refused now."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "leaked.json").write_text(
+        repos.dumps(repos.standard("leaked")), encoding="utf-8"
+    )
+    link = governed / "context/standards/leaked.json"
+    link.symlink_to(outside / "leaked.json")
+    failed = _unreadable_links(monkeypatch, times)
+    done = run("validate", "-o", "json", cwd=governed)
+    assert failed and set(failed) == {str(link)}
+    made = {d["file"]: d["code"] for d in done.json["diagnostics"]}
+    assert made == {"context/standards/leaked.json": "storage.symlink-escape"}
+    assert done.code == 1
+    failed.clear()
+    listed = run("get", "standards", "-o", "json", cwd=governed)
+    assert "leaked" not in listed.out
+
+
+@pytest.mark.req("PK-STORE-013", "PK-CLI-045")
+def test_a_content_directory_link_that_cannot_be_resolved_is_outside(
+    governed: Path, tmp_path: Path, monkeypatch
+) -> None:
+    """The same for the content directory: the diagnostic is the one
+    for a directory outside the working copy on every interpreter
+    (3.13 and 3.14 went on and refused the link later, with another
+    code and exit code)."""
+    outside = tmp_path / "outside"
+    (governed / "context").rename(outside)
+    (governed / "context").symlink_to(outside)
+    _unreadable_links(monkeypatch, None)
+    done = run("validate", "-o", "json", cwd=governed)
+    assert done.codes == ["storage.invalid-content-directory"]
+    assert done.code == 2
+
+
+@pytest.mark.req("PK-STORE-013", "PK-CLI-045")
+def test_links_that_lead_nowhere_are_refused_by_every_reader(
+    governed: Path, tmp_path: Path
+) -> None:
+    """Links without a target that can be reached (to themselves, to a
+    missing path) keep their place in the resolved path; each reader
+    refuses them with the code it has for a link. Pinned because the
+    resolution no longer comes from the standard library."""
+    standards = governed / "context/standards"
+    (standards / "loop.json").symlink_to("loop.json")
+    (standards / "dangling.json").symlink_to(tmp_path / "nowhere.json")
+    done = run("validate", "-o", "json", cwd=governed)
+    made = {d["file"]: d["code"] for d in done.json["diagnostics"]}
+    assert made == {
+        "context/standards/loop.json": "storage.special-file",
+        "context/standards/dangling.json": "storage.symlink-escape",
+    }
+    chosen = run(
+        "validate",
+        "-f",
+        "context/standards/loop.json",
+        "-o",
+        "json",
+        cwd=governed,
+    )
+    assert chosen.codes == ["storage.special-file"] and chosen.code == 1
+    (tmp_path / "rootloop").symlink_to("rootloop")
+    named = run(
+        "--root",
+        str(tmp_path / "rootloop"),
+        "validate",
+        "-o",
+        "json",
+        cwd=tmp_path,
+    )
+    assert named.codes == ["cli.root-not-found"] and named.code == 3
+    (tmp_path / "floop.json").symlink_to("floop.json")
+    away = run(
+        "validate",
+        "-f",
+        str(tmp_path / "floop.json"),
+        "-o",
+        "json",
+        cwd=governed,
+    )
+    assert away.codes == ["storage.undeclared-path"] and away.code == 2
+    for name in ("loop.json", "dangling.json"):
+        (standards / name).unlink()
+    (governed / "context").rename(governed / "content.real")
+    (governed / "context").symlink_to("context")
+    looped = run("validate", "-o", "json", cwd=governed)
+    assert looped.codes == ["storage.symlink-escape"] and looped.code == 1
+    (governed / "context").unlink()
+    (governed / "context").symlink_to(tmp_path / "nowhere")
+    dangling = run("validate", "-o", "json", cwd=governed)
+    assert dangling.codes == ["storage.invalid-content-directory"]
+    assert dangling.code == 2
+
+
 BAD = b"caf\xe9"
 
 
