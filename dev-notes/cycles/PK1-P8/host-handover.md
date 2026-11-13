@@ -29,44 +29,42 @@ Bottom line:
 | Version of the candidate | `1.0.0b1.dev0` (`processkit version`: `release: 1.0.0-beta.1.dev.0`) |
 | Intended release and tag | `1.0.0-beta.1`, tag `v1.0.0-beta.1`, on the squash commit of `release/v1.0.0-beta.1`. Neither exists |
 | Source repository | `https://github.com/projectious-work/processkit` |
-| Source commit | `5763ed605c89315ec4826098af419fbe2413d9b3` (branch `feat/pk1-p8-beta`, local and unpushed at the time of the build) |
-| Source tree | `0acf0331d3c75ae131d1a29c8c8069e19880756f` |
+| Source commit | `d25f04501bbe4335af66e72fcd4535fff3bd24f2` (branch `feat/pk1-p8-beta`, local and unpushed at the time of the build) |
+| Source tree | `1c0c3f9af8ba36d853e55c4b0bd6a65135df3c81` |
 | Producer | development container, Debian 13 (trixie), Linux aarch64, glibc 2.41 |
 | Toolchain | `uv` 0.7.22; Git 2.47.3; build interpreter CPython 3.12.11 (OpenSSL 3.0.16); `hatchling` 1.33.0 with the pinned closure of `tools/release/build-constraints.txt`; scanners `pip-audit` 2.10.1, `bandit` 1.9.4, `detect-secrets` 1.5.0, `cyclonedx-python-lib` 11.12.0 |
-| Build | `uv run python -m tools.release.build`, 2026-11-12T14:02:48Z to 14:03:07Z, result `passed`, 22 gates passed, two byte-identical builds |
-| Bundle locator (relative to the repository root) | `dist/release-evidence/1.0.0b1.dev0/5763ed605c89315ec4826098af419fbe2413d9b3/` |
+| Build | `uv run python -m tools.release.build`, 2026-11-12T20:04:22Z to 20:04:43Z, result `passed`, 23 gates passed (among them `locked-digests` and `spec-freeze` against the freeze tags), two byte-identical builds |
+| Bundle locator (relative to the repository root) | `dist/release-evidence/1.0.0b1.dev0/d25f04501bbe4335af66e72fcd4535fff3bd24f2/` |
 
 The commit is not on `origin`. The host needs it by a bundle or a push
 that the owner authorizes (section 3, step 1).
 
-Later commits of the branch (refreshed on 2026-11-12 after
-verification round 1, finding V1-13; the earlier text said "only
-`release-notes/`, `CHANGELOG.md`, and `dev-notes/`"):
+`d25f0450` is the candidate that the records of this cycle describe:
+it holds the corrections of the implementation track for the
+verification findings V1-01 and V1-06 to V1-09 (merged with
+`0c77171a`) and the records brought to that state. It replaces the
+earlier candidate `5763ed60`, whose handover is void.
 
-| Commit | What changed | In an artifact |
-|---|---|---|
-| `c674e4a7` | `CHANGELOG.md`, `release-notes/` (2 files) | `CHANGELOG.md` is a member of the source distribution |
-| `7bd0e563`, `c147aa87`, `b4d61ef4` | `dev-notes/` | no |
-| `a098a2d0` | `tools/perf/` (`corpus.py`, `mcp_smoke.py`, `server_smoke.py`, `stages.py`, `stats.py`), `tests/unit/perf/` (4 files) | no |
-| `70901cc1` | `tools/perf/server_smoke.py`, `tests/unit/perf/test_server_load.py` | no |
-| Records corrections after verification round 1 (`add69fb5` and the commits that follow it on the branch) | `dev-notes/`, `docs/guide/`, `release-notes/`, `tools/gen/pages/shared-server-security.md` with its generated page `docs/reference/shared-server-security.md`, and the `devNote` lines of `roadmap.yaml` | no |
+The commit that holds this file follows `d25f0450` and changes records
+only: `dev-notes/cycles/PK1-P8/artifact-verification.md`,
+`dev-notes/cycles/PK1-P8/host-handover.md`,
+`dev-notes/PK1-P8-beta-conformance.md`, and
+`release-notes/v1.0.0-beta.1.md`. None is a member of an artifact. A
+build of that commit differs from the tested one by the stamp only,
+and is still another candidate with other digests.
 
-`git log --stat 5763ed60..HEAD -- src tools pyproject.toml uv.lock`
-lists exactly `a098a2d0` and `70901cc1` (`tools/perf/`) and `add69fb5`
-(the generator page). `src/`, `pyproject.toml`, `uv.lock`, and
-`tools/release/` are unchanged since `5763ed60` on this branch, so the
-package content of a build of the branch tip equals that of the tested
-candidate except for the stamp, which holds the commit, and
-`CHANGELOG.md` in the source distribution. The digests therefore
-differ, and such a build is another candidate.
+**This handover describes `d25f0450` and does not carry over.** No
+verifier has seen that commit; verification round 2 may ask for
+changes, and the release commit sets the final version. Each of them
+needs a new build, the artifact runs of `artifact-verification.md`
+again, and a new handover with its own digests. A host dry run on
+`d25f0450` exercises the procedure and gives platform evidence for
+this development candidate only.
 
-**This handover describes `5763ed60` and does not carry over.** The
-corrections of the implementation track for the verification findings
-V1-01 and V1-06 to V1-09 change `src/` and `tools/release/`. The final
-candidate needs a new build, the artifact runs of
-`artifact-verification.md` again, and a new handover with its own
-digests. A host dry run on `5763ed60` exercises the procedure only; it
-is not evidence for the final candidate.
+Known before the hand-over, from the container runs: one unit test
+fails on CPython 3.13 and 3.14 from the source tree
+(`artifact-verification.md` section 3, classified as product, not
+corrected). The acceptance suite passed on all three versions.
 
 ## 2. Transferred files
 
@@ -75,13 +73,13 @@ first five; the digest of `build-record.json` is bound here.
 
 | Path | Bytes | SHA-256 |
 |---|---|---|
-| `processkit-1.0.0b1.dev0-py3-none-any.whl` | 503875 | `af08954ef30612d994a234acf559c4a38d691e34f3b2ae80b6002cf302b97660` |
-| `processkit-1.0.0b1.dev0.tar.gz` | 418359 | `d653b6a26b28c979103ef2ba8f1346d6d8904fc00202727e74d622288d35a2f2` |
-| `processkit-1.0.0b1.dev0.cdx.json` | 131578 | `0bb0d5425914ab5f70aa7d8d0396d50a1b6ae9b45dba8b57e5a4bfd12efc1297` |
+| `processkit-1.0.0b1.dev0-py3-none-any.whl` | 507371 | `6aa45ec1135cee4457f3e2c9347d98862d18bd907f9571c76e5653d80a7c5c7d` |
+| `processkit-1.0.0b1.dev0.tar.gz` | 422746 | `2049fe09447dcb7a60200e7ce782f9a8412257a64c78c62cd45f283dd2300d85` |
+| `processkit-1.0.0b1.dev0.cdx.json` | 131578 | `6bced3d8c3f016a1cec37cde7c06e44744a655e8c192a6d8feec8f165810bd03` |
 | `requirements-base.txt` | 13174 | `4ebc7c643a90b71a1bd7d7d5b9d123dac8f7d95477296a895009eb78b0409371` |
 | `requirements-server.txt` | 24860 | `0ccc2b17e9f5e074102926c1e8a733c908886a0a7bc2e0766851aafdeb028bf9` |
-| `SHA256SUMS` | 481 | `f0448522e2ce697c3d5e7570aabb9d639edceba9a6b9ea1e1f5fc7a9672d8f58` |
-| `build-record.json` | 17418 | `e2d6ec9a78424c84f0834dc4a4a3d9769b4ce8a22571133247b18dd429814ba7` |
+| `SHA256SUMS` | 481 | `0c695e4bf050fdb8ca60cadddbdf1c1434cd2db7ea6be1f4bcbec9c76fca989d` |
+| `build-record.json` | 20422 | `ca40ea42516c39efd4697a87cd8abb03878be252acb0672aa933d67b07168f2e` |
 
 `logs/` (raw scanner and build output) travels with the directory as
 evidence metadata and is not an input of any host step.
@@ -101,7 +99,7 @@ the intended one and does not exist:
   },
   "source": {
     "repository": "https://github.com/projectious-work/processkit",
-    "commit": "5763ed605c89315ec4826098af419fbe2413d9b3"
+    "commit": "d25f04501bbe4335af66e72fcd4535fff3bd24f2"
   },
   "producer": {
     "identity": "processkit development container (Debian 13, Linux aarch64), tools.release.build, integration owner session of PK1-P8",
@@ -147,19 +145,19 @@ the intended one and does not exist:
   "artifacts": [
     {
       "path": "processkit-1.0.0b1.dev0-py3-none-any.whl",
-      "sha256": "sha256:af08954ef30612d994a234acf559c4a38d691e34f3b2ae80b6002cf302b97660",
-      "size": 503875,
+      "sha256": "sha256:6aa45ec1135cee4457f3e2c9347d98862d18bd907f9571c76e5653d80a7c5c7d",
+      "size": 507371,
       "media_type": "application/zip"
     },
     {
       "path": "processkit-1.0.0b1.dev0.tar.gz",
-      "sha256": "sha256:d653b6a26b28c979103ef2ba8f1346d6d8904fc00202727e74d622288d35a2f2",
-      "size": 418359,
+      "sha256": "sha256:2049fe09447dcb7a60200e7ce782f9a8412257a64c78c62cd45f283dd2300d85",
+      "size": 422746,
       "media_type": "application/gzip"
     },
     {
       "path": "processkit-1.0.0b1.dev0.cdx.json",
-      "sha256": "sha256:0bb0d5425914ab5f70aa7d8d0396d50a1b6ae9b45dba8b57e5a4bfd12efc1297",
+      "sha256": "sha256:6bced3d8c3f016a1cec37cde7c06e44744a655e8c192a6d8feec8f165810bd03",
       "size": 131578,
       "media_type": "application/json"
     },
@@ -177,14 +175,14 @@ the intended one and does not exist:
     },
     {
       "path": "SHA256SUMS",
-      "sha256": "sha256:f0448522e2ce697c3d5e7570aabb9d639edceba9a6b9ea1e1f5fc7a9672d8f58",
+      "sha256": "sha256:0c695e4bf050fdb8ca60cadddbdf1c1434cd2db7ea6be1f4bcbec9c76fca989d",
       "size": 481,
       "media_type": "text/plain"
     },
     {
       "path": "build-record.json",
-      "sha256": "sha256:e2d6ec9a78424c84f0834dc4a4a3d9769b4ce8a22571133247b18dd429814ba7",
-      "size": 17418,
+      "sha256": "sha256:ca40ea42516c39efd4697a87cd8abb03878be252acb0672aa933d67b07168f2e",
+      "size": 20422,
       "media_type": "application/json"
     }
   ],
@@ -250,11 +248,11 @@ the intended one and does not exist:
     "intendedRelease": "1.0.0-beta.1",
     "tagNote": "the tag does not exist and must not be put on this development candidate; the release commit produces a new candidate and a new handover",
     "reportedRelease": "1.0.0-beta.1.dev.0",
-    "sourceTree": "0acf0331d3c75ae131d1a29c8c8069e19880756f",
+    "sourceTree": "1c0c3f9af8ba36d853e55c4b0bd6a65135df3c81",
     "sourceBranch": "feat/pk1-p8-beta",
-    "bundleLocator": "dist/release-evidence/1.0.0b1.dev0/5763ed605c89315ec4826098af419fbe2413d9b3/",
-    "buildStartedAt": "2026-11-12T14:02:48Z",
-    "buildFinishedAt": "2026-11-12T14:03:07Z",
+    "bundleLocator": "dist/release-evidence/1.0.0b1.dev0/d25f04501bbe4335af66e72fcd4535fff3bd24f2/",
+    "buildStartedAt": "2026-11-12T20:04:22Z",
+    "buildFinishedAt": "2026-11-12T20:04:43Z",
     "signaturesPresent": false,
     "targetClaims": {
       "tested": [
@@ -300,16 +298,16 @@ and CPython 3.12, 3.13, and a final 3.14 (through `uv` or by path).
 1. Check out the source commit and compare the tree.
 
    ```sh
-   git switch --detach 5763ed605c89315ec4826098af419fbe2413d9b3
+   git switch --detach d25f04501bbe4335af66e72fcd4535fff3bd24f2
    git rev-parse 'HEAD^{tree}'
-   # must print 0acf0331d3c75ae131d1a29c8c8069e19880756f
+   # must print 1c0c3f9af8ba36d853e55c4b0bd6a65135df3c81
    git status --short            # must print nothing
    ```
 
 2. Revalidate the imported bundle. Stop on any difference.
 
    ```sh
-   E=dist/release-evidence/1.0.0b1.dev0/5763ed605c89315ec4826098af419fbe2413d9b3
+   E=dist/release-evidence/1.0.0b1.dev0/d25f04501bbe4335af66e72fcd4535fff3bd24f2
    (cd "$E" && sha256sum -c SHA256SUMS)       # macOS: shasum -a 256 -c SHA256SUMS
    sha256sum "$E/SHA256SUMS" "$E/build-record.json"   # compare with section 2
    ```
@@ -430,6 +428,25 @@ and CPython 3.12, 3.13, and a final 3.14 (through `uv` or by path).
     `ssh` and from a real authenticated remote; other Git versions
     from 2.47.0 (OD-35).
 
+11. On macOS, the scratch directory of `fetch` (OD-96). macOS has no
+    descriptor paths, so Git reaches the private directory by an
+    absolute path; a component that becomes a link while Git runs is
+    detected after that Git process, not prevented. Run the unit
+    tests of the fetch adapter and the race tests there
+    (`tests/unit/adapters/test_git_fetch_pinned.py`, and with
+    `-m slow` `tests/unit/cli/test_fetch_race.py`) and record whether
+    any file appears outside the repository. Not run anywhere but
+    Linux.
+
+12. On every target, the unit suite from the source tree on CPython
+    3.13 and 3.14, to see whether the failure of
+    `artifact-verification.md` section 3 shows there as well.
+
+The release build itself stays in the container. If it is ever
+repeated elsewhere, it needs the package index and the freeze tags
+`spec/<slug>/v1` in the repository (`git fetch --tags`; OD-98). The
+host steps above need neither the tags nor a build.
+
 Expected results, from the container on Linux arm64: section 2 of
 `artifact-verification.md`.
 
@@ -512,7 +529,7 @@ beta can be published". The ones that gate the steps above:
 | Proxy fall-through and unreserved `system:` names shipping as documented residuals | OD-55 (V-08, V-09) | step 1 |
 | The output schema that validating MCP clients reject (release journey 5) | OD-19 | step 1 |
 | Migration statement for the step from `v1.0.0-alpha.5` | OD-69, PK-COMPAT-002 | step 1 (the notes) |
-| Acceptance of the interim readings and of the conformance matrix | OD-01 to OD-94 | step 4 |
+| Acceptance of the interim readings and of the conformance matrix | OD-01 to OD-98 | step 4 |
 | Performance: reference host, load model, missed objective under 50 principals | A8-03, OD-56, OD-71 | step 1 (the notes), PK-PERF-001 to -004 |
 | Dependencies and platforms: the extra `server`, the Python 3.12 restriction, the Git floor, tested dependency versions | OD-38, OD-39, OD-35, OD-72 | step 1 |
 | Triage of the static analysis and the license allow-list | OD-82, OD-83 | step 3 |
@@ -525,7 +542,7 @@ beta can be published". The ones that gate the steps above:
 | Requirement of the standard | State |
 |---|---|
 | Normative security boundary: candidate-controlled data must not select commands, executable paths, environment assignments, or repository coordinates; host tools run with an allow-listed environment, bounded arguments, timeouts, captured output, and exact cleanup; inputs are validated before execution and again before use | **Not met; exception to be recorded by the owner before any host run.** The host steps of section 3 run candidate-controlled code: step 3 runs `uv run python -m tools.release.artifact_env` from the candidate checkout (the candidate's own tooling selects what is installed and run), `uv run` builds an environment from the candidate's `pyproject.toml` and `uv.lock`, and steps 6 and 7 run the candidate's test suite, whose fixtures start `git`, `openssl`, and the installed program. For a platform matrix, running the candidate's tests on the target is the property under test and cannot be removed. What can be kept out of the candidate is the tooling that selects the commands: a host gate program at a fixed location outside the candidate, with the commands of section 3 as its fixed content, does not exist (row "Lifecycle states" below). Until it exists, the operator runs the steps only on a commit he has reviewed, in an account without credentials and without access to release infrastructure, and treats the run as execution of untrusted code. No timeouts and no exact cleanup are enforced by a program; the operator removes `$W` by hand. The container side of the boundary is met: the container received no host shell, socket, credential, or mount |
-| Deterministic preparation and every check that can run in the restricted environment stay there | Met for the build, its 22 gates, and the Linux arm64 artifact runs |
+| Deterministic preparation and every check that can run in the restricted environment stay there | Met for the build, its 23 gates, and the Linux arm64 artifact runs |
 | The handover binds version and intended tag, repository and tree, producer and toolchain, every path and digest, the manifest schema version, and the target claims | Met by sections 1 and 2 for a dry run. The intended tag does not exist; the version is a development version |
 | Version-bound or relative locator; producer-local paths only as metadata | Met: the locator is relative to the repository root. Scratch paths appear only in `artifact-verification.md` |
 | Portable export and import with revalidation | Described (section 2; section 3, step 2). No program does it; the operator copies the directory |

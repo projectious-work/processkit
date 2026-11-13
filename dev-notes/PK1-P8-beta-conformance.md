@@ -29,7 +29,8 @@ branch and "beta candidate ready":
    platform matrix), the owner, or the artifact run on the candidate
    (PK-CLI-017, PK-REL-002).
 4. The declaration of the feature freeze (A8-08).
-5. The open items of the implementation track below, first the
+5. The open items of the implementation track below, first the unit
+   test that fails on CPython 3.13 and 3.14 ("Validation"), then the
    intermittent failures of two server test files (OD-97).
 
 The definition is `baseline.md` section 3. State of its nine
@@ -39,8 +40,8 @@ conditions, which verification round 2 has not yet seen:
 |---|---|---|---|
 | 1 | Every row has one status and evidence; no row partially satisfied or silently open | not held | The matrix is regenerated for `0c77171a` with 496 rows; 6 rows are partially satisfied, each names who closes it. Five rows (PK-STORE-013, PK-CLI-027, PK-SEC-004, PK-SEC-011, PK-ARCH-013) are "corrected, closure not independently verified" until verification round 2 |
 | 2 | PK1-P1 to PK1-P7 verified, no blocking or major finding open | not held | PK1-P5 is corrected, not independently re-verified (OD-76). The major finding V1-01 in the PK1-P2 and PK1-P4 write path is corrected and merged, not verified; a window remains on platforms without descriptor paths (OD-96) |
-| 3 | Suites pass from source and from the wheel, CPython 3.12 to 3.14, Linux arm64 | see "Validation" | The product code changed with the corrections for V1-01 and V1-06 to V1-09; the runs are repeated on the candidate commit and recorded in `artifact-verification.md` |
-| 4 | Release build from a clean tree, fails closed | see "Validation" | The minor findings V1-08 and V1-09 are corrected (gates `spec-freeze` with the freeze tags, `locked-digests`), not verified. The build now needs index access and the freeze tags (OD-98) |
+| 3 | Suites pass from source and from the wheel, CPython 3.12 to 3.14, Linux arm64 | **not held** from source: one unit test fails on CPython 3.13 and 3.14; held from the wheel at `d25f0450` | The product code changed with the corrections for V1-01 and V1-06 to V1-09; the runs are repeated on the candidate commit and recorded in `artifact-verification.md` |
+| 4 | Release build from a clean tree, fails closed | held at `d25f0450`, not verified | The minor findings V1-08 and V1-09 are corrected (gates `spec-freeze` with the freeze tags, `locked-digests`), not verified. The build now needs index access and the freeze tags (OD-98) |
 | 5 | PK-PERF-001 to -003 measured by the method on the development host | held | `performance.md` |
 | 6 | Documentation and notes describe observed behaviour | corrected, not verified | V1-03, V1-04, V1-10, V1-11, V1-12 are corrected on this branch, `MAINTENANCE.md`, `CONTRIBUTING.md`, and `docs/release-build.md` among them; open: the migration guide (table below) |
 | 7 | Verification accepts the matrix; dev note and roadmap links exist | not held | The matrix is not accepted. This note and the two `devNote` links exist now |
@@ -63,14 +64,14 @@ release candidates, signing, tags, publication, the merge to `main`
 |---|---|---|
 | Integrated branch | `feat/pk1-p8-beta`: the phase branches of PK1-P1 to PK1-P7 and the PK1-P8 tracks, merged without squashing; more than 180 commits ahead of `main` (`ee2efce4`) | PK1-P5 entered through entry gate E0 with both verification reports |
 | Release build (WP8-01) | `tools/release/`, `docs/release-build.md` | 23 gates since the correction of V1-09 (22 before); clean tree; stamped `sourceCommit`; wheel and source distribution with allow-listed content; `SHA256SUMS`; CycloneDX bill of materials; advisory, static-analysis, secret, and license gates; two byte-identical builds; nothing signed |
-| Artifact verification (WP8-02) | `cycles/PK1-P8/artifact-verification.md` | At `5763ed60`, Linux arm64: the acceptance suite against the installed wheel with the extra `server` on CPython 3.12.11, 3.13.5, and 3.14.10, 1827 passed each; the base install on 3.12.11, 1587 passed; no failure, no skip |
+| Artifact verification (WP8-02) | `cycles/PK1-P8/artifact-verification.md` | At `d25f0450`, Linux arm64: the acceptance suite against the installed wheel with the extra `server` on CPython 3.12.11, 3.13.5, and 3.14.10, 1827 passed each; the base install on 3.12.11, 1587 passed; no failure, no skip. One unit test fails from source on 3.13 and 3.14 ("Validation") |
 | Performance record (WP8-03) | `cycles/PK1-P8/performance.md`, `tools/perf/` | By the method of the specification on the development host: the stdio objectives met; the cached objective of the shared server not met under the literal closed loop (p95 469 ms with 50 principals), met under a request-rate reading; causes classified |
 | Hardening and follow-ups (WP8-05, WP8-06) | `cycles/PK1-P8/implementation-log.md` | FU-01, FU-04, FU-10, FU-13, real-signal tests, schema fixtures, H-04 (local principal), H-05, H-08 done; contract unchanged |
 | Beta documentation (WP8-07) | `docs/guide/` (eleven pages), `docs/reference/` (generated), `README.md`, `SECURITY.md`, `MAINTENANCE.md`, `CONTRIBUTING.md` | Written from observed behaviour; corrected after verification round 1 |
 | Release-notes draft (WP8-04) | `release-notes/v1.0.0-beta.1.md`, `CHANGELOG.md` `Unreleased` | Draft; the release commit finalizes both |
 | Conformance matrix | `cycles/PK1-P8/conformance-matrix.md` with its generator in `matrix-generator/` | 496 rows; not accepted |
 | Owner-decision list | `cycles/PK1-P8/baseline.md` section 5 | 98 rows and ten ambiguities; none decided |
-| Host handover | `cycles/PK1-P8/host-handover.md` | Fit for a host dry run on `5763ed60` only; not a publication handover |
+| Host handover | `cycles/PK1-P8/host-handover.md` | Fit for a host dry run on `d25f0450` only; not a publication handover |
 
 Matrix counts for `0c77171a`: 419 satisfied, 41 satisfied under an
 interim reading, 9 corrected without an independent verification of
@@ -143,7 +144,7 @@ re-ran or re-read the following; the numbers are the verifier's.
 | Slow release tests | the tests marked `slow` | 10 passed |
 | Release build | `uv run python -m tools.release.build` | 22 gates passed in 20 s; a second clone built byte-identical artifacts |
 | Acceptance against the wheel of `c147aa87` | `tests/acceptance/security`, `tests/acceptance/repository_storage` with `PROCESSKIT_TEST_CMD`, CPython 3.13, from a runner without `processkit` | 248 passed |
-| Artifact runs at `5763ed60` | `artifact-verification.md` section 4; logs re-read | 3 × 1827 and 1587 passed, 0 failed, 0 skipped |
+| Artifact runs at `5763ed60` (replaced since) | the record as it was at `c147aa87`; logs re-read | 3 × 1827 and 1587 passed, 0 failed, 0 skipped |
 | Mandatory re-verification targets | reproductions of P2 R-01 to R-04, P4 R-01, P7 R-02 | closed, except `fetch` (V1-01) |
 
 Run for the records corrections on this branch, from the source tree:
@@ -151,17 +152,46 @@ Run for the records corrections on this branch, from the source tree:
 | Check | Command | Result |
 |---|---|---|
 | Generated pages | `uv run python tools/generate.py --check` | exit 0 |
-| Documentation and generator tests | `uv run pytest -q tests/unit/docs tests/unit/generator` | 192 passed |
+| Documentation, generator, and release tests | `uv run pytest -q tests/unit/docs tests/unit/generator tests/unit/release` | 299 passed, 14 deselected |
 | Matrix | `python3 dev-notes/cycles/PK1-P8/matrix-generator/p8-conformance-matrix-generator.py`, then an independent script over the written file | 496 rows, 496 unique; all 474 specification IDs and all 22 `docs/v1` IDs present; no unknown ID |
-| Roadmap and specifications | `uv run scripts/validate-v1-spec.py` | passes with this note present; it failed while the note was absent ("references absent development note") |
+| Roadmap and specifications | `uv run scripts/validate-v1-spec.py` | valid, 474 normative requirements |
 | Standards | `python3 .standards/standards.py check` | `company standards v2.2.0: ok` |
 | Guide statements | each corrected statement run with `uv run python -m processkit` in temporary Git repositories | observations are in the pages |
 
+Run on the candidate `d25f0450` (tree `1c0c3f9a`), which holds the
+corrections for V1-01 and V1-06 to V1-09 and the corrected records;
+by the integration owner's session, not by a verifier
+(`cycles/PK1-P8/artifact-verification.md`):
+
+| Check | Command or source | Result |
+|---|---|---|
+| Release build | `uv run python -m tools.release.build` | 23 gates passed, among them `locked-digests` (459 locked files, 635 requirement digests) and `spec-freeze` (9 versions against their tags); two byte-identical builds; nothing signed |
+| Acceptance against the installed wheel, extra `server` | section 2 of the record; CPython 3.12.11, 3.13.5, 3.14.10, one after another | 1827 passed on each; 0 failed, 0 skipped, no rerun |
+| Acceptance against the base install | the suite without `tests/acceptance/access`, CPython 3.12.11 | 1587 passed; `mcp serve --http` reports `cli.server-extra-missing`, exit 3 |
+| First use with a read-only home directory | `version`, `init`, `create`, `validate`, one stdio session; base install, CPython 3.12.11 | all exit 0; the home directory stayed empty |
+| Unit suite from source, CPython 3.13.5 | `uv run --python 3.13 pytest -q` | 1735 passed, **1 failed**, 60 deselected |
+| Unit suite from source, CPython 3.14.10 | the same with 3.14 | 1735 passed, **1 failed**, 60 deselected |
+| Slow unit tests, CPython 3.12.11 | `uv run pytest -q -m slow tests/unit` | 60 passed |
+
+**The one failure** is the same on 3.13 and 3.14: the test
+`test_v106_real_path_survives_a_component_that_changes` of
+`tests/unit/adapters/test_adapters.py`, a test of the correction of
+V1-06. `os.path.realpath` does not raise
+on CPython 3.13 and 3.14 where it raises on 3.12, so
+`LocalFileSystem.real_path` returns the unresolved path instead of
+`/`. Classified as product, not corrected, consequence not assessed
+(section 3 of the record). It is evidence against the closure of
+V1-06 on two of the three supported Python versions and goes to
+verification round 2 and the implementation track.
+
 Known gaps of the validation: nothing ran on x86_64 Linux or macOS;
 nothing ran on the reference host; no harness session and no real
-identity provider; the corrections of this branch and of the
-implementation track are not verified; the full acceptance suite was
-not run on any commit after `5763ed60`.
+identity provider; no verifier has seen the corrections of this
+branch or of the implementation track; the performance measurement
+was not repeated after the corrections; the unit suite on CPython
+3.12 was not rerun in this session (1735 passed and 1 skipped are the
+numbers of the merged tip); the machine was suspended during the base
+acceptance run, which still passed.
 
 ## Consequences
 
@@ -217,6 +247,7 @@ these items yet; opening issues is part of the owner's merge approval.
 | Item | What is open | Place |
 |---|---|---|
 | V1-01, V1-06 to V1-09 | Corrected and merged (`0c77171a`); not verified | `implementation-log.md` section 9; verification round 2 |
+| `real_path` on CPython 3.13 and 3.14 | The correction of V1-06 relies on an exception that `os.path.realpath` raises on 3.12 only; its unit test fails on 3.13 and 3.14; the consequence for callers is not assessed | `src/processkit/adapters/fs_local.py`; `cycles/PK1-P8/artifact-verification.md` section 3; before verification round 2 accepts V1-06 |
 | Intermittent test failures (OD-97) | `tests/unit/server/test_serve_process.py` and `test_serve_modes.py` fail in some full runs under machine load and pass alone; cause not looked for | `tests/unit/server/`; before the release candidate |
 | `fetch` interrupted while Git lists references (OD-95) | Ends `failed`, exit 3, instead of `cancelled`, 130 or 143 (PK-CLI-029); a correction changes an exit code | `src/processkit/core/operations/fetch.py`; after the owner's answer to OD-95 |
 | FU-07 | No real-process test for the warning `inheritance.import-unknown-upstream` at shared-server start (PK-INH-059) | `tests/unit/server/`; before the final candidate |
