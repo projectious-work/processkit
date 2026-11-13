@@ -2,56 +2,60 @@
 
 Roadmap item: PK1-P8, "Complete beta conformance". Branch:
 `feat/pk1-p8-beta`, local and unpushed. Intended reader: the product
-owner, the verifier of round 2, and the operator of the host phase.
-Cycle records: `dev-notes/cycles/PK1-P8/` (baseline, plan, plan review,
-plan amendments, implementation log, performance, artifact
-verification, host handover, conformance matrix, verification round 1,
+owner and the operator of the host phase. Cycle records:
+`dev-notes/cycles/PK1-P8/` (baseline, plan, plan review, plan
+amendments, implementation log, performance, artifact verification,
+host handover, conformance matrix, verification rounds 1 and 2,
 retrospective).
 
 ## Status: not done
 
 **PK1-P8 is not done, and "beta candidate ready" is not reached.** The
-independent verification round 1 (`verification-1.md`, at `c147aa87`)
-ended "Beta candidate ready: no". The roadmap status stays `planned`;
-this note changes no status.
+independent verification round 2 (`verification-2.md`, the last round
+of the cycle, at `ef6b43a4`) ended "Beta candidate ready: no";
+container work is nearly done, and what remains is mostly owner and
+host work. The roadmap status stays `planned`; this note changes no
+status.
 
-Since that round the records were corrected, and the implementation
-track corrected the findings V1-01 and V1-06 to V1-09; its branch is
-merged (`0c77171a`; `implementation-log.md` section 9). The candidate
-runs at `d25f0450` then found that the correction of V1-06 did not
-hold on CPython 3.13 and 3.14; that was corrected and merged as well
-(`ad763eb9`; section 10 of the log). **No verifier has seen any of
-these corrections.** What still stands between this
-branch and "beta candidate ready":
+Since round 2 the implementation track corrected its findings V2-01
+(major: a read followed a link swapped in after its check), V2-02
+(`fetch` interrupted while listing references), V2-03 (a digest of
+another version passed `locked-digests`), and OD-100; merged with
+`9b453f70` (`implementation-log.md` section 11). The records were
+corrected for V2-04 and the six matrix rows of round 2. **These
+corrections are not independently verified, and no verification round
+is left in PK1-P8.** The final-candidate runs repeat the build and the
+artifact runs on them ("Validation").
 
-1. Verification round 2 of PK1-P8: the corrections of V1-01 and V1-06
-   to V1-09, the corrected records, and the acceptance of the matrix.
-2. The owner's answer on PK1-P5 (OD-76), and the other four
-   publication gates for anything beyond a candidate.
-3. The six partially satisfied rows, which need the host (the
-   platform matrix), the owner, or the artifact run on the candidate
-   (PK-CLI-017, PK-REL-002).
-4. The declaration of the feature freeze (A8-08).
-5. The owner's answer on reads that open a checked path by path
-   (OD-99), a design decision with security weight.
-6. The open items of the implementation track below, first the
-   intermittent failures of two server test files (OD-97) and the
-   unhandled vanishing `processkit.toml` (OD-100).
+What remains:
+
+- **Owner:** OD-76, a third verification round of PK1-P5 or a written
+  acceptance of its state; the feature freeze (A8-08); the publication
+  gates A8-02 (signing), OD-19 (output schema), OD-75 with A8-06
+  (publication with a partial platform matrix), and OD-71 with A8-03
+  (load model and reference host); OD-99, the remaining window of
+  repository reads (accept it, or require descriptor-based metadata
+  checks); and whether the corrections made after round 2 are accepted
+  without an independent verification.
+- **Host:** the platform matrix on x86_64 Linux and macOS (WP8-10), and
+  the macOS window of the `fetch` scratch directory (OD-96).
+- **Not verified:** the PK1-P8 corrections after round 2 (V2-01, V2-02,
+  V2-03, OD-100) and the records corrections for V2-04.
 
 The definition is `baseline.md` section 3. State of its nine
-conditions, which verification round 2 has not yet seen:
+conditions as round 2 gives them, updated for the corrections since:
 
-| # | Condition | State | Why |
+| # | Condition | State | Blocked by |
 |---|---|---|---|
-| 1 | Every row has one status and evidence; no row partially satisfied or silently open | not held | The matrix is regenerated for `ad763eb9` with 496 rows; 6 rows are partially satisfied, each names who closes it. Five rows (PK-STORE-013, PK-CLI-027, PK-SEC-004, PK-SEC-011, PK-ARCH-013) are "corrected, closure not independently verified" until verification round 2 |
-| 2 | PK1-P1 to PK1-P7 verified, no blocking or major finding open | not held | PK1-P5 is corrected, not independently re-verified (OD-76). The major finding V1-01 in the PK1-P2 and PK1-P4 write path is corrected and merged, not verified; a window remains on platforms without descriptor paths (OD-96), and reads open a checked path by path (OD-99) |
-| 3 | Suites pass from source and from the wheel, CPython 3.12 to 3.14, Linux arm64 | see "Validation" | The product code changed with the corrections for V1-01 and V1-06 to V1-09; the runs are repeated on the candidate commit and recorded in `artifact-verification.md` |
-| 4 | Release build from a clean tree, fails closed | held at `ef6b43a4`, not verified | The minor findings V1-08 and V1-09 are corrected (gates `spec-freeze` with the freeze tags, `locked-digests`), not verified. The build now needs index access and the freeze tags (OD-98) |
-| 5 | PK-PERF-001 to -003 measured by the method on the development host | held | `performance.md` |
-| 6 | Documentation and notes describe observed behaviour | corrected, not verified | V1-03, V1-04, V1-10, V1-11, V1-12 are corrected on this branch, `MAINTENANCE.md`, `CONTRIBUTING.md`, and `docs/release-build.md` among them; open: the migration guide (table below) |
-| 7 | Verification accepts the matrix; dev note and roadmap links exist | not held | The matrix is not accepted. This note and the two `devNote` links exist now |
-| 8 | Feature freeze declared | not held | Proposed below; declaring it is the owner's decision |
-| 9 | Host handover names every check the container could not run | held, with a recorded gap | The security-boundary exception is stated and waits for the owner |
+| 1 | Every row has one status and evidence; none partially satisfied or silently open | **not held** | The six row corrections of round 2 are applied. PK-STORE-013 (V2-01) and PK-CLI-029 (V2-02), which round 2 classified "partially satisfied", are corrected and "closure not independently verified": the owner accepts the corrections or has them verified, and answers OD-99 for the remaining window. The host for PK-CLI-016, -017, -018, -045 and PK-REL-002 (WP8-10, PK1-P9) |
+| 2 | PK1-P1 to PK1-P7 verified; no blocking or major finding open | **not held** | The owner: PK1-P5 is corrected, not independently re-verified (OD-76). V2-01 (major) is corrected and not independently verified; the remaining window waits for OD-99. V1-01 is closed on Linux; macOS is the host's (OD-96) |
+| 3 | Suites pass from source and from the wheel, CPython 3.12 to 3.14, Linux arm64 | held at `ef6b43a4` (round 2); repeated on the final candidate ("Validation") | — |
+| 4 | Release build from a clean tree, fails closed | held | Minor V2-03 is corrected, not verified; the residuals of OD-98 are recorded |
+| 5 | PK-PERF-001 to -003 measured by the method on the development host | held | — (the measurement was not repeated after the corrections) |
+| 6 | Documentation and notes describe observed behaviour | held, with one correction | V2-04: the OD-99 statements in the release notes and in the list are reworded; not verified. Two outcome changes without a race are in the release notes, the changelog, and the troubleshooting page, each observed with the CLI |
+| 7 | Verification accepts the matrix; dev note and roadmap links exist | held as round 2 states it, with two rows changed since | Round 2: the matrix is accepted once its six row corrections are applied; they are. PK-STORE-013 and PK-CLI-029 changed after the round ("corrected, closure not independently verified"). The dev note and both `devNote` links exist |
+| 8 | Feature freeze declared | **not held** | The owner (A8-08). This note proposes it; it is not declared |
+| 9 | Host handover names every check the container could not run | held | The security-boundary exception is stated (`host-handover.md` section 7); it waits for the owner |
 
 ## Scope
 
@@ -74,19 +78,19 @@ release candidates, signing, tags, publication, the merge to `main`
 | Hardening and follow-ups (WP8-05, WP8-06) | `cycles/PK1-P8/implementation-log.md` | FU-01, FU-04, FU-10, FU-13, real-signal tests, schema fixtures, H-04 (local principal), H-05, H-08 done; contract unchanged |
 | Beta documentation (WP8-07) | `docs/guide/` (eleven pages), `docs/reference/` (generated), `README.md`, `SECURITY.md`, `MAINTENANCE.md`, `CONTRIBUTING.md` | Written from observed behaviour; corrected after verification round 1 |
 | Release-notes draft (WP8-04) | `release-notes/v1.0.0-beta.1.md`, `CHANGELOG.md` `Unreleased` | Draft; the release commit finalizes both |
-| Conformance matrix | `cycles/PK1-P8/conformance-matrix.md` with its generator in `matrix-generator/` | 496 rows; not accepted |
+| Conformance matrix | `cycles/PK1-P8/conformance-matrix.md` with its generator in `matrix-generator/` | 496 rows; the six row corrections of round 2 applied; two rows corrected since, not verified |
 | Owner-decision list | `cycles/PK1-P8/baseline.md` section 5 | 100 rows and ten ambiguities; none decided |
 | Host handover | `cycles/PK1-P8/host-handover.md` | Fit for a host dry run on `ef6b43a4` only; not a publication handover |
 
-Matrix counts for `ad763eb9`: 419 satisfied, 41 satisfied under an
-interim reading, 9 corrected without an independent verification of
-the correction (4 of PK1-P5; 5 after PK1-P8 verification round 1), 6
-partially satisfied, 9 blocked by an owner decision, 3 deferred to the
-host or PK1-P10, 7 specification inconsistencies, 2 not applicable.
-The statuses are the verifier's statements about `c147aa87`, except
-the five rows whose code changed after them. 94 rows are delivered by
-PK1-P5 and carry the qualifier "closure not independently verified
-(OD-76)".
+Matrix counts for `9b453f70`: 422 satisfied, 41 satisfied under an
+interim reading, 6 corrected without an independent verification of
+the correction (4 of PK1-P5; PK-STORE-013 and PK-CLI-029 after round
+2), 6 partially satisfied, 9 blocked by an owner decision, 3 deferred
+to the host or PK1-P10, 7 specification inconsistencies, 2 not
+applicable. The statuses are the verifiers' statements (round 2 for
+the rows it names), except the two rows whose code changed after
+round 2. 94 rows are delivered by PK1-P5 and carry the qualifier
+"closure not independently verified (OD-76)".
 
 ## Decisions and deviations
 
@@ -202,10 +206,11 @@ not corrected and no run provokes them.
   be authenticated. V1-01 (a local writer who races `fetch` could make
   it create directories outside the repository) is corrected on Linux
   and not verified; on platforms without descriptor paths an escape is
-  detected afterwards, not prevented (OD-96). Reads are weaker than
-  writes: a reader checks a path and then opens it by path, so a local
-  writer who wins a race can make processkit read and serve a file
-  outside the repository (OD-99, open, nothing accepted).
+  detected afterwards, not prevented (OD-96). Reads of repository files
+  now walk from the root by descriptor as writes do (V2-01, corrected,
+  not verified); the checks before a read and the serving stamps still
+  go by path, which can change metadata or a diagnostic, not content
+  (OD-99, open, nothing accepted).
   The host steps run candidate-controlled code; that exception waits
   for the owner.
 - **Compatibility.** v1 breaks every interface of v0.x and of the v1
@@ -251,11 +256,8 @@ these items yet; opening issues is part of the owner's merge approval.
 
 | Item | What is open | Place |
 |---|---|---|
-| V1-01, V1-06 to V1-09 | Corrected and merged (`0c77171a`); not verified | `implementation-log.md` section 9; verification round 2 |
-| `real_path` on CPython 3.13 and 3.14 | Corrected and merged (`9f0160fd`, `ad763eb9`): the path is walked by the adapter itself, identical on the three versions. Before it, on 3.13 and 3.14 the item loader could read through a link that could not be resolved at that instant (a racing writer was needed). Not verified | `implementation-log.md` section 10; verification round 2 |
-| A vanishing `processkit.toml` during root selection (OD-100) | `core/repository/root.py` reads an ancestor's file after an existence test without handling an error; would be `cli.internal-error`. Seen in the code, not reproduced | `src/processkit/core/repository/root.py`; before the release candidate |
+| V2-01, V2-02, V2-03, OD-100 | Corrected and merged (`9b453f70`); not independently verified, and no round is left in PK1-P8 | `implementation-log.md` section 11; the owner decides whether a later verification checks them |
 | Intermittent test failures (OD-97) | `tests/unit/server/test_serve_process.py` and `test_serve_modes.py` fail in some full runs under machine load and pass alone; cause not looked for | `tests/unit/server/`; before the release candidate |
-| `fetch` interrupted while Git lists references (OD-95) | Ends `failed`, exit 3, instead of `cancelled`, 130 or 143 (PK-CLI-029); a correction changes an exit code | `src/processkit/core/operations/fetch.py`; after the owner's answer to OD-95 |
 | FU-07 | No real-process test for the warning `inheritance.import-unknown-upstream` at shared-server start (PK-INH-059) | `tests/unit/server/`; before the final candidate |
 | H-04 for remote principals | The allowed values of a schema violation are shown to the local principal only; the shared server needs the differential non-disclosure oracle first | `src/processkit/core/operations/common.py`, `tests/unit/server/`; after the owner's answer to OD-76, because it changes what a remote caller sees |
 | PK1-P5 evidence item 1 | TLS renegotiation is not executable; certificate expiry on a kept-alive connection is tested with a settable clock only (PK1-P5 plan review F-02) | `tests/unit/server/test_tls.py`; scope of a third verification round (OD-76) |
@@ -266,8 +268,7 @@ these items yet; opening issues is part of the owner's merge approval.
 
 | Item | What is open | Place |
 |---|---|---|
-| Verification round 2 | Verifies the corrections of this branch and of the implementation track (V1-01, V1-06 to V1-09); classifies PK-CLI-029 (OD-95); accepts the matrix or not | `cycles/PK1-P8/verification-2.md` |
-| Final candidate | The release build and the artifact runs are repeated on the candidate commit ("Validation"). The performance measurement was not repeated after the corrections. If verification round 2 asks for a change, all of them are repeated on the accepted commit | `artifact-verification.md`, `performance.md`, `host-handover.md` |
+| Final candidate | The release build and the artifact runs are repeated on the candidate commit after round 2 ("Validation"). The performance measurement was not repeated after the corrections. Any later change to product code needs them again, and the release commit needs them once more | `artifact-verification.md`, `performance.md`, `host-handover.md` |
 | PK1-P7 R-03 (FU-11) | A `SKILL.md` changed after the last write of a `migrate` run is not refused; no user page states it | `docs/guide/migration.md`, "Known limitations"; the behaviour itself is the owner's (OD-87, OD-11) |
 | WP8-09 | Acceptance tests for the release rows (PK-OUT-005, PK-CLI-017, PK-CLI-046, PK-COMPAT-004) were not written | acceptance track, `tests/acceptance/`; before PK1-P9 |
 | Plan items not built | `tools/release/verify.py`, `matrix-record.json`, `tools/release/notes_check.py`, `release-deferrals/v1.0.0-beta.1.md`, FU-14 (the two MCP revisions compared) | PK1-P9 plan, or dropped with a recorded reason |
@@ -288,10 +289,10 @@ these items yet; opening issues is part of the owner's merge approval.
 
 | Item | What is open | Place |
 |---|---|---|
-| The five publication gates | A third verification round of PK1-P5 (OD-76); signing (A8-02); the output schema for validating MCP clients (OD-19); publishing with a partial platform matrix (OD-75, A8-06); the load model (OD-71, A8-03) | `baseline.md` section 5, "Decide first" |
+| The publication gates and OD-99 | A third verification round of PK1-P5 (OD-76); signing (A8-02); the output schema for validating MCP clients (OD-19); publishing with a partial platform matrix (OD-75, A8-06); the load model (OD-71, A8-03); the remaining window of repository reads (OD-99) | `baseline.md` section 5, "Decide first" |
+| Corrections after the last round | V2-01, V2-02, V2-03, OD-100: accept them without an independent verification, or authorize one | `implementation-log.md` section 11; `verification-2.md` "For the integration owner", item 4 |
 | V-08, V-09 | Proxy fall-through and unreserved `system:` names: documented residuals with operator mitigations, or `access-control@v2` | OD-55 |
 | Rows blocked by a decision | PK-PROD-013 (OD-58), PK-CLI-012 (OD-60), PK-COMPAT-002 (OD-69) | `baseline.md` section 5, "Decide next" |
-| Reads that open a checked path by path (OD-99) | A local writer who swaps a checked path for a link between check and open makes processkit read through it; writes are not affected. Descriptor-based reads in the file-system port are proposed as hardening before the release candidate, or a written acceptance of the window | `baseline.md` section 5; `implementation-log.md` section 10 |
 | The other decisions | 100 rows and ten ambiguities in all | `baseline.md` sections 5 and 6 |
 | Security-boundary exception | The host steps run candidate-controlled code | `host-handover.md` section 7, first row |
 | Feature freeze | Declare it, with its definition | this note; A8-08 |

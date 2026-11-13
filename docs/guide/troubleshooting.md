@@ -44,6 +44,8 @@ the text only.
 | `cli.server-extra-missing` (exit 3; an interim code outside the contract, open decision) | `mcp serve --http` without the extra | install `processkit[server]` |
 | `cli.config-forbidden-key` (exit 1) | a limit or another operator key in `processkit.toml` | move the key to the operator file (`--config`) |
 | `cli.config-invalid-value` (exit 1) | a value outside its range, for example `briefing.budget-bytes` below 4096 | see [configuration.md](../reference/configuration.md) |
+| `storage.symlink-escape` at `processkit.toml` or `processkit.lock` (exit 1, every command) | the file is a symbolic link to a file outside the repository; processkit does not read it. A link to a file inside the repository is read | replace the link with the file itself, or link to a file inside the repository, and commit |
+| `storage.symlink-escape` at `.gitignore` from `init` (exit 1; the plan shows `create .gitignore`) | `.gitignore` is a symbolic link to a file outside the repository; `init` neither reads nor writes through it, and writes nothing | replace the link with a regular file, then run `init` again |
 
 ## Writing commands
 

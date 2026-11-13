@@ -24,9 +24,10 @@
   - *corrected, closure not independently verified*: a finding of a
     verification was corrected after the last round; no verifier
     checked the correction. This is not "satisfied". Four rows are
-    findings of PK1-P5 verification (closed by OD-76); five are the
-    rows of the findings V1-01 and V1-06 to V1-09 of PK1-P8
-    verification round 1 (closed by verification round 2).
+    findings of PK1-P5 verification (closed by OD-76); two are the
+    rows of the findings V2-01 and V2-02 of PK1-P8 verification round
+    2, the last round of the cycle (closed by the owner's acceptance or
+    a later verification).
   - *partially satisfied*: a part is shown and a part is open. Section
     4 names who closes it.
   - *blocked by an owner decision*: the row cannot be closed before

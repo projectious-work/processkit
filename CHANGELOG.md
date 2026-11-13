@@ -169,6 +169,17 @@ line, which was another product.
   between the check and the write: every path component below the
   repository root is opened relative to its parent without following
   links (PK-STORE-013).
+- A read of a repository file no longer follows a link that a racing
+  writer swapped in after the check: every read walks from the root
+  by descriptor (PK-STORE-013). As a consequence, a `processkit.toml`
+  or `processkit.lock` that links to a file outside the repository is
+  reported as `storage.symlink-escape` (exit 1) instead of being read,
+  and `init` with a `.gitignore` that links outside plans `create
+  .gitignore` and refuses with the same code. Checks before a read
+  still go by path (OD-99, open).
+- `processkit fetch` interrupted by SIGINT or SIGTERM while Git lists
+  the references of an upstream ends with `cli.interrupted`, outcome
+  `cancelled`, and exit 130 or 143, as everywhere else (PK-CLI-029).
 
 ### Security
 

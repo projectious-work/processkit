@@ -1,9 +1,9 @@
 What each matrix needs before it passes:
 
-- **contract:** verification round 2 checks the corrections of
-  PK-STORE-013 (findings V1-01, V1-07), PK-CLI-027 (V1-06, corrected
-  twice), and PK-ARCH-013 (V1-08); the owner decides OD-99 (readers
-  open a checked path by path), OD-19
+- **contract:** PK-STORE-013 (V2-01) and PK-CLI-029 (V2-02) were
+  corrected after the last verification round and need the owner's
+  acceptance or a later verification; the owner decides OD-99 (the
+  remaining window of rooted reads), OD-19
   (output schema, release journey 5, PK-PROD-004), OD-60 (PK-CLI-012),
   OD-69 (PK-COMPAT-002), and OD-58 (PK-PROD-013), and answers the 22
   interim readings and the 6 specification inconsistencies.
@@ -11,8 +11,9 @@ What each matrix needs before it passes:
   wait for the owner.
 - **security:** PK-SEC-010 and -030 need the signing decision (A8-02);
   three interim readings (PK-SEC-019, -021, -025); the PK1-P5 rows
-  need OD-76. Verification round 2 checks the corrections of
-  PK-SEC-011 (V1-09) and PK-SEC-004 (V1-06).
+  need OD-76. Verification round 2 found PK-SEC-004 and PK-SEC-011
+  satisfied; the minor V2-03 of PK-SEC-011 was corrected after it and
+  is not verified.
 - **access-control:** the owner's answer on PK1-P5 (OD-76: a third
   verification round, or written acceptance) for all 46 rows, four of
   which have no other status; OD-55 (V-08, V-09, PK-ACC-039); six
@@ -20,8 +21,9 @@ What each matrix needs before it passes:
 - **inheritance:** ten interim readings wait for the owner (among them
   OD-89, the R-01 reading). `ssh` sources and a real remote are host
   evidence. The findings V1-01 and V1-07 concern `fetch`; their row is
-  PK-STORE-013 in the contract matrix. `fetch` interrupted while Git
-  lists references ends `failed` (OD-95).
+  PK-STORE-013 in the contract matrix, verified on Linux in round 2.
+  `fetch` interrupted while Git lists references (V2-02, OD-95) is
+  corrected and not verified.
 - **platform:** x86_64 Linux and macOS on the host (WP8-10, after
   OD-75); the reference host and the load model (A8-03, OD-71); the
   tag and the signatures (A8-02); the release candidates (PK1-P9).

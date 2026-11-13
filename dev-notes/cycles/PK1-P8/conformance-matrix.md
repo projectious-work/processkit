@@ -2,30 +2,30 @@
 
 Cycle: roadmap phase PK1-P8, branch `feat/pk1-p8-beta`.
 
-**This matrix describes the product code of the commit `ad763eb9`**.
-It holds the implementation track's corrections for the findings V1-01
-and V1-06 to V1-09 of the independent verification round 1 of PK1-P8
-([`verification-1.md`](verification-1.md)), merged with `0c77171a`, and
-the second correction for V1-06 (link resolution identical on CPython
-3.12 to 3.14), merged with `ad763eb9`. That round judged the commit
-`c147aa87`. Between `c147aa87` and `ad763eb9`, `spec/`,
-`.standards/`, `tests/acceptance`, `tests/golden`, `pyproject.toml`,
-`uv.lock`, `ontology/`, and `src/processkit/_data` are unchanged; five
-product files, `tools/release/`, unit tests, and records changed
-(`implementation-log.md` sections 9 and 10). The commits after
-`ad763eb9` change records and documentation only. No verifier has
-seen any commit after `c147aa87`.
+**This matrix describes the product code of the commit
+`9b453f70`**, the merge of the corrections after the independent
+verification round 2 of PK1-P8 ([`verification-2.md`](verification-2.md),
+the last round). Round 1 ([`verification-1.md`](verification-1.md))
+judged `c147aa87`; round 2 judged `ef6b43a4`. Between `ef6b43a4`
+and `9b453f70`, `spec/`, `.standards/`, `tests/acceptance`,
+`tests/golden`, `pyproject.toml`, `uv.lock`, `ontology/`,
+`src/processkit/_data`, and `docs/` are unchanged; product files of
+the file-system port and its callers, `tools/release/gates.py`, unit
+tests, and records changed (`implementation-log.md` section 11). The
+commits after `9b453f70` change records and documentation only. No
+verifier has seen any commit after `ef6b43a4`.
 
 **The statuses are taken from the verification records.** A status is
 the last statement of the verifier of the delivering phase, or, for
-the 136 rows that PK1-P8 verification round 1 names, the status of that
-report. The integration owner classified no row by his own judgment
-and re-verified nothing for this matrix. One exception is stated
-openly: the five rows of the findings V1-01 and V1-06 to V1-09
-(PK-STORE-013, PK-CLI-027, PK-SEC-004, PK-SEC-011, PK-ARCH-013) moved
-to "corrected, closure not independently verified", because their
-code changed after the verifier's statement. That status claims
-nothing about the correction; verification round 2 decides it.
+the rows that PK1-P8 verification rounds 1 and 2 name, the status of
+the later report; the six row corrections of round 2 are applied. The
+integration owner classified no row by his own judgment and
+re-verified nothing for this matrix. One exception is stated openly:
+PK-STORE-013 and PK-CLI-029, which round 2 classified "partially
+satisfied" (V2-01, V2-02), are "corrected, closure not independently
+verified", because their code changed after the last round. That
+status claims nothing about the correction; no verification round is
+left in PK1-P8 to judge it.
 
 **PK1-P5 is "corrected, not independently re-verified".** Two
 verification rounds of PK1-P5 each found a blocking defect; every
@@ -42,17 +42,18 @@ Baseline, owner decisions (OD), and ambiguities (A8):
 [`plan.md`](plan.md) as amended by
 [`plan-amendments.md`](plan-amendments.md).
 
-Bottom line: of 496 rows, 419 are satisfied, 41 are satisfied under an interim
-reading that waits for the owner, 9 are corrected without an independent
-verification of the correction (4 of PK1-P5, 5 after PK1-P8 verification round
-1), 6 are partially satisfied, 9 are blocked by an owner decision, 3 are
-deferred to the host or to PK1-P10, 7 are specification inconsistencies, and 2
-are not applicable. 94 rows are delivered by PK1-P5 and carry the qualifier
-"closure not independently verified (OD-76)"; 74 of them are otherwise
-satisfied and 11 satisfied under an interim reading. Every partially satisfied
-row names who closes it (section 4). The matrix is not accepted: acceptance
-needs the second verification round of PK1-P8, which has not seen the
-corrections for V1-01 and V1-06 to V1-09, and the owner's answer on PK1-P5
+Bottom line: of 496 rows, 422 are satisfied, 41 are satisfied under an interim
+reading that waits for the owner, 6 are corrected without an independent
+verification of the correction (4 of PK1-P5, 2 after the last verification
+round of PK1-P8), 6 are partially satisfied, 9 are blocked by an owner
+decision, 3 are deferred to the host or to PK1-P10, 7 are specification
+inconsistencies, and 2 are not applicable. 94 rows are delivered by PK1-P5 and
+carry the qualifier "closure not independently verified (OD-76)"; 76 of them
+are otherwise satisfied and 11 satisfied under an interim reading. Every
+partially satisfied row names who closes it (section 4). PK1-P8 verification
+round 2 states that the matrix is accepted once its six row corrections are
+applied; they are. The two rows corrected after that round are not
+independently verified, and the PK1-P5 rows wait for the owner's answer
 (OD-76).
 
 ## 1. How this matrix was made
@@ -81,9 +82,10 @@ corrections for V1-01 and V1-06 to V1-09, and the owner's answer on PK1-P5
   - *corrected, closure not independently verified*: a finding of a
     verification was corrected after the last round; no verifier
     checked the correction. This is not "satisfied". Four rows are
-    findings of PK1-P5 verification (closed by OD-76); five are the
-    rows of the findings V1-01 and V1-06 to V1-09 of PK1-P8
-    verification round 1 (closed by verification round 2).
+    findings of PK1-P5 verification (closed by OD-76); two are the
+    rows of the findings V2-01 and V2-02 of PK1-P8 verification round
+    2, the last round of the cycle (closed by the owner's acceptance or
+    a later verification).
   - *partially satisfied*: a part is shown and a part is open. Section
     4 names who closes it.
   - *blocked by an owner decision*: the row cannot be closed before
@@ -125,9 +127,9 @@ corrections for V1-01 and V1-06 to V1-09, and the owner's answer on PK1-P5
 
 | Status | Rows | Of these with the OD-76 qualifier |
 |---|---|---|
-| satisfied | 419 | 74 |
+| satisfied | 422 | 76 |
 | satisfied under an interim reading | 41 | 11 |
-| corrected, closure not independently verified | 9 | 6 |
+| corrected, closure not independently verified | 6 | 4 |
 | partially satisfied | 6 | 0 |
 | blocked by an owner decision | 9 | 1 |
 | deferred to host or P10 | 3 | 0 |
@@ -146,13 +148,13 @@ corrections for V1-01 and V1-06 to V1-09, and the owner's answer on PK1-P5
 | `mcp-context-serving@v1` | 81 | 70 | 5 | 0 | 0 | 4 | 0 | 2 | 0 | 16 |
 | `inheritance@v1` | 48 | 38 | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 5 |
 | `access-control@v1` | 45 | 35 | 6 | 3 | 0 | 0 | 0 | 1 | 0 | 45 |
-| `security@v1` | 27 | 20 | 3 | 2 | 0 | 2 | 0 | 0 | 0 | 21 |
+| `security@v1` | 27 | 22 | 3 | 0 | 0 | 2 | 0 | 0 | 0 | 21 |
 | `v0-migration@v1` | 32 | 23 | 7 | 0 | 0 | 1 | 0 | 1 | 0 | 0 |
 | `docs/v1` product | 3 | 2 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
-| `docs/v1` architecture | 8 | 7 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 2 |
+| `docs/v1` architecture | 8 | 8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
 | `docs/v1` verification | 8 | 7 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
 | `docs/v1` release | 3 | 0 | 0 | 0 | 2 | 0 | 1 | 0 | 0 | 0 |
-| **Total** | 496 | 419 | 41 | 9 | 6 | 9 | 3 | 7 | 2 | 94 |
+| **Total** | 496 | 422 | 41 | 6 | 6 | 9 | 3 | 7 | 2 | 94 |
 
 Columns: satisfied; satisfied under an interim reading; corrected, closure
 not independently verified; partially satisfied; blocked by an owner
@@ -180,20 +182,20 @@ requirement rows.
 
 | Matrix | Rows | sat. | interim | corrected | partial | blocked | deferred | inconsist. | n/a | OD-76 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| contract | 299 | 265 | 22 | 3 | 0 | 3 | 0 | 6 | 0 | 20 |
+| contract | 299 | 266 | 22 | 2 | 0 | 3 | 0 | 6 | 0 | 20 |
 | ontology | 58 | 56 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 1 |
-| security | 28 | 21 | 3 | 2 | 0 | 2 | 0 | 0 | 0 | 21 |
+| security | 28 | 23 | 3 | 0 | 0 | 2 | 0 | 0 | 0 | 21 |
 | access-control | 46 | 35 | 6 | 4 | 0 | 0 | 0 | 1 | 0 | 46 |
 | inheritance | 49 | 39 | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 5 |
 | platform | 16 | 3 | 0 | 0 | 6 | 4 | 3 | 0 | 0 | 1 |
-| **Total** | 496 | 419 | 41 | 9 | 6 | 9 | 3 | 7 | 2 | 94 |
+| **Total** | 496 | 422 | 41 | 6 | 6 | 9 | 3 | 7 | 2 | 94 |
 
 What each matrix needs before it passes:
 
-- **contract:** verification round 2 checks the corrections of
-  PK-STORE-013 (findings V1-01, V1-07), PK-CLI-027 (V1-06, corrected
-  twice), and PK-ARCH-013 (V1-08); the owner decides OD-99 (readers
-  open a checked path by path), OD-19
+- **contract:** PK-STORE-013 (V2-01) and PK-CLI-029 (V2-02) were
+  corrected after the last verification round and need the owner's
+  acceptance or a later verification; the owner decides OD-99 (the
+  remaining window of rooted reads), OD-19
   (output schema, release journey 5, PK-PROD-004), OD-60 (PK-CLI-012),
   OD-69 (PK-COMPAT-002), and OD-58 (PK-PROD-013), and answers the 22
   interim readings and the 6 specification inconsistencies.
@@ -201,8 +203,9 @@ What each matrix needs before it passes:
   wait for the owner.
 - **security:** PK-SEC-010 and -030 need the signing decision (A8-02);
   three interim readings (PK-SEC-019, -021, -025); the PK1-P5 rows
-  need OD-76. Verification round 2 checks the corrections of
-  PK-SEC-011 (V1-09) and PK-SEC-004 (V1-06).
+  need OD-76. Verification round 2 found PK-SEC-004 and PK-SEC-011
+  satisfied; the minor V2-03 of PK-SEC-011 was corrected after it and
+  is not verified.
 - **access-control:** the owner's answer on PK1-P5 (OD-76: a third
   verification round, or written acceptance) for all 46 rows, four of
   which have no other status; OD-55 (V-08, V-09, PK-ACC-039); six
@@ -210,8 +213,9 @@ What each matrix needs before it passes:
 - **inheritance:** ten interim readings wait for the owner (among them
   OD-89, the R-01 reading). `ssh` sources and a real remote are host
   evidence. The findings V1-01 and V1-07 concern `fetch`; their row is
-  PK-STORE-013 in the contract matrix. `fetch` interrupted while Git
-  lists references ends `failed` (OD-95).
+  PK-STORE-013 in the contract matrix, verified on Linux in round 2.
+  `fetch` interrupted while Git lists references (V2-02, OD-95) is
+  corrected and not verified.
 - **platform:** x86_64 Linux and macOS on the host (WP8-10, after
   OD-75); the reference host and the load model (A8-03, OD-71); the
   tag and the signatures (A8-02); the release candidates (PK1-P9).
@@ -269,7 +273,7 @@ or the owner.
 | PK-STORE-001 | contract | satisfied under an interim reading: OD-04 (nested repository target, P2 R-04) | R-04 re-verified in P8 verification-1: `storage.undeclared-path`, category `usage`, exit 2 | owner: accepts the reading or schedules the `@v2` change |
 | PK-STORE-045 | contract | satisfied under an interim reading: N-03 (P2) | P2 verification-2, verification-closure | owner: accepts the reading or schedules the `@v2` change |
 | PK-STORE-046 | contract | satisfied under an interim reading: N-03 (P2) | P2 verification-2, verification-closure | owner: accepts the reading or schedules the `@v2` change |
-| PK-STORE-013 | contract | corrected (V1-01, V1-07), closure not independently verified (PK1-P8 verification round 2) | FU-01 is closed for the write pipeline and for the blob and manifest writes of the upstream cache (re-verified in P8 verification-1). The private Git directory of `fetch` (finding V1-01, major) and the directories it left behind (V1-07) were corrected after that round (`763c17bb`, `4002c5d3`; implementation log section 9). A window remains on platforms without descriptor paths (OD-96). Open beside the findings: readers check a path and then open it by path, so a racing local writer can make processkit read through a link (OD-99); writes are not affected | integration owner: PK1-P8 verification round 2; host: the window on macOS (OD-96); owner: descriptor-based reads (OD-99) |
+| PK-STORE-013 | contract | corrected (V2-01), closure not independently verified (no verification round left in PK1-P8) | writes and the `fetch` scratch directory satisfied: V1-01 and V1-07 verified on Linux in P8 verification-2. Reads: P8 verification-2 classifies the row partially satisfied, because a read followed a link swapped in after its check (V2-01, major; OD-99). Corrected after that round (`8a6ef554`; implementation log section 11): every repository read walks from the root by descriptor with `O_NOFOLLOW`. Remaining window as the log states it: checks by path (`lstat`, `stat`, `real_path`) and the serving stamps still go by path and can give other metadata or another diagnostic, never content; a link inside its boundary can be redirected to another file inside it; the root is opened by path; Git reads the working tree itself. The macOS window of `fetch` is open (OD-96) | owner: accept the correction without an independent verification, or authorize one (no verification round is left in PK1-P8); PK1-P9 re-verifies the candidates; owner: OD-99 (accept the remaining window or require descriptor-based metadata checks); host: OD-96 |
 | PK-STORE-062 | contract | specification inconsistency: revision scope (OD-03) | item-set-wide flag against `revision.schema.json`; P2 verification-2 | owner: the proposed `@v2` change (baseline section 5) |
 | PK-CONT-021 | contract | specification inconsistency: D-06 (OD-07) | rule skipped for amending Standards; P2 verification-2 | owner: the proposed `@v2` change (baseline section 5) |
 | PK-STD-006 | contract | satisfied under an interim reading: D-06 (P2) | P2 verification-2, verification-closure; P4 verification-2 | owner: accepts the reading or schedules the `@v2` change |
@@ -279,11 +283,11 @@ or the owner.
 | PK-CONT-020 | contract | satisfied under an interim reading: E-01 (P2) | P2 verification-2, verification-closure | owner: accepts the reading or schedules the `@v2` change |
 | PK-CLI-002 | contract | satisfied under an interim reading: E-02 (P2) | P2 verification-2, verification-closure | owner: accepts the reading or schedules the `@v2` change |
 | PK-CLI-049 | contract | satisfied under an interim reading: instance concept as TYPE (P3) | P2 verification-2, verification-closure | owner: accepts the reading or schedules the `@v2` change |
-| PK-CLI-027 | contract | corrected (V1-06), closure not independently verified (PK1-P8 verification round 2) | P2 R-02 re-verified in P8 verification-1 (closure verified); the minor finding V1-06 (an internal error under a racing swap) was corrected after that round (`71313b43`, `9925bfd1`; implementation log section 9). The candidate runs at `d25f0450` showed that the correction did not hold on CPython 3.13 and 3.14; corrected again (`9f0160fd`; implementation log section 10). Seen and not changed: a `processkit.toml` that vanishes during root selection would be `cli.internal-error` (OD-100) | integration owner: PK1-P8 verification round 2; implementation track: OD-100 |
+| PK-CLI-029 | contract | corrected (V2-02), closure not independently verified (no verification round left in PK1-P8) | real-signal tests `tests/unit/cli/test_real_signals.py` (`52cbcb87`); P8 verification-2 classifies the row partially satisfied: `fetch` interrupted while listing references ended `failed`, exit 3 (V2-02, OD-95). Corrected after that round (`bd829a15`; implementation log section 11): it ends `cli.interrupted`, outcome `cancelled`, exit 130 or 143 | owner: accept the correction without an independent verification, or authorize one (no verification round is left in PK1-P8); PK1-P9 re-verifies the candidates |
 | PK-CLI-012 | contract | blocked by an owner decision: OD-60 | second half of P2 R-03: `apply` binds a `-f` source outside the repository by its absolute path; FU-02 is not contract-neutral (P8 implementation log section 3) | owner: OD-60 (a correction, or `cli@v2`) |
 | PK-CLI-036 | contract | satisfied under an interim reading: OD-05 | FU-10 (P7 R-02 as changed) re-verified in P8 verification-1 | owner: accepts the reading or schedules the `@v2` change |
 | PK-CLI-016 | platform | partially satisfied: Linux arm64 done | `artifact-verification.md` section 2; x86_64 Linux and macOS not run | host: x86_64 Linux and macOS (WP8-10), after the owner's answer to OD-75 |
-| PK-CLI-017 | platform | partially satisfied | artifact half shown on Linux arm64 with a `PATH` of `git` and `openssl` and an empty home directory (`artifact-verification.md`; `DEFERRED-part2.md`). A first-use run with a read-only home directory was done once, at `d25f0450`, with the base install on CPython 3.12 only, and passed; it was not run on 3.13 or 3.14, not with the extra `server`, and by no verifier. The other targets are open | integration owner: the read-only home directory on CPython 3.13 and 3.14; host: the other targets (WP8-10) |
+| PK-CLI-017 | platform | partially satisfied | artifact half shown on Linux arm64 with a `PATH` of `git` and `openssl` and an empty home directory (`artifact-verification.md`; `DEFERRED-part2.md`). A first-use run with a read-only home directory passed at `ef6b43a4` on CPython 3.12 (base install), 3.13 and 3.14 (base and extra `server` each); run by the integration owner, not by a verifier. The other targets are open | host: the other targets (WP8-10) |
 | PK-CLI-018 | platform | partially satisfied: Linux arm64 done | `artifact-verification.md` section 2; x86_64 Linux and macOS not run | host: x86_64 Linux and macOS (WP8-10), after the owner's answer to OD-75 |
 | PK-CLI-019 | platform | deferred to host (WP8-10) | needs macOS or a case-insensitive filesystem; not run | host: WP8-10, after the owner's answer to OD-75 |
 | PK-CLI-020 | platform | deferred to host (WP8-10) | needs black-box runs on macOS (signals, terminal, file locking, file replacement); not run | host: WP8-10, after the owner's answer to OD-75 |
@@ -319,11 +323,9 @@ or the owner.
 | PK-ACC-026 | access-control | satisfied under an interim reading: N-38 (OD-62); PK1-P5 closure not independently verified (OD-76) | V-05 fixed in round 2; P5 plan amendments, "Open for the owner" | owner: accepts the reading or schedules the `@v2` change |
 | PK-ACC-046 | access-control | satisfied under an interim reading: local access set, N-21 (P3); PK1-P5 closure not independently verified (OD-76) | P5 verification-2; P5 plan amendments, closure state | owner: accepts the reading or schedules the `@v2` change |
 | PK-ACC-053 | access-control | satisfied under an interim reading: N-38 (OD-62); PK1-P5 closure not independently verified (OD-76) | V-05 fixed in round 2; P5 plan amendments, "Open for the owner" | owner: accepts the reading or schedules the `@v2` change |
-| PK-SEC-004 | security | corrected (V1-06), closure not independently verified (PK1-P8 verification round 2); PK1-P5 closure not independently verified (OD-76) | P2 R-02 re-verified in P8 verification-1 (closure verified); the minor finding V1-06 (an internal error under a racing swap) was corrected after that round (`71313b43`, `9925bfd1`; implementation log section 9). The candidate runs at `d25f0450` showed that the correction did not hold on CPython 3.13 and 3.14; corrected again (`9f0160fd`; implementation log section 10). The verifier's table of matrix corrections names V1-06 for PK-CLI-027 only; the finding itself and "Return to implementation track", item 2, name this row as well (a bounded diagnostic instead of an internal error), so it shares the status | integration owner: PK1-P8 verification round 2 |
 | PK-SEC-019 | security | satisfied under an interim reading: N-01 (P3), E-01 (P5); PK1-P5 closure not independently verified (OD-76) | P2 verification-2, verification-closure; P3 verification-2; P5 verification-2; P5 plan amendments, closure state | owner: accepts the reading or schedules the `@v2` change |
 | PK-SEC-021 | security | satisfied under an interim reading: hostile values (P2); PK1-P5 closure not independently verified (OD-76) | P2 verification-2, verification-closure; P3 verification-2; P4 verification-2; P5 verification-2; P5 plan amendments, closure state | owner: accepts the reading or schedules the `@v2` change |
 | PK-SEC-010 | security | blocked by an owner decision: A8-02 | nothing is signed; build record `signatures.present: false` | owner: A8-02 (signing identity, or a recorded exception) |
-| PK-SEC-011 | security | corrected (V1-09), closure not independently verified (PK1-P8 verification round 2); PK1-P5 closure not independently verified (OD-76) | gates `lock-check`, `immutable-inputs`, `dependency-record`, `license-review`; P8 verification-1, release build; the minor finding V1-09 (digests were checked for presence, not truth) was corrected after that round by the gate `locked-digests` (`7270a398`; implementation log section 9) | integration owner: PK1-P8 verification round 2 |
 | PK-SEC-030 | security | blocked by an owner decision: A8-02 | nothing is signed; build record `signatures.present: false` | owner: A8-02 (signing identity, or a recorded exception) |
 | PK-SEC-025 | security | satisfied under an interim reading: D5-05 (OD-54); PK1-P5 closure not independently verified (OD-76) | idle timeout until the first byte, header timeout from it (plan review finding 19) | owner: accepts the reading or schedules the `@v2` change |
 | PK-MIG-010 | contract | satisfied under an interim reading: E-02 (P7) | P7 verification-2 | owner: accepts the reading or schedules the `@v2` change |
@@ -336,7 +338,6 @@ or the owner.
 | PK-MIG-025 | contract | satisfied under an interim reading: E-03 (P7) | P7 verification-2 | owner: accepts the reading or schedules the `@v2` change |
 | PK-COMPAT-002 | contract | blocked by an owner decision: OD-69 (A8-09) | no migration statement for the step from the v1 alpha line is decided; the draft notes mark it open ("Relative to the v1 alpha line") | owner: OD-69 |
 | PK-PROD-013 | contract | blocked by an owner decision: OD-58 | dogfooding not done (P6 dev note); OD-68, A8-11 | owner: OD-58 (go-ahead, or split the dogfooding out of PK1-P6) |
-| PK-ARCH-013 | contract | corrected (V1-08), closure not independently verified (PK1-P8 verification round 2) | `tools/generate.py --check`; P2 verification-1, risks item 6; the minor finding V1-08 (the `spec-freeze` gate trusted the manifest it checks) was corrected after PK1-P8 verification round 1: the gate also compares each frozen version with the tree of its tag (`19d8a6e4`; implementation log section 9) | integration owner: PK1-P8 verification round 2 |
 | PK-TEST-006 | access-control | corrected, closure not independently verified (OD-76) | negative matrix in the P5 dev note; the cases of V-01 to V-03 and of round 2 were added with the corrections; P5 verification-2; P5 plan amendments, closure state | owner: a third verification round of PK1-P5, or written acceptance (OD-76) |
 | PK-REL-001 | platform | partially satisfied: clean-tree build, checksums, and SBOM shown; tag and signatures blocked (A8-02) | P8 verification-1, release build | owner: the tag and the signatures (A8-02); PK1-P10 publishes |
 | PK-REL-002 | platform | partially satisfied: mechanism shown on Linux arm64 for a development candidate | `artifact-verification.md`; P8 verification-1, artifact verification; the release candidates are PK1-P9 | integration owner: the artifact run on the final candidate; PK1-P9 with the host: the candidates on every target |
@@ -344,7 +345,7 @@ or the owner.
 
 ### Satisfied rows that carry the OD-76 qualifier
 
-These 74 rows are "satisfied" in PK1-P5 verification round 2 or in the report
+These 76 rows are "satisfied" in PK1-P5 verification round 2 or in the report
 of another phase that delivers them with PK1-P5. They are not accepted: the
 corrections after round 2 changed the design, and no verifier checked the
 result. The owner closes the qualifier with a third verification round or a
@@ -357,7 +358,7 @@ written acceptance (OD-76).
 | `mcp-context-serving@v1` | 12 | PK-MCP-002, PK-MCP-044, PK-MCP-045, PK-MCP-051, PK-MCP-054, PK-MCP-057, PK-MCP-040, PK-MCP-041, PK-MCP-080, PK-MCP-077, PK-MCP-091, PK-MCP-071 |
 | `inheritance@v1` | 5 | PK-INH-030, PK-INH-031, PK-INH-059, PK-INH-060, PK-INH-061 |
 | `access-control@v1` | 35 | PK-ACC-001, PK-ACC-010, PK-ACC-011, PK-ACC-012, PK-ACC-013, PK-ACC-014, PK-ACC-015, PK-ACC-016, PK-ACC-017, PK-ACC-018, PK-ACC-035, PK-ACC-037, PK-ACC-020, PK-ACC-021, PK-ACC-022, PK-ACC-025, PK-ACC-027, PK-ACC-040, PK-ACC-041, PK-ACC-054, PK-ACC-043, PK-ACC-044, PK-ACC-045, PK-ACC-049, PK-ACC-042, PK-ACC-047, PK-ACC-048, PK-ACC-030, PK-ACC-031, PK-ACC-032, PK-ACC-033, PK-ACC-050, PK-ACC-051, PK-ACC-052, PK-ACC-055 |
-| `security@v1` | 16 | PK-SEC-001, PK-SEC-017, PK-SEC-020, PK-SEC-022, PK-SEC-005, PK-SEC-012, PK-SEC-031, PK-SEC-013, PK-SEC-014, PK-SEC-023, PK-SEC-024, PK-SEC-026, PK-SEC-015, PK-SEC-016, PK-SEC-027, PK-SEC-029 |
+| `security@v1` | 18 | PK-SEC-001, PK-SEC-004, PK-SEC-017, PK-SEC-020, PK-SEC-022, PK-SEC-005, PK-SEC-011, PK-SEC-012, PK-SEC-031, PK-SEC-013, PK-SEC-014, PK-SEC-023, PK-SEC-024, PK-SEC-026, PK-SEC-015, PK-SEC-016, PK-SEC-027, PK-SEC-029 |
 | `docs/v1` architecture | 2 | PK-ARCH-010, PK-ARCH-011 |
 
 ## 5. All rows
@@ -443,7 +444,7 @@ written acceptance (OD-76).
 | PK-STORE-010 | `repository-storage@v1` | P1 | satisfied | P2 verification-2, verification-closure; journey repository-storage/J4, repository-storage/J13; `tests/unit/text/` |
 | PK-STORE-011 | `repository-storage@v1` | P1 | satisfied | P2 verification-2, verification-closure; journey repository-storage/J1, repository-storage/J5; `tests/unit/text/` |
 | PK-STORE-012 | `repository-storage@v1` | P1 | satisfied | P2 verification-2, verification-closure; journey repository-storage/J5; `tests/unit/text/` |
-| PK-STORE-013 | `repository-storage@v1` | P1 | corrected (V1-01, V1-07), closure not independently verified (PK1-P8 verification round 2) | FU-01 is closed for the write pipeline and for the blob and manifest writes of the upstream cache (re-verified in P8 verification-1). The private Git directory of `fetch` (finding V1-01, major) and the directories it left behind (V1-07) were corrected after that round (`763c17bb`, `4002c5d3`; implementation log section 9). A window remains on platforms without descriptor paths (OD-96). Open beside the findings: readers check a path and then open it by path, so a racing local writer can make processkit read through a link (OD-99); writes are not affected; P2 verification-2, verification-closure; journey repository-storage/J6; `tests/unit/paths/` |
+| PK-STORE-013 | `repository-storage@v1` | P1 | corrected (V2-01), closure not independently verified (no verification round left in PK1-P8) | writes and the `fetch` scratch directory satisfied: V1-01 and V1-07 verified on Linux in P8 verification-2. Reads: P8 verification-2 classifies the row partially satisfied, because a read followed a link swapped in after its check (V2-01, major; OD-99). Corrected after that round (`8a6ef554`; implementation log section 11): every repository read walks from the root by descriptor with `O_NOFOLLOW`. Remaining window as the log states it: checks by path (`lstat`, `stat`, `real_path`) and the serving stamps still go by path and can give other metadata or another diagnostic, never content; a link inside its boundary can be redirected to another file inside it; the root is opened by path; Git reads the working tree itself. The macOS window of `fetch` is open (OD-96); P2 verification-2, verification-closure; journey repository-storage/J6; `tests/unit/paths/` |
 | PK-STORE-048 | `repository-storage@v1` | P1 | satisfied | P2 verification-2, verification-closure; journey repository-storage/J13; `tests/unit/text/` |
 | PK-STORE-049 | `repository-storage@v1` | P1 | satisfied | P2 verification-2, verification-closure; journey repository-storage/J4, repository-storage/J5, repository-storage/J13; `tests/unit/text/` |
 | PK-STORE-050 | `repository-storage@v1` | P1 | satisfied | P2 verification-2, verification-closure; journey repository-storage/J4; `tests/unit/operations/` |
@@ -570,9 +571,9 @@ written acceptance (OD-76).
 | PK-CLI-053 | `cli@v1` | P2 | satisfied | P2 verification-2, verification-closure; journey cli/J14; `tests/unit/operations/` |
 | PK-CLI-054 | `cli@v1` | P2 | satisfied | P2 verification-2, verification-closure; journey cli/J2, cli/J14; `tests/unit/cli/` |
 | PK-CLI-055 | `cli@v1` | P2 | satisfied | P2 R-02 re-verified in P8 verification-1 (closure verified); P2 verification-2, verification-closure; journey cli/J10; `tests/unit/cli/` |
-| PK-CLI-027 | `cli@v1` | P2 | corrected (V1-06), closure not independently verified (PK1-P8 verification round 2) | P2 R-02 re-verified in P8 verification-1 (closure verified); the minor finding V1-06 (an internal error under a racing swap) was corrected after that round (`71313b43`, `9925bfd1`; implementation log section 9). The candidate runs at `d25f0450` showed that the correction did not hold on CPython 3.13 and 3.14; corrected again (`9f0160fd`; implementation log section 10). Seen and not changed: a `processkit.toml` that vanishes during root selection would be `cli.internal-error` (OD-100); P2 verification-2, verification-closure; journey cli/J3; `tests/unit/kernel/` |
+| PK-CLI-027 | `cli@v1` | P2 | satisfied | P2 R-02 re-verified in P8 verification-1; the minor finding V1-06 (an internal error under a racing swap) was corrected twice (implementation log sections 9 and 10) and verified in P8 verification-2: no internal error in 2,250 racing runs over five commands on three interpreters, nor in 900 `fetch` runs; OD-100 not reproduced in 400 runs and corrected after the round (`8a6ef554`, not verified); P2 verification-2, verification-closure; journey cli/J3; `tests/unit/kernel/` |
 | PK-CLI-028 | `cli@v1` | P2 | satisfied | P2 verification-2, verification-closure; journey cli/J3; `tests/unit/kernel/` |
-| PK-CLI-029 | `cli@v1` | P2 | satisfied | real-signal tests `tests/unit/cli/test_real_signals.py` (`52cbcb87`); P8 verification-1. Observed after that round and not classified by a verifier: `fetch` interrupted while Git lists references ends `failed` with exit 3 (OD-95); P2 verification-2, verification-closure; `tests/unit/writes/` |
+| PK-CLI-029 | `cli@v1` | P2 | corrected (V2-02), closure not independently verified (no verification round left in PK1-P8) | real-signal tests `tests/unit/cli/test_real_signals.py` (`52cbcb87`); P8 verification-2 classifies the row partially satisfied: `fetch` interrupted while listing references ended `failed`, exit 3 (V2-02, OD-95). Corrected after that round (`bd829a15`; implementation log section 11): it ends `cli.interrupted`, outcome `cancelled`, exit 130 or 143; P2 verification-2, verification-closure; `tests/unit/writes/` |
 | PK-CLI-030 | `cli@v1` | P2 | satisfied | P2 verification-2, verification-closure; journey cli/J10; `tests/unit/cli/` |
 | PK-CLI-031 | `cli@v1` | P2 | satisfied | P2 verification-2, verification-closure; journey cli/J1, cli/J7, cli/J11 |
 | PK-CLI-040 | `cli@v1` | P2, P3 | satisfied | P2 verification-2, verification-closure; P3 verification-2; journey cli/J2, cli/J5, cli/J12; `tests/unit/operations/`, `tests/unit/mcp/` |
@@ -597,7 +598,7 @@ written acceptance (OD-76).
 | PK-CLI-036 | `cli@v1` | P2 | satisfied under an interim reading: OD-05 | FU-10 (P7 R-02 as changed) re-verified in P8 verification-1; P2 verification-2, verification-closure; journey cli/J11; `tests/unit/writes/` |
 | PK-CLI-037 | `cli@v1` | P2 | satisfied | P2 verification-2, verification-closure; journey cli/J1, cli/J7; `tests/unit/operations/` |
 | PK-CLI-016 | `cli@v1` | — | partially satisfied: Linux arm64 done | `artifact-verification.md` section 2; x86_64 Linux and macOS not run; journey cli/J1 |
-| PK-CLI-017 | `cli@v1` | P2 | partially satisfied | artifact half shown on Linux arm64 with a `PATH` of `git` and `openssl` and an empty home directory (`artifact-verification.md`; `DEFERRED-part2.md`). A first-use run with a read-only home directory was done once, at `d25f0450`, with the base install on CPython 3.12 only, and passed; it was not run on 3.13 or 3.14, not with the extra `server`, and by no verifier. The other targets are open; P2 verification-2, verification-closure; journey cli/J1; `tests/unit/paths/` |
+| PK-CLI-017 | `cli@v1` | P2 | partially satisfied | artifact half shown on Linux arm64 with a `PATH` of `git` and `openssl` and an empty home directory (`artifact-verification.md`; `DEFERRED-part2.md`). A first-use run with a read-only home directory passed at `ef6b43a4` on CPython 3.12 (base install), 3.13 and 3.14 (base and extra `server` each); run by the integration owner, not by a verifier. The other targets are open; P2 verification-2, verification-closure; journey cli/J1; `tests/unit/paths/` |
 | PK-CLI-018 | `cli@v1` | — | partially satisfied: Linux arm64 done | `artifact-verification.md` section 2; x86_64 Linux and macOS not run; `tests/acceptance/cli/` |
 | PK-CLI-019 | `cli@v1` | — | deferred to host (WP8-10) | needs macOS or a case-insensitive filesystem; not run; `tests/acceptance/cli/` |
 | PK-CLI-020 | `cli@v1` | — | deferred to host (WP8-10) | needs black-box runs on macOS (signals, terminal, file locking, file replacement); not run; `tests/acceptance/cli/` |
@@ -819,7 +820,7 @@ written acceptance (OD-76).
 | PK-SEC-001 | `security@v1` | P2, P3, P4, P5 | satisfied; PK1-P5 closure not independently verified (OD-76) | P2 verification-2, verification-closure; P3 verification-2; P4 verification-2; P5 verification-2; P5 plan amendments, closure state; journey security/J1, security/J2, security/J4; `tests/unit/conformance/`, `tests/unit/access/` |
 | PK-SEC-002 | `security@v1` | P2, P3, P4 | satisfied | P2 verification-2, verification-closure; P3 verification-2; P4 verification-2; journey security/J4; `tests/unit/serving/`, `tests/unit/mcp/` |
 | PK-SEC-003 | `security@v1` | P2, P3, P4 | satisfied | P2 verification-2, verification-closure; P3 verification-2; P4 verification-2; journey security/J4; `tests/unit/conformance/` |
-| PK-SEC-004 | `security@v1` | P2, P3, P5 | corrected (V1-06), closure not independently verified (PK1-P8 verification round 2); PK1-P5 closure not independently verified (OD-76) | P2 R-02 re-verified in P8 verification-1 (closure verified); the minor finding V1-06 (an internal error under a racing swap) was corrected after that round (`71313b43`, `9925bfd1`; implementation log section 9). The candidate runs at `d25f0450` showed that the correction did not hold on CPython 3.13 and 3.14; corrected again (`9f0160fd`; implementation log section 10). The verifier's table of matrix corrections names V1-06 for PK-CLI-027 only; the finding itself and "Return to implementation track", item 2, name this row as well (a bounded diagnostic instead of an internal error), so it shares the status; P2 verification-2, verification-closure; P3 verification-2; P5 verification-2; P5 plan amendments, closure state; journey security/J3, mcp/J11; `tests/unit/text/`, `tests/unit/mcp/` |
+| PK-SEC-004 | `security@v1` | P2, P3, P5 | satisfied; PK1-P5 closure not independently verified (OD-76) | P2 R-02 re-verified in P8 verification-1; the minor finding V1-06 (an internal error under a racing swap) was corrected twice (implementation log sections 9 and 10) and verified in P8 verification-2: no internal error in 2,250 racing runs over five commands on three interpreters, nor in 900 `fetch` runs; OD-100 not reproduced in 400 runs and corrected after the round (`8a6ef554`, not verified); P2 verification-2, verification-closure; P3 verification-2; P5 verification-2; P5 plan amendments, closure state; journey security/J3, mcp/J11; `tests/unit/text/`, `tests/unit/mcp/` |
 | PK-SEC-017 | `security@v1` | P2, P3, P5 | satisfied; PK1-P5 closure not independently verified (OD-76) | P2 verification-2, verification-closure; P3 verification-2; P5 verification-2; P5 plan amendments, closure state; journey security/J3, sec/J9, acc/J11; `tests/unit/config/`, `tests/unit/mcp/` |
 | PK-SEC-019 | `security@v1` | P2, P3, P5 | satisfied under an interim reading: N-01 (P3), E-01 (P5); PK1-P5 closure not independently verified (OD-76) | P2 verification-2, verification-closure; P3 verification-2; P5 verification-2; P5 plan amendments, closure state; journey security/J3, acc/J11, mcp/J11; `tests/unit/config/`, `tests/unit/mcp/` |
 | PK-SEC-020 | `security@v1` | P2, P3, P5 | satisfied; PK1-P5 closure not independently verified (OD-76) | P2 verification-2, verification-closure; P3 verification-2; P5 verification-2; P5 plan amendments, closure state; journey security/J3, security/J9, sec/J9; `tests/unit/config/`, `tests/unit/mcp/` |
@@ -828,7 +829,7 @@ written acceptance (OD-76).
 | PK-SEC-005 | `security@v1` | P2, P3, P4, P5 | satisfied; PK1-P5 closure not independently verified (OD-76) | P2 verification-2, verification-closure; P3 verification-2; P4 verification-2; P5 verification-2; P5 plan amendments, closure state; journey security/J4, security/J8, acc/J12; `tests/unit/conformance/`, `tests/unit/adapters/` |
 | PK-SEC-018 | `security@v1` | P4 | satisfied | P4 verification-2; journey security/J8; `tests/unit/operations/`, `tests/unit/inheritance/` |
 | PK-SEC-010 | `security@v1` | — | blocked by an owner decision: A8-02 | nothing is signed; build record `signatures.present: false`; journey security/J8 |
-| PK-SEC-011 | `security@v1` | P3, P5 | corrected (V1-09), closure not independently verified (PK1-P8 verification round 2); PK1-P5 closure not independently verified (OD-76) | gates `lock-check`, `immutable-inputs`, `dependency-record`, `license-review`; P8 verification-1, release build; the minor finding V1-09 (digests were checked for presence, not truth) was corrected after that round by the gate `locked-digests` (`7270a398`; implementation log section 9); P3 verification-2; P5 verification-2; P5 plan amendments, closure state; `tests/unit/kernel/`, `tests/unit/generator/` |
+| PK-SEC-011 | `security@v1` | P3, P5 | satisfied; PK1-P5 closure not independently verified (OD-76) | gates `lock-check`, `immutable-inputs`, `dependency-record`, `license-review`, and `locked-digests` (V1-09, attacked in P8 verification-2); P8 verification-2: satisfied with the minor finding V2-03 (a digest of another version passed), corrected after that round (`7ce31611`, not verified); P3 verification-2; P5 verification-2; P5 plan amendments, closure state; `tests/unit/kernel/`, `tests/unit/generator/` |
 | PK-SEC-012 | `security@v1` | P3, P5 | satisfied; PK1-P5 closure not independently verified (OD-76) | gate `security-policy`; `SECURITY.md`; P8 verification-1; P3 verification-2; P5 verification-2; P5 plan amendments, closure state; `tests/unit/conformance/`, `tests/unit/server/` |
 | PK-SEC-030 | `security@v1` | — | blocked by an owner decision: A8-02 | nothing is signed; build record `signatures.present: false`; journey security/J8 |
 | PK-SEC-031 | `security@v1` | P3, P5 | satisfied; PK1-P5 closure not independently verified (OD-76) | gate `lock-check` fails on a changed specifier; P8 verification-1. The finding V1-09 is filed on PK-SEC-011 only; its correction added the gate `locked-digests` and left `lock-check` and the dependency record unchanged, so the verifier's status stands; P3 verification-2; P5 verification-2; P5 plan amendments, closure state; `tests/unit/kernel/`, `tests/unit/generator/` |
@@ -898,7 +899,7 @@ written acceptance (OD-76).
 | PK-ARCH-010 | `docs/v1` architecture | P2, P3, P5 | satisfied; PK1-P5 closure not independently verified (OD-76) | `tests/unit/test_architecture.py`; P2 verification-1, risks item 6; P3 verification-1, architecture checks; P5 verification-2; P5 plan amendments, closure state |
 | PK-ARCH-011 | `docs/v1` architecture | P2, P3, P4, P5 | satisfied; PK1-P5 closure not independently verified (OD-76) | `tests/unit/test_architecture.py`; P2 verification-1, risks item 6; P5 verification-2; P5 plan amendments, closure state |
 | PK-ARCH-012 | `docs/v1` architecture | P1 | satisfied | packaged schemas equal the frozen ones; P2 verification-1, risks item 6 |
-| PK-ARCH-013 | `docs/v1` architecture | P1 | corrected (V1-08), closure not independently verified (PK1-P8 verification round 2) | `tools/generate.py --check`; P2 verification-1, risks item 6; the minor finding V1-08 (the `spec-freeze` gate trusted the manifest it checks) was corrected after PK1-P8 verification round 1: the gate also compares each frozen version with the tree of its tag (`19d8a6e4`; implementation log section 9) |
+| PK-ARCH-013 | `docs/v1` architecture | P1 | satisfied | `tools/generate.py --check`; P2 verification-1, risks item 6; the gate `spec-freeze` compares each frozen version with the tree of its tag (V1-08, attacked in P8 verification-2); a tag moved in the local repository is not detected (OD-98) |
 | PK-ARCH-014 | `docs/v1` architecture | P4 | satisfied | classified in P8 verification-1: the cache under `.processkit/` is rebuilt by `fetch`; ADR 0003 |
 | PK-ARCH-015 | `docs/v1` architecture | P2 | satisfied | classified in P8 verification-1: the journeys run in a clean environment without any other product |
 
