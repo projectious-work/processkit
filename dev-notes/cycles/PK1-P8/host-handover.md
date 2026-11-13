@@ -29,23 +29,25 @@ Bottom line:
 | Version of the candidate | `1.0.0b1.dev0` (`processkit version`: `release: 1.0.0-beta.1.dev.0`) |
 | Intended release and tag | `1.0.0-beta.1`, tag `v1.0.0-beta.1`, on the squash commit of `release/v1.0.0-beta.1`. Neither exists |
 | Source repository | `https://github.com/projectious-work/processkit` |
-| Source commit | `d25f04501bbe4335af66e72fcd4535fff3bd24f2` (branch `feat/pk1-p8-beta`, local and unpushed at the time of the build) |
-| Source tree | `1c0c3f9af8ba36d853e55c4b0bd6a65135df3c81` |
+| Source commit | `ef6b43a456a0f63e5af26c2a8bb566447effdf2f` (branch `feat/pk1-p8-beta`, local and unpushed at the time of the build) |
+| Source tree | `beb8a733bc5cf9874c70f2f0fb83e42a0e30d8c7` |
 | Producer | development container, Debian 13 (trixie), Linux aarch64, glibc 2.41 |
 | Toolchain | `uv` 0.7.22; Git 2.47.3; build interpreter CPython 3.12.11 (OpenSSL 3.0.16); `hatchling` 1.33.0 with the pinned closure of `tools/release/build-constraints.txt`; scanners `pip-audit` 2.10.1, `bandit` 1.9.4, `detect-secrets` 1.5.0, `cyclonedx-python-lib` 11.12.0 |
-| Build | `uv run python -m tools.release.build`, 2026-11-12T20:04:22Z to 20:04:43Z, result `passed`, 23 gates passed (among them `locked-digests` and `spec-freeze` against the freeze tags), two byte-identical builds |
-| Bundle locator (relative to the repository root) | `dist/release-evidence/1.0.0b1.dev0/d25f04501bbe4335af66e72fcd4535fff3bd24f2/` |
+| Build | `uv run python -m tools.release.build`, 2026-11-13T10:28:12Z to 10:28:32Z, result `passed`, 23 gates passed (among them `locked-digests` and `spec-freeze` against the freeze tags), two byte-identical builds |
+| Bundle locator (relative to the repository root) | `dist/release-evidence/1.0.0b1.dev0/ef6b43a456a0f63e5af26c2a8bb566447effdf2f/` |
 
 The commit is not on `origin`. The host needs it by a bundle or a push
 that the owner authorizes (section 3, step 1).
 
-`d25f0450` is the candidate that the records of this cycle describe:
+`ef6b43a4` is the candidate that the records of this cycle describe:
 it holds the corrections of the implementation track for the
 verification findings V1-01 and V1-06 to V1-09 (merged with
-`0c77171a`) and the records brought to that state. It replaces the
-earlier candidate `5763ed60`, whose handover is void.
+`0c77171a`), the second correction of V1-06 for CPython 3.13 and 3.14
+(merged with `ad763eb9`), and the records brought to that state. It
+replaces the earlier candidates `5763ed60` and `d25f0450`, whose
+handovers are void.
 
-The commit that holds this file follows `d25f0450` and changes records
+The commit that holds this file follows `ef6b43a4` and changes records
 only: `dev-notes/cycles/PK1-P8/artifact-verification.md`,
 `dev-notes/cycles/PK1-P8/host-handover.md`,
 `dev-notes/PK1-P8-beta-conformance.md`, and
@@ -53,18 +55,18 @@ only: `dev-notes/cycles/PK1-P8/artifact-verification.md`,
 build of that commit differs from the tested one by the stamp only,
 and is still another candidate with other digests.
 
-**This handover describes `d25f0450` and does not carry over.** No
+**This handover describes `ef6b43a4` and does not carry over.** No
 verifier has seen that commit; verification round 2 may ask for
 changes, and the release commit sets the final version. Each of them
 needs a new build, the artifact runs of `artifact-verification.md`
 again, and a new handover with its own digests. A host dry run on
-`d25f0450` exercises the procedure and gives platform evidence for
+`ef6b43a4` exercises the procedure and gives platform evidence for
 this development candidate only.
 
-Known before the hand-over, from the container runs: one unit test
-fails on CPython 3.13 and 3.14 from the source tree
-(`artifact-verification.md` section 3, classified as product, not
-corrected). The acceptance suite passed on all three versions.
+Known before the hand-over, from the container runs: every run passed
+(`artifact-verification.md` sections 2 and 3). Open and not tested by
+any run: reads open a checked path by path (OD-99); a vanishing
+`processkit.toml` during root selection (OD-100).
 
 ## 2. Transferred files
 
@@ -73,13 +75,13 @@ first five; the digest of `build-record.json` is bound here.
 
 | Path | Bytes | SHA-256 |
 |---|---|---|
-| `processkit-1.0.0b1.dev0-py3-none-any.whl` | 507371 | `6aa45ec1135cee4457f3e2c9347d98862d18bd907f9571c76e5653d80a7c5c7d` |
-| `processkit-1.0.0b1.dev0.tar.gz` | 422746 | `2049fe09447dcb7a60200e7ce782f9a8412257a64c78c62cd45f283dd2300d85` |
-| `processkit-1.0.0b1.dev0.cdx.json` | 131578 | `6bced3d8c3f016a1cec37cde7c06e44744a655e8c192a6d8feec8f165810bd03` |
+| `processkit-1.0.0b1.dev0-py3-none-any.whl` | 508362 | `27741fdd600045ed9617a1a09cbd0fc8aee0fb468849978dc93278a7d334a954` |
+| `processkit-1.0.0b1.dev0.tar.gz` | 423642 | `69de0e0f60533e88e73ed1196eee7f9da87e4f64f79ddc08f25afda4e3508b00` |
+| `processkit-1.0.0b1.dev0.cdx.json` | 131578 | `2d8a6dbf4ab25aed66578cf8076a7befc9daeecde65375b541c057385085cec6` |
 | `requirements-base.txt` | 13174 | `4ebc7c643a90b71a1bd7d7d5b9d123dac8f7d95477296a895009eb78b0409371` |
 | `requirements-server.txt` | 24860 | `0ccc2b17e9f5e074102926c1e8a733c908886a0a7bc2e0766851aafdeb028bf9` |
-| `SHA256SUMS` | 481 | `0c695e4bf050fdb8ca60cadddbdf1c1434cd2db7ea6be1f4bcbec9c76fca989d` |
-| `build-record.json` | 20422 | `ca40ea42516c39efd4697a87cd8abb03878be252acb0672aa933d67b07168f2e` |
+| `SHA256SUMS` | 481 | `649d656fc1c1855e5220d9aa14921e1e1011ae9aa63de92ccd908aad8a278256` |
+| `build-record.json` | 20422 | `dcebbb03ca9492f2a7d8e2079f1aa40826341b1ae11a5fa06a1596ef5a25e0c8` |
 
 `logs/` (raw scanner and build output) travels with the directory as
 evidence metadata and is not an input of any host step.
@@ -99,7 +101,7 @@ the intended one and does not exist:
   },
   "source": {
     "repository": "https://github.com/projectious-work/processkit",
-    "commit": "d25f04501bbe4335af66e72fcd4535fff3bd24f2"
+    "commit": "ef6b43a456a0f63e5af26c2a8bb566447effdf2f"
   },
   "producer": {
     "identity": "processkit development container (Debian 13, Linux aarch64), tools.release.build, integration owner session of PK1-P8",
@@ -145,19 +147,19 @@ the intended one and does not exist:
   "artifacts": [
     {
       "path": "processkit-1.0.0b1.dev0-py3-none-any.whl",
-      "sha256": "sha256:6aa45ec1135cee4457f3e2c9347d98862d18bd907f9571c76e5653d80a7c5c7d",
-      "size": 507371,
+      "sha256": "sha256:27741fdd600045ed9617a1a09cbd0fc8aee0fb468849978dc93278a7d334a954",
+      "size": 508362,
       "media_type": "application/zip"
     },
     {
       "path": "processkit-1.0.0b1.dev0.tar.gz",
-      "sha256": "sha256:2049fe09447dcb7a60200e7ce782f9a8412257a64c78c62cd45f283dd2300d85",
-      "size": 422746,
+      "sha256": "sha256:69de0e0f60533e88e73ed1196eee7f9da87e4f64f79ddc08f25afda4e3508b00",
+      "size": 423642,
       "media_type": "application/gzip"
     },
     {
       "path": "processkit-1.0.0b1.dev0.cdx.json",
-      "sha256": "sha256:6bced3d8c3f016a1cec37cde7c06e44744a655e8c192a6d8feec8f165810bd03",
+      "sha256": "sha256:2d8a6dbf4ab25aed66578cf8076a7befc9daeecde65375b541c057385085cec6",
       "size": 131578,
       "media_type": "application/json"
     },
@@ -175,13 +177,13 @@ the intended one and does not exist:
     },
     {
       "path": "SHA256SUMS",
-      "sha256": "sha256:0c695e4bf050fdb8ca60cadddbdf1c1434cd2db7ea6be1f4bcbec9c76fca989d",
+      "sha256": "sha256:649d656fc1c1855e5220d9aa14921e1e1011ae9aa63de92ccd908aad8a278256",
       "size": 481,
       "media_type": "text/plain"
     },
     {
       "path": "build-record.json",
-      "sha256": "sha256:ca40ea42516c39efd4697a87cd8abb03878be252acb0672aa933d67b07168f2e",
+      "sha256": "sha256:dcebbb03ca9492f2a7d8e2079f1aa40826341b1ae11a5fa06a1596ef5a25e0c8",
       "size": 20422,
       "media_type": "application/json"
     }
@@ -248,11 +250,11 @@ the intended one and does not exist:
     "intendedRelease": "1.0.0-beta.1",
     "tagNote": "the tag does not exist and must not be put on this development candidate; the release commit produces a new candidate and a new handover",
     "reportedRelease": "1.0.0-beta.1.dev.0",
-    "sourceTree": "1c0c3f9af8ba36d853e55c4b0bd6a65135df3c81",
+    "sourceTree": "beb8a733bc5cf9874c70f2f0fb83e42a0e30d8c7",
     "sourceBranch": "feat/pk1-p8-beta",
-    "bundleLocator": "dist/release-evidence/1.0.0b1.dev0/d25f04501bbe4335af66e72fcd4535fff3bd24f2/",
-    "buildStartedAt": "2026-11-12T20:04:22Z",
-    "buildFinishedAt": "2026-11-12T20:04:43Z",
+    "bundleLocator": "dist/release-evidence/1.0.0b1.dev0/ef6b43a456a0f63e5af26c2a8bb566447effdf2f/",
+    "buildStartedAt": "2026-11-13T10:28:12Z",
+    "buildFinishedAt": "2026-11-13T10:28:32Z",
     "signaturesPresent": false,
     "targetClaims": {
       "tested": [
@@ -298,16 +300,16 @@ and CPython 3.12, 3.13, and a final 3.14 (through `uv` or by path).
 1. Check out the source commit and compare the tree.
 
    ```sh
-   git switch --detach d25f04501bbe4335af66e72fcd4535fff3bd24f2
+   git switch --detach ef6b43a456a0f63e5af26c2a8bb566447effdf2f
    git rev-parse 'HEAD^{tree}'
-   # must print 1c0c3f9af8ba36d853e55c4b0bd6a65135df3c81
+   # must print beb8a733bc5cf9874c70f2f0fb83e42a0e30d8c7
    git status --short            # must print nothing
    ```
 
 2. Revalidate the imported bundle. Stop on any difference.
 
    ```sh
-   E=dist/release-evidence/1.0.0b1.dev0/d25f04501bbe4335af66e72fcd4535fff3bd24f2
+   E=dist/release-evidence/1.0.0b1.dev0/ef6b43a456a0f63e5af26c2a8bb566447effdf2f
    (cd "$E" && sha256sum -c SHA256SUMS)       # macOS: shasum -a 256 -c SHA256SUMS
    sha256sum "$E/SHA256SUMS" "$E/build-record.json"   # compare with section 2
    ```
@@ -439,8 +441,10 @@ and CPython 3.12, 3.13, and a final 3.14 (through `uv` or by path).
     Linux.
 
 12. On every target, the unit suite from the source tree on CPython
-    3.13 and 3.14, to see whether the failure of
-    `artifact-verification.md` section 3 shows there as well.
+    3.12, 3.13, and 3.14. The link resolution of `real_path` differed
+    between interpreters before `ad763eb9`; its tests
+    (`tests/unit/adapters/test_adapters.py`, `tests/unit/cli/`
+    `test_main.py`) are the ones to watch on macOS.
 
 The release build itself stays in the container. If it is ever
 repeated elsewhere, it needs the package index and the freeze tags
