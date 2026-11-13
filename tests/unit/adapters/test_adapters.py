@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import stat
 import subprocess
@@ -411,3 +412,93 @@ def test_v106_real_path_survives_a_component_that_changes(
     monkeypatch.setattr(os, "readlink", gone)
     # A path that keeps changing is inside no repository.
     assert FS.real_path(str(link)) == "/"
+
+
+@pytest.mark.req("PK-CLI-045", "PK-STORE-013")
+def test_real_path_resolves_by_its_own_walk(tmp_path: Path) -> None:
+    """The resolution does not depend on ``os.path.realpath``, whose
+    answer for a link that cannot be read differs between CPython 3.12
+    and 3.13. For a tree that does not change, the answers are those
+    that every supported interpreter gives."""
+    base = Path(os.path.realpath(tmp_path))
+    (base / "real/sub").mkdir(parents=True)
+    (base / "out").mkdir()
+    (base / "file").write_text("x")
+    (base / "link").symlink_to(base / "out")
+    (base / "relative").symlink_to("real/sub")
+    (base / "up").symlink_to("../" + base.name + "/real")
+    (base / "chain").symlink_to("relative")
+    (base / "dangling").symlink_to(base / "nowhere")
+    (base / "loop1").symlink_to("loop2")
+    (base / "loop2").symlink_to("loop1")
+    (base / "self").symlink_to("self")
+    cases = {
+        "": "",
+        "real/sub": "real/sub",
+        "real/./sub//": "real/sub",
+        "link/f": "out/f",
+        "relative": "real/sub",
+        "relative/..": "real",
+        "up/sub": "real/sub",
+        "chain/x": "real/sub/x",
+        "missing/tail/x": "missing/tail/x",
+        "link/missing/../y": "out/y",
+        "dangling/x": "nowhere/x",
+        "file/x": "file/x",
+        # A link that leads to itself stays in the answer, unresolved:
+        # the callers refuse it as a link.
+        "loop1/x": "loop1/x",
+        "self": "self",
+        "real/../loop2": "loop2",
+    }
+    for given, expected in cases.items():
+        path = f"{base}/{given}" if given else str(base)
+        wanted = f"{base}/{expected}" if expected else str(base)
+        assert FS.real_path(path) == wanted, given
+        assert os.path.realpath(path) == wanted, given
+    assert FS.real_path("/") == "/" and FS.real_path("/..") == "/"
+    previous = os.getcwd()
+    os.chdir(base)
+    try:
+        assert FS.real_path("link/f") == f"{base}/out/f"
+    finally:
+        os.chdir(previous)
+    assert FS.real_path("a\0b") == "/"
+
+
+@pytest.mark.req("PK-CLI-045", "PK-STORE-013")
+@pytest.mark.parametrize("number", [errno.ENOENT, errno.EINVAL, errno.EACCES])
+def test_real_path_of_a_link_that_cannot_be_read_is_outside(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, number: int
+) -> None:
+    """A component that was a link and whose target cannot be read is
+    never taken for a directory of that name: the answer is ``/`` on
+    every interpreter (3.13 and 3.14 answer the unresolved path)."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (tmp_path / "context").symlink_to(outside)
+    calls = []
+
+    def failing(path, *args, **kwargs):
+        calls.append(path)
+        raise OSError(number, os.strerror(number), path)
+
+    monkeypatch.setattr(os, "readlink", failing)
+    assert FS.real_path(str(tmp_path / "context/standards/a.json")) == "/"
+    assert len(calls) == 8  # resolved again, a bounded number of times
+
+
+@pytest.mark.req("PK-STORE-013")
+@pytest.mark.skipif(os.geteuid() == 0, reason="needs an unprivileged user")
+def test_real_path_keeps_a_component_it_cannot_examine(tmp_path: Path) -> None:
+    """A component below a directory that cannot be searched is kept
+    as it is named, as on every interpreter; nothing below it can be
+    opened either."""
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    (locked / "in").symlink_to(tmp_path)
+    locked.chmod(0)
+    try:
+        assert FS.real_path(f"{locked}/in/f") == f"{locked}/in/f"
+    finally:
+        locked.chmod(0o755)

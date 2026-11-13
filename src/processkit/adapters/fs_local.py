@@ -19,6 +19,80 @@ from processkit.core.ports import (
 _RESOLVE_ATTEMPTS = 8
 
 
+class _Unreadable(Exception):
+    """A component was a link, and its target could not be read."""
+
+
+def _resolve(path: str) -> str:
+    """Resolve the links of ``path`` (made absolute against the
+    working directory) by ``lstat`` and ``readlink`` of each component.
+
+    For a tree that does not change, the answer is the one that
+    ``os.path.realpath`` gives on CPython 3.12, 3.13, and 3.14:
+
+    - a component that does not exist, or that cannot be examined
+      (its directory cannot be searched, the name is too long), stays
+      as it is named, and so does what follows it; nothing below such
+      a component can be opened;
+    - a link that leads back to itself stays in the answer,
+      unresolved, with what follows it. The callers examine the
+      answer again and refuse the link.
+
+    A component that is a link whose target cannot be read raises
+    ``_Unreadable``: the one case in which the interpreters differ.
+    """
+    try:
+        if not path.startswith("/"):
+            path = os.getcwd().rstrip("/") + "/" + path
+        return _join("/", path, {})[0]
+    except (OSError, ValueError, RecursionError):
+        # ``readlink`` failed, the path holds a NUL, or the links are
+        # nested deeper than can be followed.
+        raise _Unreadable from None
+
+
+def _join(
+    base: str, rest: str, seen: dict[str, str | None]
+) -> tuple[str, bool]:
+    """Append ``rest`` to the resolved directory ``base``. ``seen``
+    maps each link met so far to its resolution, None while it is
+    being resolved. False: a link led back to itself."""
+    if rest.startswith("/"):
+        base = "/"
+    while rest:
+        name, _, rest = rest.partition("/")
+        if name in ("", "."):
+            continue
+        if name == "..":
+            base = base.rpartition("/")[0] or "/"
+            continue
+        current = base.rstrip("/") + "/" + name
+        try:
+            linked = stat_module.S_ISLNK(os.lstat(current).st_mode)
+        except OSError:
+            linked = False
+        if not linked:
+            base = current
+            continue
+        if current in seen:
+            known = seen[current]
+            if known is None:
+                return _lexical(current, rest), False
+            base = known
+            continue
+        seen[current] = None
+        target = os.readlink(current)
+        base, complete = _join(base, target, seen)
+        if not complete:
+            return _lexical(base, rest), False
+        seen[current] = base
+    return base, True
+
+
+def _lexical(base: str, rest: str) -> str:
+    return base.rstrip("/") + "/" + rest if rest else base
+
+
 def _convert(result: os.stat_result) -> FileStat:
     mode = result.st_mode
     if stat_module.S_ISLNK(mode):
@@ -80,18 +154,25 @@ class LocalFileSystem:
     def real_path(self, path: str) -> str:
         """The path with every link resolved; never raises.
 
+        The path is walked component by component here, not by
+        ``os.path.realpath``: that function raises on CPython 3.12
+        when a link cannot be read and answers the unresolved path on
+        3.13 and 3.14, where a link to a file outside the repository
+        was then taken for a file inside it.
+
         A component that another process replaces while the path is
-        resolved makes the resolution fail (a link that is no link any
-        more, or that is gone). It is then resolved again: the answer
-        is the state of one moment. A path that keeps changing
+        resolved (a link that is no link any more, or that is gone)
+        makes the resolution start again: the answer is the state of
+        one moment. A path with a link that still cannot be read
         resolves to ``/``, which lies inside no repository, so every
         caller treats it as outside (PK1-P8 verification round 1,
-        V1-06).
+        V1-06). See ``_resolve`` for the components that stay as they
+        are named.
         """
         for _ in range(_RESOLVE_ATTEMPTS):
             try:
-                return os.path.realpath(path)
-            except (OSError, ValueError):
+                return _resolve(path)
+            except _Unreadable:
                 continue
         return "/"
 
