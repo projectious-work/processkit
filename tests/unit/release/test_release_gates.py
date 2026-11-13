@@ -392,10 +392,70 @@ def test_v109_a_false_digest_in_a_requirements_file_is_refused(
     text = (project / name).read_text("utf-8")
     write(project, name, text.replace(CD, "ef" * 32))
     found = problems(gates.locked_digests(project, fake_index()))
-    assert (
-        f"{name}: " in found and "is a digest of no file of the index" in found
-    )
+    assert f"{name}: " in found and "is a digest of no file of" in found
     assert "ef" * 32 in found
+
+
+OLDER = "ef" * 32
+
+
+@pytest.mark.req("PK-SEC-011")
+@pytest.mark.parametrize(
+    "name",
+    [
+        "tools/release/build-constraints.txt",
+        "tools/release/tools-requirements.txt",
+    ],
+)
+def test_v203_a_digest_of_another_version_is_refused(
+    project: Path, name: str
+) -> None:
+    """PK1-P8 verification round 2, V2-03: the real digest of a file
+    of another version of the pinned project (the verifier used the
+    wheel of hatchling 1.27.0 under ``hatchling==1.33.0``)."""
+    files = {
+        **INDEX,
+        "hatchling": {
+            **INDEX["hatchling"],
+            "hatchling-1.27.0-py3-none-any.whl": OLDER,
+        },
+        "bandit": {
+            **INDEX["bandit"],
+            "bandit-1.9.3-py3-none-any.whl": OLDER,
+            "bandit-1.9.4.tar.gz": AB,
+        },
+    }
+    assert gates.locked_digests(project, fake_index(files)).outcome == (
+        gates.PASS
+    )
+    text = (project / name).read_text("utf-8")
+    write(project, name, text.replace(CD, OLDER))
+    found = problems(gates.locked_digests(project, fake_index(files)))
+    pinned = "hatchling 1.33.0" if "constraints" in name else "bandit 1.9.4"
+    assert found == (
+        f"{name}: {pinned}: sha256 {OLDER} is a digest of no file of "
+        f"{pinned.replace(' ', ' version ')} in the index"
+    )
+
+
+@pytest.mark.req("PK-SEC-011")
+def test_v203_file_names_give_the_version() -> None:
+    version = gates.file_version
+    assert version("hatchling-1.33.0-py3-none-any.whl") == (
+        "hatchling",
+        "1.33.0",
+    )
+    assert version("pyyaml-6.0.3-cp312-cp312-manylinux_2_17_aarch64.whl") == (
+        "pyyaml",
+        "6.0.3",
+    )
+    assert version("PyYAML-6.0.3.tar.gz") == ("pyyaml", "6.0.3")
+    assert version("zope.interface-7.0.zip") == ("zope-interface", "7.0")
+    assert version("typing_extensions-4.16.0-1-py3-none-any.whl") == (
+        "typing-extensions",
+        "4.16.0",
+    )
+    assert version("readme.txt") is None
 
 
 @pytest.mark.req("PK-SEC-011")

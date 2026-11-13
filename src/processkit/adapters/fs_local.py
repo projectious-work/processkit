@@ -14,9 +14,17 @@ from processkit.core.ports import (
     SPECIAL,
     AtomicReplaceError,
     FileStat,
+    LinkRefused,
+    NotRegularFile,
 )
 
 _RESOLVE_ATTEMPTS = 8
+_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+_READ = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
+# What ``open`` with ``O_NOFOLLOW`` reports for a link (FreeBSD:
+# EMLINK; Linux and macOS: ELOOP).
+_LINK_ERRORS = (errno.ELOOP, errno.EMLINK)
+MAX_LINKS = 40
 
 
 class _Unreadable(Exception):
@@ -124,32 +132,39 @@ class LocalFileSystem:
         except (OSError, ValueError):
             return None
 
-    def read_bytes(self, path: str, limit: int) -> bytes:
-        return self._read(path, limit, 0)
+    def read_bytes(
+        self,
+        path: str,
+        limit: int,
+        *,
+        root: str | None = None,
+        within: str | None = None,
+    ) -> bytes:
+        if root is None:
+            return _read_open(os.open(path, _READ), limit)
+        return _read_open(_open_file(path, root, within, True), limit)
 
-    def read_regular(self, path: str, limit: int) -> bytes:
-        return self._read(path, limit, getattr(os, "O_NOFOLLOW", 0))
+    def read_regular(
+        self, path: str, limit: int, *, root: str | None = None
+    ) -> bytes:
+        if root is None:
+            try:
+                descriptor = os.open(path, _READ | _NOFOLLOW)
+            except OSError as error:
+                if error.errno in _LINK_ERRORS:
+                    raise LinkRefused(error.errno, "a link", path) from None
+                raise
+            return _read_open(descriptor, limit)
+        return _read_open(_open_file(path, root, None, False), limit)
 
-    def _read(self, path: str, limit: int, extra: int) -> bytes:
-        flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | extra
-        descriptor = os.open(path, flags)
+    def list_dir(self, path: str, *, root: str | None = None) -> list[str]:
+        if root is None:
+            return sorted(os.listdir(path))
+        folder = _open_directory(path, root)
         try:
-            if not stat_module.S_ISREG(os.fstat(descriptor).st_mode):
-                raise OSError("not a regular file")
-            chunks = []
-            remaining = limit + 1
-            while remaining > 0:
-                chunk = os.read(descriptor, min(remaining, 1 << 20))
-                if not chunk:
-                    break
-                chunks.append(chunk)
-                remaining -= len(chunk)
-            return b"".join(chunks)
+            return sorted(os.listdir(folder))
         finally:
-            os.close(descriptor)
-
-    def list_dir(self, path: str) -> list[str]:
-        return sorted(os.listdir(path))
+            os.close(folder)
 
     def real_path(self, path: str) -> str:
         """The path with every link resolved; never raises.
@@ -304,3 +319,122 @@ def _open_directory(
         os.close(current)
         raise
     return current
+
+
+def _read_open(descriptor: int, limit: int) -> bytes:
+    """At most ``limit + 1`` bytes of an open regular file; the kind
+    is that of the descriptor, never of a path. Closes it."""
+    try:
+        if not stat_module.S_ISREG(os.fstat(descriptor).st_mode):
+            raise NotRegularFile(errno.EINVAL, "not a regular file")
+        chunks = []
+        remaining = limit + 1
+        while remaining > 0:
+            chunk = os.read(descriptor, min(remaining, 1 << 20))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        return b"".join(chunks)
+    finally:
+        os.close(descriptor)
+
+
+def _below(path: str, base: str) -> list[str]:
+    """Components of an absolute, normalized ``path`` below ``base``."""
+    if path == base:
+        return []
+    prefix = base.rstrip("/") + "/"
+    if not path.startswith(prefix):
+        raise LinkRefused(errno.EXDEV, "the path is outside the root", path)
+    parts = path[len(prefix) :].split("/")
+    if any(part in ("", ".", "..") for part in parts):
+        raise OSError(errno.EINVAL, "the path is not normalized", path)
+    return parts
+
+
+def _open_file(path: str, root: str, within: str | None, follow: bool) -> int:
+    """A descriptor of the regular file ``path`` below ``root``.
+
+    The walk starts at a descriptor of the root and opens each
+    component relative to the descriptor of its parent with
+    ``O_NOFOLLOW`` (PK-STORE-013; PK1-P8 round 2, V2-01), so a link
+    that another process swaps in after a check is never followed by
+    the kernel. A link that the walk meets is read with ``readlink``
+    relative to its directory; with ``follow`` its target is walked
+    the same way, otherwise it is refused. The components walked so
+    far are the real location, so the target is resolved against
+    them, and the file opened at the end must lie inside ``within``.
+    Every link that leaves the root, or the boundary, is
+    ``LinkRefused``; the file's kind is taken from its descriptor.
+    """
+    base = root.rstrip("/") or "/"
+    todo = _below(path, base)
+    boundary = _below(within, base) if within is not None else []
+    if not todo:
+        raise NotRegularFile(errno.EISDIR, "the root is no file", path)
+    chain = [os.open(base, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))]
+    done: list[str] = []
+    links = 0
+    try:
+        while todo:
+            name = todo.pop(0)
+            if name in ("", "."):
+                continue
+            if name == "..":
+                if not done:
+                    raise LinkRefused(
+                        errno.EXDEV, "a link leaves the root", path
+                    )
+                done.pop()
+                os.close(chain.pop())
+                continue
+            last = not todo
+            try:
+                opened = os.open(
+                    name,
+                    (_READ | _NOFOLLOW) if last else _DIRECTORY,
+                    dir_fd=chain[-1],
+                )
+            except OSError as error:
+                # A link: ELOOP (EMLINK on FreeBSD); for a directory
+                # opened with O_DIRECTORY, Linux answers ENOTDIR.
+                maybe = _LINK_ERRORS + (() if last else (errno.ENOTDIR,))
+                if error.errno not in maybe:
+                    raise
+                try:
+                    target = os.readlink(name, dir_fd=chain[-1])
+                except OSError as other:
+                    if other.errno not in (errno.EINVAL, errno.ENOENT):
+                        raise
+                    if error.errno == errno.ENOTDIR:
+                        raise error from None  # a file, not a link
+                    target = None  # no link any more: open it again
+                if not follow and target is not None:
+                    raise LinkRefused(errno.ELOOP, "a link", path) from None
+                links += 1
+                if links > MAX_LINKS:
+                    raise LinkRefused(
+                        errno.ELOOP, "too many links", path
+                    ) from None
+                if target is None:
+                    todo.insert(0, name)
+                    continue
+                if target.startswith("/"):
+                    normal = os.path.normpath(target)
+                    rest = _below(normal, base)
+                    while done:
+                        done.pop()
+                        os.close(chain.pop())
+                    todo = rest + todo
+                else:
+                    todo = target.split("/") + todo
+                continue
+            chain.append(opened)
+            done.append(name)
+        if done[: len(boundary)] != boundary:
+            raise LinkRefused(errno.EXDEV, "a link leaves its root", path)
+        return chain.pop()
+    finally:
+        for descriptor in chain:
+            os.close(descriptor)

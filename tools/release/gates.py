@@ -400,6 +400,24 @@ def index_files(registry: str, name: str) -> dict[str, str]:
     }
 
 
+def file_version(file_name: str) -> tuple[str, str] | None:
+    """Normalized project name and version of a distribution file
+    (wheel: PEP 427 file name; source distribution: name-version with
+    the archive suffix); None for any other name."""
+    if file_name.endswith(".whl"):
+        parts = file_name[: -len(".whl")].split("-")
+        if len(parts) not in (5, 6):
+            return None
+        return normalize(parts[0]), parts[1]
+    for suffix in (".tar.gz", ".zip"):
+        if file_name.endswith(suffix):
+            stem = file_name[: -len(suffix)]
+            name, dash, version = stem.rpartition("-")
+            if dash and name and version:
+                return normalize(name), version
+    return None
+
+
 def _wanted_digests(repo: Path) -> tuple[dict, dict, list[str]]:
     """What the committed inputs claim: per project the files of
     ``uv.lock`` with their digests, and the digests of the hashed
@@ -428,7 +446,7 @@ def _wanted_digests(repo: Path) -> tuple[dict, dict, list[str]]:
             locked.setdefault(name, []).append(
                 (label, file_name, digest.removeprefix("sha256:"))
             )
-    required: dict[str, list[tuple[str, str]]] = {}
+    required: dict[str, list[tuple[str, str, str]]] = {}
     for file in (BUILD_CONSTRAINTS, TOOLS_REQUIREMENTS):
         path = repo / file
         if not path.is_file():
@@ -438,7 +456,9 @@ def _wanted_digests(repo: Path) -> tuple[dict, dict, list[str]]:
         for name, entry in sorted(entries.items()):
             for digest in entry["hashes"]:
                 label = f"{file}: {name} {entry['version']}"
-                required.setdefault(name, []).append((label, digest))
+                required.setdefault(name, []).append(
+                    (label, entry["version"], digest)
+                )
     return locked, required, problems
 
 
@@ -489,12 +509,18 @@ def locked_digests(
                     f"uv.lock: {label}: {file_name} is locked with sha256 "
                     f"{digest}; the index has {listed[file_name]}"
                 )
-        known = set(listed.values())
-        for label, digest in required.get(name, []):
+        for label, version, digest in required.get(name, []):
+            # A digest belongs to a file of the pinned version, not to
+            # any file of the project (verification round 2, V2-03).
+            known = {
+                value
+                for file_name, value in listed.items()
+                if file_version(file_name) == (name, version)
+            }
             if digest not in known:
                 problems.append(
                     f"{label}: sha256 {digest} is a digest of no file of "
-                    "the index"
+                    f"{name} version {version} in the index"
                 )
     evidence = {
         "registry": registry,

@@ -303,7 +303,7 @@ def _delete_refused(
     current = None
     if found is not None and found.kind == FILE:
         try:
-            data = fs.read_regular(absolute, READ_LIMIT)
+            data = fs.read_regular(absolute, READ_LIMIT, root=plan.root)
             current = sha256_digest(data)
         except OSError:
             current = None
@@ -347,12 +347,12 @@ def _remove_emptied(
             found = fs.lstat(absolute)
             if found is None or found.kind != DIRECTORY:
                 continue
-            if fs.list_dir(absolute):
+            if fs.list_dir(absolute, root=plan.root):
                 continue
             fs.remove_dir(absolute, root=plan.root)
         except OSError as error:
             try:
-                emptied = not fs.list_dir(absolute)
+                emptied = not fs.list_dir(absolute, root=plan.root)
             except OSError:
                 emptied = True
             if emptied:

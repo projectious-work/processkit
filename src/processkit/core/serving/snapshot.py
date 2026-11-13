@@ -51,14 +51,23 @@ class ReadOnlyFileSystem:
     def stat(self, path: str) -> FileStat | None:
         return self._inner.stat(path)
 
-    def read_bytes(self, path: str, limit: int) -> bytes:
-        return self._inner.read_bytes(path, limit)
+    def read_bytes(
+        self,
+        path: str,
+        limit: int,
+        *,
+        root: str | None = None,
+        within: str | None = None,
+    ) -> bytes:
+        return self._inner.read_bytes(path, limit, root=root, within=within)
 
-    def read_regular(self, path: str, limit: int) -> bytes:
-        return self._inner.read_regular(path, limit)
+    def read_regular(
+        self, path: str, limit: int, *, root: str | None = None
+    ) -> bytes:
+        return self._inner.read_regular(path, limit, root=root)
 
-    def list_dir(self, path: str) -> list[str]:
-        return self._inner.list_dir(path)
+    def list_dir(self, path: str, *, root: str | None = None) -> list[str]:
+        return self._inner.list_dir(path, root=root)
 
     def real_path(self, path: str) -> str:
         return self._inner.real_path(path)
@@ -90,7 +99,11 @@ class RecordingFileSystem(ReadOnlyFileSystem):
         self.stamps: dict[str, Stamp] = {}
         self.sealed = False
 
-    def _ask(self, method: str, path: str, limit: int = 0) -> Any:
+    def _ask(
+        self, method: str, path: str, limit: int = 0, **options: Any
+    ) -> Any:
+        # One answer per path: every read of a load is rooted the same
+        # way, so the options are not part of the key.
         key = (method, path, limit)
         with self._lock:
             known = self._memo.get(key)
@@ -99,7 +112,10 @@ class RecordingFileSystem(ReadOnlyFileSystem):
                     self.stamps[path] = self._probe.stamp(path)
                 inner = getattr(self._inner, method)
                 try:
-                    value = inner(path, limit) if limit else inner(path)
+                    if limit:
+                        value = inner(path, limit, **options)
+                    else:
+                        value = inner(path, **options)
                     known = (True, value)
                 except OSError as error:
                     # Kept without its traceback: a traceback holds
@@ -122,11 +138,23 @@ class RecordingFileSystem(ReadOnlyFileSystem):
     def stat(self, path: str) -> FileStat | None:
         return self._ask("stat", path)
 
-    def read_bytes(self, path: str, limit: int) -> bytes:
-        return self._ask("read_bytes", path, limit)
+    def read_bytes(
+        self,
+        path: str,
+        limit: int,
+        *,
+        root: str | None = None,
+        within: str | None = None,
+    ) -> bytes:
+        return self._ask("read_bytes", path, limit, root=root, within=within)
 
-    def list_dir(self, path: str) -> list[str]:
-        return self._ask("list_dir", path)
+    def read_regular(
+        self, path: str, limit: int, *, root: str | None = None
+    ) -> bytes:
+        return self._ask("read_regular", path, limit, root=root)
+
+    def list_dir(self, path: str, *, root: str | None = None) -> list[str]:
+        return self._ask("list_dir", path, root=root)
 
     def real_path(self, path: str) -> str:
         return self._ask("real_path", path)
@@ -138,7 +166,7 @@ class RecordingFileSystem(ReadOnlyFileSystem):
             self.sealed = True
             rows = []
             for (method, path, _), (fine, value) in self._memo.items():
-                if method == "read_bytes":
+                if method in ("read_bytes", "read_regular"):
                     shown = sha256_digest(value) if fine else "unreadable"
                 elif method == "list_dir":
                     shown = "\n".join(value) if fine else "unreadable"

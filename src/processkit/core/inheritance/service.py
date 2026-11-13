@@ -38,6 +38,7 @@ from processkit.core.ports import (
     CheckOutcome,
     CommitRecord,
     FileSystem,
+    LinkRefused,
     UpstreamCache,
 )
 from processkit.core.repository.itemset import Item
@@ -138,7 +139,15 @@ def read_lock(
             return LockRead(lockfile.NONE)
         return LockRead(lockfile.OUTDATED, diagnostics=[outdated(env.catalog)])
     try:
-        data = fs.read_bytes(path, env.limits.file_bytes)
+        data = fs.read_bytes(path, env.limits.file_bytes, root=root)
+    except LinkRefused:
+        made = env.catalog.make(
+            "storage.symlink-escape",
+            file=LOCK_NAME,
+            path=LOCK_NAME,
+            reason="its target is outside its root",
+        )
+        return LockRead(lockfile.BROKEN, diagnostics=[made])
     except OSError as error:
         made = env.catalog.make(
             "cli.io-error",

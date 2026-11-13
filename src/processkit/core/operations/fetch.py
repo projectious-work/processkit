@@ -50,6 +50,7 @@ from processkit.core.writes.plan import build_plan
 
 COMMAND = "fetch"
 CACHE = "cache-directory"
+INTERRUPTED = "interrupted"
 CACHE_FIX = (
     "Make .processkit and the directories below it real directories "
     "inside the repository (remove the link), then run processkit fetch."
@@ -107,7 +108,9 @@ class _Fetch:
         )
 
     def failed(self, upstream: str, failure: FetchFailure, **facts: Any):
-        """One diagnostic for one failure; never output of Git."""
+        """One diagnostic for one failure; never output of Git. A Git
+        process that was stopped for a signal ends the run as
+        interrupted (PK-CLI-029; verification round 2, V2-02)."""
         if failure.kind == MISSING:
             what = "ref" if "ref" in facts else "commit"
             evidence = {what: facts[what]} if what in facts else {}
@@ -135,6 +138,8 @@ class _Fetch:
                 # The source was never contacted: the fix is about
                 # the local cache directory, not the network.
                 self.found[-1] = replace(self.found[-1], fix=CACHE_FIX)
+            if reason == INTERRUPTED:
+                self.check_interrupt()
 
     def check_interrupt(self) -> None:
         signal = self.ctx.interrupt.requested()
@@ -462,7 +467,9 @@ def run(
     if ctx.fs.lstat(lock_path) is not None:
         try:
             lock_now = sha256_digest(
-                ctx.fs.read_bytes(lock_path, ctx.settings.limits.file_bytes)
+                ctx.fs.read_bytes(
+                    lock_path, ctx.settings.limits.file_bytes, root=ctx.root
+                )
             )
         except OSError:
             lock_now = None

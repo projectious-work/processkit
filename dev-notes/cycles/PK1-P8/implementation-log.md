@@ -661,3 +661,191 @@ on 3.12 is the one that needs 3.13 (`tests/unit/server/test_tls.py`).
 `pytest -q -m slow tests/unit` on 3.13.5: 60 passed in 454 seconds.
 `tools/generate.py --check`, `ruff check` and `ruff format --check`
 on `src tools tests/unit tests/fakes`, and `uv lock --check`: clean.
+
+## 11. Corrections after verification round 2
+
+Source: `verification-2.md`, V2-01, V2-02, V2-03, and "Return to
+implementation track"; for V2-01 the decision of the integration
+owner that it is a defect against PK-STORE-013 and is corrected now.
+Branch `feat/pk1-p8-hardening`, started at `e3bab95e`. Each finding is
+one commit with its tests; the tests were run against the code before
+the change and failed there.
+
+| Finding | Commit | Result |
+|---|---|---|
+| V2-03 (minor) | `7ce31611` | fixed |
+| V2-02 (minor) | `bd829a15` | fixed |
+| V2-01 (major), with OD-100 | `8a6ef554` | fixed for content; metadata checks stay path based (below) |
+
+### V2-03: `locked-digests` accepts a digest of another version
+
+Change (`tools/release/gates.py`): each digest of
+`tools/release/build-constraints.txt` and
+`tools/release/tools-requirements.txt` must be the digest of a file
+of exactly the pinned project and version. Name and version come from
+the file name (`file_version`: PEP 427 for wheels, `name-version` for
+source distributions). The comparison of `uv.lock` was already by file
+name.
+
+Tests: `test_release_gates.py` (`test_v203_*`, both files, a fake index
+that lists 1.27.0 next to 1.33.0). Evidence: the verifier's change (the
+digest of the wheel of hatchling 1.27.0 under `hatchling==1.33.0`, from
+the real index) fails the gate on a copy of the repository: "sha256
+d3a2…937b is a digest of no file of hatchling version 1.33.0 in the
+index". The real repository passes (635 requirement digests).
+
+### V2-02: `fetch` interrupted while listing references
+
+Change (`core/operations/fetch.py`): a fetch failure with reason
+`interrupted` (the adapter stopped Git for a signal) is reported as
+before and then ends the run with `cli.interrupted`, as the interrupt
+check between steps does. Before, nothing looked for the interrupt
+again when no commit was left to fetch.
+
+Tests: `tests/unit/operations/test_fetch.py`
+(`test_v202_an_interrupt_inside_git_is_the_outcome`: probe, listing,
+export); `tests/unit/cli/test_fetch_race.py` (real SIGINT and SIGTERM
+while Git lists references; now asserts exit 130 and 143, outcome
+`cancelled`, `cli.interrupted`, `changes` empty). Evidence: the
+verifier's case (no lock, Git sleeping on `ls-remote`): exit 130 and
+143, outcome `cancelled`, diagnostics `cli.interrupted` and
+`inheritance.upstream-unreachable` (reason `interrupted`), `changes`
+empty. With a lock the run already ended so, with both diagnostics.
+
+### V2-01: a read follows a link swapped in after its check
+
+Change:
+
+1. Port (`core/ports.py`): `read_bytes`, `read_regular`, and `list_dir`
+   take `root` (and `read_bytes` `within`), as the writing calls do
+   since FU-01. New exceptions `LinkRefused` and `NotRegularFile`
+   (both `OSError`).
+2. Local adapter (`adapters/fs_local.py`, `_open_file`): with `root`
+   the read starts at a descriptor of the root and opens every
+   component relative to its parent with `O_NOFOLLOW`, the last one
+   with `O_NONBLOCK`. The kernel follows no link. A link that the walk
+   meets is read with `readlink` relative to its directory and
+   resolved by the walk itself against the real location reached so
+   far; the file opened at the end must lie inside `within`.
+   `read_bytes` follows such links, as the contract allows
+   (`paths.allowed`: a link whose target is a regular file inside the
+   root); `read_regular` refuses every link. The kind comes from
+   `fstat` of the opened descriptor. `list_dir` opens the directory
+   by the walk of the write side (`_open_directory`) and lists the
+   descriptor.
+3. Every repository read names the root: the loader (items,
+   companions and Skill files with the content directory as boundary,
+   document sources with the root, every directory listing),
+   `processkit.toml`, `processkit.lock` (reads and digests), the plan
+   digests of repository files, the delete checks and directory
+   cleanup of the write pipeline, the v0 sources of `migrate`,
+   `.gitignore` of `init`, and the upstream cache. Inputs outside the
+   repository (`apply -f`, the operator configuration, TLS files)
+   are not repository reads and are read as before.
+4. Diagnostics: `LinkRefused` is `storage.symlink-escape`,
+   `NotRegularFile` `storage.special-file`, any other failure the
+   read-failed code the caller already had (`cli.io-error`). These
+   are the codes the check gives for the same state without a race.
+5. Wrappers pass the options on (`OverlayFS`, the read-only and the
+   recording file system of serving; the memo of the recording file
+   system keeps one answer per path). The upstream tree is resolved
+   from its manifest and ignores them.
+6. OD-100 (`core/repository/root.py`): a `processkit.toml` of an
+   ancestor that cannot be read any more during root selection is
+   treated as absent (`cli.root-not-found`), not raised.
+
+Tests:
+
+- `tests/unit/adapters/test_adapters.py` (`test_v201_*`): links inside
+  and outside the boundary, absolute and relative, chains, `..`, a
+  loop, a FIFO (no blocking), a directory, a missing file; the rooted
+  reads that follow no link; and a swap of `content`, `content/sub`,
+  or the file before each system call of the read, kept or put back
+  after one or two calls: the outside bytes are never returned.
+- `tests/unit/cli/test_read_race.py`: `processkit get` for an item and
+  a Document with the item file, the location directory, or the
+  document file replaced by a link to an outside copy titled
+  `SECRET-OUTSIDE`, or removed, before each file-system call
+  (`tests/fakes/swap.py`, which now swaps files too), kept or put back.
+  Before the change 4 of the 6 default sweeps leaked
+  (`item link` at call 46 of 52, `location link` at calls 45 and 46,
+  `document link` at call 48); after it none. Marked `slow`: every
+  call, three targets, link and removal, put back after 0, 1, 2, 5
+  calls; and real processes against a swapping thread (150 runs per
+  target). Also: every repository read of `fetch`, `lock`,
+  `validate`, `get`, `get context`, `create`, `apply`, and `format`
+  names the root (structural); `processkit.toml` and `processkit.lock`
+  that link out of the root.
+- `tests/unit/repository/test_root.py`: OD-100.
+
+Evidence, the verifier's `read_race.py` (300 runs per row, `get std a
+-o json` or `get doc onboarding --section credentials -o json`):
+
+| Target, hold/gap | Before, 3.12.11 | After, 3.12.11 | After, 3.13.5 | After, 3.14.10 |
+|---|---|---|---|---|
+| item file, 2/2 ms | 1 | 0 | 0 | 0 |
+| item file, 0.2/0.2 ms | 0 | 0 | 0 | 0 |
+| item file, 1/0.5 ms | 1 | 0 | 0 | 0 |
+| `context/standards`, 2/2 ms | 11 | 0 | 0 | 0 |
+| document file, 2/2 ms | 0 | 0 | 0 | 0 |
+
+"Before" is the source of `bd829a15` (this branch before the change).
+After the change the runs that lost the race end with
+`mcp-context-serving.item-not-found` (exit 2) or, for the document,
+`content-kinds.unknown-section`, the answers for a file that is
+absent or refused; none ended with an internal error.
+
+Changed outcomes without a race (towards PK-STORE-013):
+
+- `processkit.toml` or `processkit.lock` that is a link to a file
+  outside the root was read; it is now `storage.symlink-escape`
+  (`processkit.toml`: the command stops, exit 1; the lock: the lock is
+  broken, as for an unreadable lock). A link to a file inside the root
+  is read as before.
+- `init` with a `.gitignore` that links out of the root merged the
+  outside file into its plan (`replace .gitignore` with the outside
+  digest); it now plans `create .gitignore`. Both refuse the run with
+  `storage.symlink-escape` and write nothing.
+
+No other case without a race changed: items, companions, Skill files,
+and documents had their links checked before the read already.
+
+Remaining window:
+
+- Checks by path: `lstat`, `stat`, and `real_path` before the read,
+  and the snapshot stamps, still go by path. A swap between them
+  gives other metadata (whether an outside target is a directory or a
+  file, its size) or another diagnostic, never content.
+- A link inside the boundary may be redirected by a racing writer to
+  another file inside the same boundary; that is content of the
+  repository that the contract allows to be linked.
+- The root itself is trusted and opened by path, as on the write
+  side.
+- Git reads the working tree itself (`status`, `ls-files`); that is
+  Git's own behaviour and unchanged.
+
+### Gates
+
+| Interpreter | `pytest -q` |
+|---|---|
+| CPython 3.12.11 | 1772 passed, 1 skipped |
+| CPython 3.13.5 | 1773 passed |
+| CPython 3.14.10 | 1773 passed |
+
+`pytest -q -m slow tests/unit` on 3.12.11: 87 passed in 561 seconds;
+the slow tests of
+`tests/unit/cli/test_read_race.py` also on 3.13.5 and 3.14.10 (27
+passed each).
+`tools/generate.py --check` (no generated page describes the read
+path), `ruff check` and `ruff format --check` on `src tools tests/unit
+tests/fakes`, and `uv lock --check`: clean.
+
+### Proof that the contract did not move
+
+- `git diff e3bab95e..HEAD` is empty for `spec/`, `.standards/`,
+  `tests/golden`, `tests/acceptance`, `roadmap.yaml`, `pyproject.toml`,
+  `uv.lock`, `ontology/`, `src/processkit/_data`, and `docs/`.
+- No code, category, or exit code was added; every diagnostic of a
+  refused read is one the same state gives without a race. Result
+  shapes are unchanged.
+- The non-racing changes are the two listed above.

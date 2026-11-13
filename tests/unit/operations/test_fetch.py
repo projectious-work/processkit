@@ -396,3 +396,44 @@ def test_large_blobs_enter_the_digest_but_are_not_stored() -> None:
     assert record.digest == record_of(main, middle.commits[main]).digest
     assert any(not entry.stored for entry in record.entries)
     assert any(entry.stored for entry in record.entries)
+
+
+@pytest.mark.req("PK-CLI-029", "PK-INH-039")
+@pytest.mark.parametrize("step", ["probe", "list_refs", "export"])
+def test_v202_an_interrupt_inside_git_is_the_outcome(step: str) -> None:
+    """PK1-P8 verification round 2, V2-02: the signal arrives while a
+    Git process runs; the adapter kills it and reports the failure
+    ``interrupted``. The run ends ``cancelled`` with
+    ``cli.interrupted``, whichever Git step was running, also when no
+    commit is left to fetch afterwards."""
+    project, base, middle = unfetched()
+    ctx = make_context(project.fs)
+    ctx.interrupt = FakeInterrupt()
+    fetcher = project.fetcher
+    real = getattr(fetcher, step)
+
+    def interrupted(*args, **kwargs):
+        ctx.interrupt.signal = 15
+        raise FetchFailure("unreachable", "interrupted")
+
+    if step == "export":
+        calls = []
+
+        def export(source, commit):
+            calls.append(commit)
+            if len(calls) == 1:
+                return interrupted()
+            return real(source, commit)
+
+        project.fetcher.export = export
+    else:
+        setattr(fetcher, step, interrupted)
+    done = run(project, ctx=ctx)
+    assert done.signal == 15 and done.data is None
+    assert "cli.interrupted" in codes(done)
+    assert set(codes(done)) <= {
+        "cli.interrupted",
+        "inheritance.upstream-unreachable",
+    }
+    assert exit_code(done.diagnostics) == 130  # the CLI uses the signal
+    assert all(not staged.open for staged in project.cache.staged)
