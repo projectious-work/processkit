@@ -235,23 +235,19 @@ sys.exit(main(sys.argv[2:]))
 """
 
 AFTER_RESULT = """
-import os, sys
-import processkit.cli.main as cli_main
+import atexit, os, signal, sys
 
 number = int(sys.argv[1])
-real = cli_main._emit
-
-
-def emit(*args, **kwargs):
-    code = real(*args, **kwargs)
-    os.kill(os.getpid(), number)
-    return code
-
-
-cli_main._emit = emit
+# Runs while the interpreter shuts down, after the result was written.
+atexit.register(os.kill, os.getpid(), number)
 from processkit.__main__ import main
 
-sys.exit(main(sys.argv[2:]))
+code = main(sys.argv[2:])
+# CPython restores the default action of a signal with a Python
+# handler during shutdown (after atexit), but leaves an ignored one.
+for each in (signal.SIGINT, signal.SIGTERM):
+    assert signal.getsignal(each) is signal.SIG_IGN, signal.getsignal(each)
+sys.exit(code)
 """
 
 
