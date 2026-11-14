@@ -67,6 +67,35 @@ def outside_standard(path: Path, name: str) -> str:
     return text
 
 
+# -- V3-04: a special processkit.lock -----------------------------------
+
+
+@pytest.mark.req("PK-STORE-013", "PK-STORE-055")
+@pytest.mark.parametrize(
+    ("kind", "code", "exit_code"),
+    [
+        ("fifo", "storage.special-file", 1),
+        ("directory", "cli.io-error", 3),
+    ],
+)
+def test_v304_a_lock_that_is_no_regular_file(
+    git_env: Path, kind: str, code: str, exit_code: int
+) -> None:
+    """A FIFO is a special file (``paths.rejected``), found in the
+    repository: validation, exit 1 (was ``cli.io-error``, exit 3). A
+    directory is no special file and stays ``cli.io-error``."""
+    root = git_env / "work"
+    project(root)
+    lock = root / "processkit.lock"
+    if kind == "fifo":
+        os.mkfifo(lock)
+    else:
+        lock.mkdir()
+    result, document = run("get", "std", "a", cwd=root)
+    assert codes(document) == [code], document
+    assert result == exit_code
+
+
 # -- V3-05: processkit.toml vanishes after root selection ----------------
 
 

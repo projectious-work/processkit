@@ -39,7 +39,8 @@ class LinkRefused(OSError):
 
 
 class NotRegularFile(OSError):
-    """A read opened something that is not a regular file."""
+    """A read opened something that is not a regular file; ``errno``
+    is ``EISDIR`` for a directory."""
 
 
 class GitError(Exception):

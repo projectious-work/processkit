@@ -8,6 +8,7 @@ lock in use names (invariants I-25, I-26)."""
 
 from __future__ import annotations
 
+import errno
 from dataclasses import dataclass, field
 
 from processkit.core import paths
@@ -39,6 +40,7 @@ from processkit.core.ports import (
     CommitRecord,
     FileSystem,
     LinkRefused,
+    NotRegularFile,
     UpstreamCache,
 )
 from processkit.core.repository.itemset import Item
@@ -147,6 +149,22 @@ def read_lock(
             path=LOCK_NAME,
             reason="its target is outside its root",
         )
+        return LockRead(lockfile.BROKEN, diagnostics=[made])
+    except NotRegularFile as error:
+        if error.errno == errno.EISDIR:
+            # A directory is no special file (``paths.rejected``).
+            made = env.catalog.make(
+                "cli.io-error",
+                file=LOCK_NAME,
+                path=LOCK_NAME,
+                reason="IsADirectoryError",
+            )
+        else:
+            # A FIFO, socket, or device (PK-STORE-013; PK1-P8
+            # verification round 3, V3-04).
+            made = env.catalog.make(
+                "storage.special-file", file=LOCK_NAME, path=LOCK_NAME
+            )
         return LockRead(lockfile.BROKEN, diagnostics=[made])
     except OSError as error:
         made = env.catalog.make(

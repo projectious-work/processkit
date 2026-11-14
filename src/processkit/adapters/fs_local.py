@@ -325,7 +325,10 @@ def _read_open(descriptor: int, limit: int) -> bytes:
     """At most ``limit + 1`` bytes of an open regular file; the kind
     is that of the descriptor, never of a path. Closes it."""
     try:
-        if not stat_module.S_ISREG(os.fstat(descriptor).st_mode):
+        mode = os.fstat(descriptor).st_mode
+        if stat_module.S_ISDIR(mode):
+            raise NotRegularFile(errno.EISDIR, "a directory")
+        if not stat_module.S_ISREG(mode):
             raise NotRegularFile(errno.EINVAL, "not a regular file")
         chunks = []
         remaining = limit + 1
