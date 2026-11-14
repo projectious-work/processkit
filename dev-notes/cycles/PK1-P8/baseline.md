@@ -232,6 +232,21 @@ owner decides (A8-02, -03, -05, -06, -08, -09, -11, -12, -13, -14):
 behaviour as built, an interim reading, or a provisional default of
 the integration owner.
 
+**Decisions of the product owner, 2026-11-14.** Given in the session
+after the candidate `75e761a1`; the owner's words are quoted.
+
+| Item | Owner's words | Decision as recorded |
+|---|---|---|
+| OD-76 | "run a third verification round" | A third independent verification round of PK1-P5 is authorized. It is PK1-P8 verification round 3 (`verification-3.md`) |
+| V2-01, V2-02, V2-03, OD-100, V2-04 records | "put them in 3rd verification round" | The corrections made after PK1-P8 verification round 2 are verified in the same round 3, not accepted without verification |
+| A8-08 | "Feature freeze (A8-08): ok" | The feature freeze is declared. A decision that changes behaviour from now on needs a `@v2` specification |
+| A8-02 | "approved release signing" | Releases are signed as `security@v1` requires (Sigstore keyless, release workflow identity). No exception for an unsigned beta. Signing itself is PK1-P10 work on the host |
+| OD-99 | "OD-99: ok" | The remaining window of repository reads, as stated in the OD-99 row, is accepted for the beta. The correction itself is still verified in round 3 |
+
+Still open in "Decide first": OD-19, OD-75/A8-06, and OD-71/A8-03.
+The rows below keep their wording as of `75e761a1`; this table
+governs where they differ.
+
 **Decide first: the publication gates and OD-99.** Without an answer
 to each of these six, no beta can be published, whatever else is
 decided. OD-99 was added after PK1-P8 verification round 2 (finding
