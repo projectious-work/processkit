@@ -332,6 +332,30 @@ def _serve_http(
     )
 
 
+def _settle(
+    result: OperationResult, signals: SignalInterrupt, services: Services
+) -> OperationResult:
+    """A signal received before the result is emitted is the outcome,
+    whatever the command did before (PK-CLI-029; PK1-P8 verification
+    round 3, V3-06). The write pipeline and ``fetch`` start no write
+    after it; what was already written stays in ``changes``. Checked
+    immediately before the result is written, so a signal that no
+    step observed (one that arrived while the last Git process ran or
+    as it ended) is not dropped, with or without a plan."""
+    number = signals.pending
+    if number is None:
+        return result
+    if any(d.category == "cancelled" for d in result.diagnostics):
+        return replace(result, signal=result.signal or number)
+    made = services.catalog.make("cli.interrupted", signal=number)
+    return replace(
+        result,
+        data=None,
+        diagnostics=(*result.diagnostics, made),
+        signal=number,
+    )
+
+
 def _failure(
     ctx: Context | None,
     services: Services,
@@ -351,8 +375,14 @@ def main(
     stdout: TextIO | None = None,
     stderr: TextIO | None = None,
     environ: Mapping[str, str] | None = None,
+    signals: SignalInterrupt | None = None,
 ) -> int:
-    """Run one processkit command and return its exit code."""
+    """Run one processkit command and return its exit code.
+
+    ``signals`` are handlers that the caller installed already (the
+    ``processkit`` entry point, as early as it can) and keeps until the
+    process ends; without them the handlers are installed here and
+    restored on return (in-process callers)."""
     streams = _Streams(
         stdin or sys.stdin, stdout or sys.stdout, stderr or sys.stderr
     )
@@ -370,6 +400,8 @@ def main(
     if parsed.version:
         streams.stdout.write(f"processkit {services.release['release']}\n")
         return 0
+    if signals is not None:
+        return _run(services, parsed, streams, environment, signals)
     signals = SignalInterrupt()
     signals.install()
     try:
@@ -413,14 +445,16 @@ def _run(
             # path, which fails closed (PK-ACC-026).
             pass
 
+    def fail(made: list[Diagnostic]) -> int:
+        failed = _failure(None, services, parsed, made)
+        return _emit(_settle(failed, signals, services), parsed, streams, log)
+
     if parsed.error is not None:
         code, facts = parsed.error
         made = [services.catalog.make(code, **facts)]
         if parsed.short_help:
             streams.stderr.write(help.short_help(parsed.command))
-        return _emit(
-            _failure(None, services, parsed, made), parsed, streams, log
-        )
+        return fail(made)
     command = parsed.command
     assert command is not None
     options = parsed.options
@@ -436,9 +470,7 @@ def _run(
                     value=options.get("listen"),
                 )
             ]
-            return _emit(
-                _failure(None, services, parsed, made), parsed, streams, log
-            )
+            return fail(made)
     level_env = environment.get("PROCESSKIT_LOG_LEVEL") or None
     if level_env is not None and level_env not in table.LOG_LEVELS:
         made = [
@@ -448,9 +480,7 @@ def _run(
                 value=level_env,
             )
         ]
-        return _emit(
-            _failure(None, services, parsed, made), parsed, streams, log
-        )
+        return fail(made)
     for variable in ("PROCESSKIT_ROOT", "PROCESSKIT_CONFIG"):
         if not is_utf8(environment.get(variable, "")):
             made = [
@@ -460,9 +490,7 @@ def _run(
                     value=printable(environment[variable]),
                 )
             ]
-            return _emit(
-                _failure(None, services, parsed, made), parsed, streams, log
-            )
+            return fail(made)
     unknown = tuple(
         sorted(
             printable(name)
@@ -550,19 +578,6 @@ def _run(
             result = served
         else:
             result = _dispatch(ctx, parsed, streams)
-        if (
-            signals.pending is not None
-            and not result.changes
-            and not any(d.category == "cancelled" for d in result.diagnostics)
-            and result.plan is None
-        ):
-            made = ctx.catalog.make("cli.interrupted", signal=signals.pending)
-            result = replace(
-                result,
-                data=None,
-                diagnostics=(*result.diagnostics, made),
-                signal=signals.pending,
-            )
     except KeyboardInterrupt:
         number = signals.pending or 2
         made = services.catalog.make("cli.interrupted", signal=number)
@@ -584,6 +599,7 @@ def _run(
             except Exception:  # noqa: BLE001 - keep the bare result
                 pass
         log("error", "cli.internal-error", type(error).__name__)
+    result = _settle(result, signals, services)
     code = _emit(result, parsed, streams, log)
     log("debug", "cli.command-finished", f"{command.path} finished with {code}")
     return code

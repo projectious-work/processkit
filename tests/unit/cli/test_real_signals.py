@@ -120,3 +120,173 @@ def test_a_real_signal_between_two_file_writes(
     assert not list(repo.rglob(".*processkit-tmp-*"))
     status = git(repo, "status", "--porcelain", "--untracked-files=all")
     assert [line[3:] for line in status.splitlines()] == changed
+
+
+# PK1-P8 verification round 3, V3-06: the signal reaches the process
+# while its last Git process runs, or as it ends; no step of the
+# command checks for it afterwards. The driver sends it from inside
+# ``GitCli.status`` (the last Git call, for the envelope's revision),
+# after Git answered.
+LAST_GIT_CALL = """
+import os, signal, sys
+from processkit.adapters.git_cli import GitCli
+
+number = int(sys.argv[1])
+real = GitCli.status
+
+
+def status(self, *args, **kwargs):
+    answer = real(self, *args, **kwargs)
+    os.kill(os.getpid(), number)
+    return answer
+
+
+GitCli.status = status
+from processkit.__main__ import main
+
+sys.exit(main(sys.argv[2:]))
+"""
+
+
+def _governed(root: Path) -> None:
+    root.mkdir()
+    git(root, "init", "-q", "-b", "main")
+    assert cli("init", "--governing", "--yes", cwd=root).returncode == 0
+    assert (
+        cli("create", "standard", "rule-a", "--yes", cwd=root).returncode == 0
+    )
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "c")
+
+
+@pytest.mark.req("PK-CLI-029", "PK-CLI-027")
+@pytest.mark.parametrize(
+    ("number", "code"), [(signal.SIGINT, 130), (signal.SIGTERM, 143)]
+)
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ("format", "--yes"),
+        ("lock", "--yes"),
+        ("fetch",),
+        ("validate",),
+    ],
+)
+def test_v306_a_signal_at_the_last_git_call_is_the_outcome(
+    git_env: Path, argv: tuple[str, ...], number: int, code: int
+) -> None:
+    """Before, ``format`` with nothing to format, ``lock`` with a
+    current lock, and ``fetch`` ended ``succeeded``, exit 0: a pending
+    signal was reported only for a result without a plan."""
+    company = git_env / "company"
+    _governed(company)
+    root = git_env / "work"
+    _governed(root)
+    toml = root / "processkit.toml"
+    toml.write_text(
+        toml.read_text("utf-8")
+        + f'\n[[upstream]]\nname = "company"\nsource = "{company}"\n'
+        'ref = "main"\n',
+        encoding="utf-8",
+    )
+    assert cli("fetch", cwd=root).returncode == 0
+    assert cli("lock", "--yes", cwd=root).returncode == 0
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "lock")
+    process = subprocess.run(
+        [sys.executable, "-c", LAST_GIT_CALL, str(number), *argv, "-o", "json"],
+        cwd=root,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        env=environment(),
+        timeout=120,
+    )
+    assert process.returncode == code, (process.stdout, process.stderr)
+    assert "Traceback" not in process.stdout + process.stderr
+    document = json.loads(process.stdout)
+    ENVELOPE.validate(document)
+    assert document["outcome"] == "cancelled"
+    assert "cli.interrupted" in [d["code"] for d in document["diagnostics"]]
+    assert document.get("changes", []) == []
+    assert git(root, "status", "--porcelain") == ""
+
+
+# A signal while the CLI modules are imported, and one after the result
+# was written (V3-06: some runs ended by SIGTERM without output).
+DURING_IMPORT = """
+import importlib.abc, os, sys
+
+number = int(sys.argv[1])
+
+
+class Signal(importlib.abc.MetaPathFinder):
+    def find_spec(self, name, path=None, target=None):
+        if name == "processkit.cli.main":
+            sys.meta_path.remove(self)
+            os.kill(os.getpid(), number)
+        return None
+
+
+sys.meta_path.insert(0, Signal())
+from processkit.__main__ import main
+
+sys.exit(main(sys.argv[2:]))
+"""
+
+AFTER_RESULT = """
+import os, sys
+import processkit.cli.main as cli_main
+
+number = int(sys.argv[1])
+real = cli_main._emit
+
+
+def emit(*args, **kwargs):
+    code = real(*args, **kwargs)
+    os.kill(os.getpid(), number)
+    return code
+
+
+cli_main._emit = emit
+from processkit.__main__ import main
+
+sys.exit(main(sys.argv[2:]))
+"""
+
+
+@pytest.mark.req("PK-CLI-029", "PK-CLI-027")
+@pytest.mark.parametrize(
+    ("number", "code"), [(signal.SIGINT, 130), (signal.SIGTERM, 143)]
+)
+@pytest.mark.parametrize("moment", ["import", "after"])
+def test_v306_no_run_ends_by_the_signal_without_a_result(
+    repo: Path, number: int, code: int, moment: str
+) -> None:
+    """The handlers are installed before the CLI is imported and stay
+    until the process ends. A signal during the imports is reported as
+    ``cli.interrupted``; one after the result was written changes
+    nothing (before: the process ended by SIGTERM, or by a
+    ``KeyboardInterrupt`` traceback, after the handlers were removed)."""
+    assert cli("init", "--governing", "--yes", cwd=repo).returncode == 0
+    driver = DURING_IMPORT if moment == "import" else AFTER_RESULT
+    process = subprocess.run(
+        [sys.executable, "-c", driver, str(number), "validate", "-o", "json"],
+        cwd=repo,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        env=environment(),
+        timeout=120,
+    )
+    assert "Traceback" not in process.stdout + process.stderr
+    document = json.loads(process.stdout)
+    if moment == "import":
+        assert process.returncode == code, process.stderr
+        assert document["outcome"] == "cancelled"
+        assert [d["code"] for d in document["diagnostics"]] == [
+            "cli.interrupted"
+        ]
+    else:
+        assert process.returncode == 0, process.stderr
+        assert document["outcome"] == "succeeded"

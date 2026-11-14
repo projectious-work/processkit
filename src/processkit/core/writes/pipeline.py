@@ -178,6 +178,8 @@ def execute(
             done.diagnostics.append(problem)
     if done.diagnostics:
         return done
+    if plan.directories and _interrupted(done, catalog, interrupt):
+        return done  # a directory is created by a write as well
     for directory in plan.directories:
         problem = _make_dirs(fs, catalog, plan.root, directory)
         if problem is not None:

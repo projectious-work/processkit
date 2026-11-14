@@ -201,6 +201,7 @@ class _Fetch:
         """Copy a commit out of Git into a staged cache entry and
         compute its content digest; raises ``FetchFailure``."""
         cache = self.cache
+        self.check_interrupt()
         staged = cache.stage(need.source, need.commit)
         entries: list[TreeEntry] = []
         blobs: dict[int, str] = {}
@@ -215,6 +216,9 @@ class _Fetch:
                     stream = HashedStream(chunks)
                     keep = size <= MAX_BLOB_BYTES
                     if keep:
+                        # No cache file is started after a signal,
+                        # also when Git ended without seeing it.
+                        self.check_interrupt()
                         number = staged.add(stream)
                     else:
                         stream.drain()
@@ -269,6 +273,11 @@ class _Fetch:
             staged.discard()  # PK-INH-037: the commit is not kept
             return None
         try:
+            self.check_interrupt()
+        except _Interrupted:
+            staged.discard()
+            raise
+        try:
             staged.seal(record, blobs)
         except OSError:
             need.actual = None
@@ -300,6 +309,7 @@ class _Fetch:
                 need.result = FAILED if self.writes else None
 
     def drop(self, need: Need) -> None:
+        self.check_interrupt()
         try:
             self.cache.drop(need.source, need.commit)
         except OSError:
@@ -387,6 +397,7 @@ class _Fetch:
             self.found += read.diagnostics
         serving = read.lock or Lock()
         if self.writes:
+            self.check_interrupt()
             try:
                 self.cache.clean()
             except OSError:
@@ -438,6 +449,7 @@ class _Fetch:
                 commit = resolved.get(decl.name)
                 if commit and self.cache.record(decl.source, commit):
                     # A resolution is stored only with its commit (N-06).
+                    self.check_interrupt()
                     try:
                         self.cache.put_resolution(decl.source, decl.ref, commit)
                     except OSError:
