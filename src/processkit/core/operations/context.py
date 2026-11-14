@@ -284,6 +284,13 @@ def read_project(ctx: Context, *, for_init: bool = False) -> bool:
     assert root is not None
     config_path = paths.join(root, FILE_NAME)
     if ctx.fs.lstat(config_path) is None:
+        if not for_init:
+            # Root selection saw it; it vanished since. Every command
+            # but ``init`` fails as without it (PK-CLI-008, PK-CLI-027;
+            # PK1-P8 verification round 3, V3-05).
+            ctx.diagnostics.append(
+                catalog.make("cli.root-not-found", directory=root)
+            )
         return for_init
     try:
         data = ctx.fs.read_bytes(
