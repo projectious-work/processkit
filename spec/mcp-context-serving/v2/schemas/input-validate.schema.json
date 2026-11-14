@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projectious.work/processkit/v1/mcp-context-serving/v2/input-validate.schema.json",
+  "title": "processkit MCP tool input: validate",
+  "description": "The inputSchema of validate as published in tools/list (mcp-context-serving@v2 PK-MCP-024, PK-MCP-093). Unknown arguments fail with mcp-context-serving.invalid-argument. Self-contained.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "content"
+  ],
+  "properties": {
+    "kind": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z0-9]*$"
+    },
+    "content": {
+      "type": "string",
+      "description": "Complete draft text (content-kinds@v1 draft content)."
+    }
+  }
+}

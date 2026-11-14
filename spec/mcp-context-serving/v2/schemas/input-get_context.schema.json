@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projectious.work/processkit/v1/mcp-context-serving/v2/input-get_context.schema.json",
+  "title": "processkit MCP tool input: get_context",
+  "description": "The inputSchema of get_context as published in tools/list (mcp-context-serving@v2 PK-MCP-024, PK-MCP-093). Unknown arguments fail with mcp-context-serving.invalid-argument. Self-contained.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "task": {
+      "type": "string",
+      "maxLength": 4096
+    },
+    "profiles": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*$"
+      },
+      "maxItems": 64
+    },
+    "paths": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024
+      },
+      "maxItems": 64
+    },
+    "kinds": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "Standard",
+          "ProcessSpecification",
+          "Skill",
+          "MCPServer",
+          "DecisionRecord",
+          "Document"
+        ]
+      }
+    },
+    "level": {
+      "enum": [
+        0,
+        1
+      ],
+      "default": 0
+    },
+    "excluded": {
+      "type": "boolean",
+      "default": false
+    }
+  }
+}

@@ -1,0 +1,955 @@
+slug: mcp-context-serving
+version: 2
+
+# Everything mcp-context-serving makes observable. Identifiers, arguments,
+# and values below are stated by the requirements, the #197 baseline, the
+# owner-accepted proposal in issue #204 P1, owner decisions (#213), or
+# company standards. Entries marked `basis: agent-proposal` are drafted
+# answers to former open items (see overview.md, "Resolved open items").
+# Version 2 carries owner decisions OD-19 (self-contained tool schemas)
+# and OD-71 (request-rate load model) and issue #220 part 2 (selection),
+# as designed in dev-notes/cycles/PK1-P11/spec-architecture.md; those
+# entries are marked `basis: owner decision`. Envelope of the CLI,
+# diagnostic shape, exit categories, configuration layering, and log
+# records are those of cli@v2. The six-tool set is fixed.
+
+schemas:
+  # Every schema below is basis agent-proposal; the per-tool input and
+  # output schemas are basis owner decision OD-19. Every changed or new
+  # schema of this version is self-contained (only same-document $ref).
+  - path: schemas/input-get_context.schema.json
+    describes: inputSchema of get_context (self-contained)
+    requirements: [PK-MCP-024, PK-MCP-066, PK-MCP-093]
+  - path: schemas/output-get_context.schema.json
+    describes: outputSchema of get_context, the tool result with its data
+      (self-contained)
+    requirements: [PK-MCP-058, PK-MCP-093, PK-MCP-094]
+  - path: schemas/input-list.schema.json
+    describes: inputSchema of list (self-contained)
+    requirements: [PK-MCP-024, PK-MCP-066, PK-MCP-093]
+  - path: schemas/output-list.schema.json
+    describes: outputSchema of list, the tool result with its data
+      (self-contained)
+    requirements: [PK-MCP-058, PK-MCP-093, PK-MCP-094]
+  - path: schemas/input-get.schema.json
+    describes: inputSchema of get (self-contained)
+    requirements: [PK-MCP-024, PK-MCP-066, PK-MCP-093]
+  - path: schemas/output-get.schema.json
+    describes: outputSchema of get, the tool result with its data
+      (self-contained)
+    requirements: [PK-MCP-058, PK-MCP-093, PK-MCP-094]
+  - path: schemas/input-explain.schema.json
+    describes: inputSchema of explain (self-contained)
+    requirements: [PK-MCP-024, PK-MCP-066, PK-MCP-093]
+  - path: schemas/output-explain.schema.json
+    describes: outputSchema of explain, the tool result with its data
+      (self-contained)
+    requirements: [PK-MCP-058, PK-MCP-093, PK-MCP-094]
+  - path: schemas/input-validate.schema.json
+    describes: inputSchema of validate (self-contained)
+    requirements: [PK-MCP-024, PK-MCP-066, PK-MCP-093]
+  - path: schemas/output-validate.schema.json
+    describes: outputSchema of validate, the tool result with its data
+      (self-contained)
+    requirements: [PK-MCP-058, PK-MCP-093, PK-MCP-094]
+  - path: schemas/input-ontology.schema.json
+    describes: inputSchema of ontology (self-contained)
+    requirements: [PK-MCP-024, PK-MCP-066, PK-MCP-093]
+  - path: schemas/output-ontology.schema.json
+    describes: outputSchema of ontology, the tool result with its data
+      (self-contained)
+    requirements: [PK-MCP-058, PK-MCP-093, PK-MCP-094]
+  - path: schemas/context-result.schema.json
+    describes: data of get_context; $defs entry, basis, excluded, ref
+    requirements: [PK-MCP-020, PK-MCP-033, PK-MCP-059, PK-MCP-060,
+                   PK-MCP-072, PK-MCP-084, PK-MCP-098]
+  - path: schemas/list-result.schema.json
+    describes: data of list
+    requirements: [PK-MCP-049, PK-MCP-050, PK-MCP-059, PK-MCP-060,
+                   PK-MCP-098]
+  - path: schemas/explain-result.schema.json
+    describes: data of explain
+    requirements: [PK-MCP-065]
+  - path: schemas/validate-result.schema.json
+    describes: data of validate
+    requirements: [PK-MCP-064]
+  - path: schemas/health-report.schema.json
+    describes: content of the resource processkit:health
+    requirements: [PK-MCP-088, PK-MCP-089]
+  - path: schemas/rpc-error.schema.json
+    describes: JSON-RPC error response for requests the server does not
+      execute
+    requirements: [PK-MCP-081]
+  - path: schemas/project-config.schema.json
+    describes: processkit.toml key profiles and tables [briefing] and
+      [selection]
+    requirements: [PK-MCP-069, PK-MCP-090, PK-MCP-095]
+  - path: schemas/operator-config.schema.json
+    describes: operator configuration table [mcp]
+    requirements: [PK-MCP-071, PK-MCP-077]
+
+commands:
+  - name: processkit mcp serve --stdio
+    synopsis: processkit mcp serve --stdio [--profile NAME]...
+    transport: stdio
+    serves: exactly one repository working copy
+    options:
+      - name: --profile
+        argument: NAME
+        repeatable: true
+        default: none (no profiles pinned)
+        effect: pins NAME for the served instance
+        unknown_name: refuses to start; mcp-context-serving.unknown-profile
+          (usage, exit 2)
+        outside_selection: a known name outside a non-empty selected
+          profile set P refuses to start;
+          mcp-context-serving.profile-outside-selection (usage, exit 2);
+          checked after unknown_name
+        without_option: pins P when P is not empty (selection.pin)
+        requirements: [PK-MCP-051, PK-MCP-075, PK-MCP-097]
+    selection: applied (selection.applied_by)
+    selection_unknown_profile: refuses to start;
+      mcp-context-serving.selection-unknown-profile (validation, exit 1)
+    observable: >-
+      one MCP session over standard input/output; opens no network listener;
+      result revisions all name the one served working copy
+    requirements: [PK-MCP-001, PK-MCP-002, PK-MCP-043, PK-MCP-051,
+                   PK-MCP-095, PK-MCP-096, PK-MCP-097]
+  - name: processkit mcp serve --http
+    synopsis: processkit mcp serve --http --listen ADDRESS [--profile NAME]...
+    transport: HTTPS (shared server; startup, TLS, authenticators, and the
+      paths /mcp and /healthz in access-control@v1)
+    options:
+      - name: --listen
+        argument: ADDRESS
+        requirements: [PK-MCP-002]
+      - name: --profile
+        argument: NAME
+        repeatable: true
+        default: none (no profiles pinned)
+        effect: pins NAME for every principal; mcp.group-profiles is not
+          applied
+        unknown_name: refuses to start; mcp-context-serving.unknown-profile
+          (usage, exit 2)
+        requirements: [PK-MCP-051, PK-MCP-075, PK-MCP-077]
+    selection: not applied (PK-MCP-100); --profile is not checked against
+      it
+    observable: the only network transport of the MCP server
+    requirements: [PK-MCP-002, PK-MCP-043, PK-MCP-051, PK-MCP-057,
+                   PK-MCP-100]
+
+process_model:
+  form: foreground process; no service manager, daemon, or proxy is provided
+  requirements: [PK-MCP-043]
+
+protocol:
+  mcp_protocol_versions: ["2025-06-18", "2025-11-25"]
+  server_info: {name: processkit, version: the processkit release}
+  capabilities:
+    tools: {listChanged: false}
+    resources: {listChanged: false, subscribe: false}
+    prompts: {listChanged: false}
+  tool_contract_version: mcp.processkit.projectious.work/v2
+  tool_annotations:   # identical for all six tools
+    readOnlyHint: true
+    destructiveHint: false
+    idempotentHint: true
+    openWorldHint: false
+  tool_schemas:
+    input: inputSchema of tool T is the JSON content of
+      schemas/input-T.schema.json, equal as a JSON value
+    output: outputSchema of tool T is the JSON content of
+      schemas/output-T.schema.json, equal after parsing
+    root: every input and output schema has type object at its root
+    self_contained: every $ref is a JSON pointer into the same document
+      (starts with "#/" or is "#"); no $dynamicRef; no reference to another
+      document; $id values are identifiers only and are never fetched
+    dialect: JSON Schema draft 2020-12 ($schema
+      https://json-schema.org/draft/2020-12/schema)
+    data: output-T constrains data to the data schema of T (tools[].data)
+      or null, and diagnostics to the diagnostic shape of cli@v2
+  validating_clients:
+    # Each must accept every result of every tool (PK-MCP-094).
+    - client: the mcp Python SDK, version 2.3.0, ClientSession.call_tool
+        after list_tools, without network access
+    - client: python-jsonschema Draft202012Validator with an empty
+        referencing.Registry, applied to structuredContent of every result,
+        including isError results
+  basis: agent-proposal; owner decision OD-19 (tool_schemas,
+    validating_clients)
+  requirements: [PK-MCP-024, PK-MCP-058, PK-MCP-066, PK-MCP-093,
+                 PK-MCP-094]
+
+briefing:
+  delivered_as: MCP server instructions (initialize result `instructions`)
+  configuration:
+    file: processkit.toml
+    key: briefing.budget-bytes
+    unit: UTF-8 bytes of the instructions string
+    default: 16384
+    range: 4096..1048576
+    out_of_range: cli.config-invalid-value (validation, exit 1)
+    requirements: [PK-MCP-011, PK-MCP-069]
+  content_rules:
+    rules: rules of every always-on Standard (spec.alwaysOn true) the
+      principal may get, within the pinned set and, where the selection
+      applies, within the consumption set (PK-MCP-096); a rule with
+      `profiles` appears only when within the pinned set (PK-MCP-074);
+      Standards ordered by namespace then name, rules in document order
+    index: items of kinds Standard, ProcessSpecification, Skill, MCPServer
+      the principal may list, within the pinned set and, where the
+      selection applies, within the consumption set, ordered by kind (in
+      that order), namespace, name
+    counts: computed over the same items only (access-control@v1 filtering)
+  format:
+    encoding: UTF-8, LF line endings, one LF at the end
+    full: |
+      # processkit briefing
+
+      Revision: <revision.commit, or none>[ (uncommitted)]
+      Pinned profiles: <p1>, <p2>        <- line only while pinned (also
+                                            by the selection); sorted
+
+      ## Always-on rules
+
+      ### <spec.title> (Standard/<namespace>/<name> <spec.version>)
+      - <rule.id> <rule.level>: <rule.text>
+
+      ## Index
+
+      - <kind>/<namespace>/<name>: <spec.title> - <spec.summary>
+
+      ## Start of a task
+
+      Call get_context at the start of every task, with the task
+      description and, when known, profiles and paths. Use get to load more
+      detail one level at a time.
+    empty_section: the single line "(none)"
+    summarized: >-
+      the full form with "## Index" replaced by
+      "## Index (summarized)", one line "- <kind>: <n> items" per kind with
+      items, below it one line "  - <key>=<value>: <n>" per label (sorted
+      by key, then value) and "  - (no labels): <n>" when items have none,
+      then the line "Use list and get_context to find items."
+    fallback: the header and Revision (and Pinned profiles) lines, the line
+      "The always-on rules and the index exceed the briefing budget.", and
+      the "## Start of a task" section; logs warning
+      mcp-context-serving.briefing-over-budget
+    selection: full if within budget, else summarized if within budget,
+      else fallback
+  observable:
+    - byte-identical across connections for one principal, one resolved
+      revision, and one pinned profile set
+    - size never exceeds briefing.budget-bytes
+  basis: agent-proposal
+  requirements: [PK-PROD-008, PK-PROD-014, PK-MCP-010, PK-MCP-011,
+    PK-MCP-012, PK-MCP-052, PK-MCP-055, PK-MCP-069, PK-MCP-070,
+    PK-MCP-096, PK-MCP-097]
+
+# The fixed tool set. Names, descriptions, and schemas are fixed by the
+# release; repository content cannot change them. tools/list returns
+# exactly these six tools.
+tools:
+  - name: get_context
+    input: schemas/input-get_context.schema.json
+    output: schemas/output-get_context.schema.json
+    arguments:
+      - {name: task, required: false, type: string}
+      - {name: profiles, required: false, type: array of profile names}
+      - {name: paths, required: false, type: array of repository-relative
+           POSIX paths}
+      - {name: kinds, required: false, values: content-kinds@v1 kind_tokens,
+         default: all six}
+      - {name: level, required: false, values: [0, 1], default: 0}
+      - {name: excluded, required: false, type: boolean, default: false,
+         effect: list pin-excluded and selection-excluded items}
+    data: schemas/context-result.schema.json
+    access: verb get (access-control@v1 operation_declarations)
+    requirements: [PK-MCP-020, PK-MCP-030, PK-MCP-031, PK-MCP-033,
+      PK-MCP-034, PK-MCP-044, PK-MCP-045, PK-MCP-052, PK-MCP-053,
+      PK-MCP-061, PK-MCP-072, PK-MCP-082, PK-MCP-096, PK-MCP-098,
+      PK-PROD-006, PK-PROD-007]
+  - name: list
+    input: schemas/input-list.schema.json
+    output: schemas/output-list.schema.json
+    arguments:
+      - {name: kind, required: true}
+      - {name: selector, required: false, grammar: ontology@v1 selectors}
+      - {name: namespace, required: false}
+      - {name: limit, required: false, default: "50, or mcp.list-max-items
+           when lower", maximum: mcp.list-max-items}
+      - {name: cursor, required: false, format: opaque, pattern:
+           "^[A-Za-z0-9_-]{1,512}$"}
+      - {name: excluded, required: false, type: boolean, default: false}
+    data: schemas/list-result.schema.json
+    entries: level 0, ordered by namespace, then name
+    access: verb list
+    requirements: [PK-MCP-021, PK-MCP-044, PK-MCP-045, PK-MCP-049,
+      PK-MCP-050, PK-MCP-052, PK-MCP-062, PK-MCP-063, PK-MCP-073,
+      PK-MCP-096, PK-MCP-098]
+  - name: get
+    input: schemas/input-get.schema.json
+    output: schemas/output-get.schema.json
+    arguments:
+      - {name: kind, required: true}
+      - {name: name, required: true}
+      - {name: namespace, required: false, default: root Container}
+      - {name: level, required: false, values: [0, 1, 2],
+         default: "1; 2 when section is given"}
+      - {name: section, required: false, key: content-kinds@v1 sections}
+    data: the served item at the level (content-kinds@v1 levels, members
+      `disclosure.*`) with full `status` (ontology@v1 status.schema.json,
+      status.provenance per inheritance@v2); output-get.schema.json
+      constrains status fully and the other item members to kind and
+      metadata
+    selection: an item outside the consumption set is still served
+    not_found: mcp-context-serving.item-not-found, identical for a missing
+      and an unreadable item
+    access: verb get
+    requirements: [PK-MCP-021, PK-MCP-061, PK-PROD-008, PK-PROD-014]
+  - name: explain
+    input: schemas/input-explain.schema.json
+    output: schemas/output-explain.schema.json
+    arguments:
+      - {name: kind, required: true}
+      - {name: name, required: true}
+      - {name: namespace, required: false}
+    data: schemas/explain-result.schema.json (provenance, overrides, and
+      visibility in item.status.provenance, inheritance@v2;
+      applicability.withinSelection and applicability.exclusionReason per
+      selection.explain)
+    access: verb get
+    requirements: [PK-PROD-004, PK-MCP-065, PK-MCP-096]
+  - name: validate
+    input: schemas/input-validate.schema.json
+    output: schemas/output-validate.schema.json
+    arguments:
+      - {name: kind, required: true}
+      - {name: content, required: true, type: string, encoding: "the
+           complete draft text in content-kinds@v1 draft form (JSON item,
+           skill.json, or whole Markdown file)"}
+    data: schemas/validate-result.schema.json
+    writes: nothing
+    size: drafts over security@v2 limits.file-bytes fail with
+      security.limit-exceeded
+    requirements: [PK-MCP-022, PK-MCP-003, PK-MCP-064, PK-PROD-022]
+  - name: ontology
+    input: schemas/input-ontology.schema.json
+    output: schemas/output-ontology.schema.json
+    arguments:
+      - {name: concept, required: false}
+    data: same data as processkit api-resources / explain TYPE (ontology@v1
+      PK-MODEL-057); output-ontology.schema.json embeds ontology@v1
+      ontology-registry.schema.json (the registry document without concept,
+      its $defs/concept entry with concept)
+    requirements: [PK-PROD-004]
+
+tool_set:
+  fixed: true
+  count: 6
+  observable: tools/list returns exactly the six tools above with the
+    release's names, descriptions, and schemas, whatever the repository
+    contains; no tool writes files, calls external systems, or invokes MCP
+    servers
+  requirements: [PK-MCP-003, PK-MCP-024, PK-PROD-022, PK-PROD-025]
+
+tool_results:
+  structured: schemas/output-<tool>.schema.json of the called tool
+  members:
+    apiVersion: mcp.processkit.projectious.work/v2
+    tool: the called tool's name
+    revision: repository-storage@v2 revision object, or null only when the
+      working copy cannot be read
+    generation: sha256:<64 hex> (generations.identifier), or null only when
+      the working copy cannot be read
+    data: the tool's data (tools[].data), or null when the call failed
+    diagnostics: array of diagnostics in the shape of cli@v2
+      schemas/diagnostic.schema.json
+  closed: no other member
+  text: one text content item holding the same document (RFC 8785)
+  is_error: true exactly when a diagnostic has severity error
+  argument_errors: tool result with isError true and
+    mcp-context-serving.invalid-argument (not a JSON-RPC error)
+  cli_equivalence: CLI envelope data = tool data; CLI diagnostics = tool
+    diagnostics (cli@v2 PK-CLI-001, PK-CLI-040)
+  basis: agent-proposal; owner decision OD-19 (per-tool output schemas)
+  requirements: [PK-MCP-058, PK-MCP-059, PK-MCP-085, PK-MCP-093]
+
+entries:
+  # One entry of get_context and list (context-result.schema.json
+  # $defs/entry).
+  members:
+    ref: "{kind, namespace, name}; namespace root for the root Container"
+    uri: processkit://<namespace>/<kind>/<name>
+    trust: instruction | reference (PK-MCP-087)
+    item: content-kinds@v1 levels members at the level, including
+      disclosure.*, without status
+    status: ontology@v1 schemas/status.schema.json $defs/listStatus
+      (validation.outcome, digest, source, provenance, uncommitted);
+      provenance per inheritance@v2 schemas/provenance.schema.json
+      (including visibility)
+    basis: get_context only
+  status_rule: full status only in get and explain (ontology@v1 PK-MODEL-062)
+  basis: agent-proposal
+  requirements: [PK-MCP-060, PK-MCP-087]
+
+trust_classes:
+  instruction: valid Standard, ProcessSpecification, Skill
+  reference: MCPServer, DecisionRecord, Document, and every invalid item
+  grants: nothing (security@v2 PK-SEC-001)
+  basis: agent-proposal   # gap row 5 accepted by owner 2026-11-11 (#212)
+  requirements: [PK-MCP-087]
+
+resources:
+  - uri: processkit://<namespace>/<kind>/<name>
+    applies_to: every item the caller may get
+    namespace: metadata.namespace, or root for the root Container
+    read: one content item, mimeType application/json, text equal to the
+      data of get(kind, name, namespace, level=1), RFC 8785
+    list: resources/list lists items the caller may list, within the pinned
+      set and, where the selection applies, within the consumption set,
+      ordered by kind (content-kinds@v1 kind_tokens), namespace, name;
+      pages as list (default page size, cursor rules)
+    read_outside_selection: served like get
+    not_found: mcp-context-serving.item-not-found
+    basis: agent-proposal
+    requirements: [PK-MCP-023, PK-MCP-067]
+  - uri: processkit:health
+    content: schemas/health-report.schema.json, mimeType application/json
+    basis: agent-proposal
+    requirements: [PK-MCP-088]
+
+prompts:
+  - applies_to: [Skill, ProcessSpecification]
+    strength: should
+    name_form: ontology@v1 references form, <kind>/<name> (root Container)
+      or <kind>/<namespace>/<name>
+    arguments: none
+    description: spec.summary
+    get: one message, role user, text equal to the item's resource content
+    list: items the caller may list, within the pinned set and, where the
+      selection applies, within the consumption set
+    basis: agent-proposal
+    requirements: [PK-MCP-023, PK-MCP-068]
+
+matching:
+  words: "words(s): NFC-normalize s, apply Unicode casefold, and split it
+    into maximal runs of characters of Unicode categories L* and N*; the
+    set of those runs"
+  bases:
+    always-on: a Standard with spec.alwaysOn true
+    profile: the profile filter F is not null and not empty and the item's
+      spec.applicability.profiles contains * (value *) or a profile in F
+      (one basis per such profile)
+    path: the item comes from the serving repository
+      (status.provenance.origin.upstream null) and its status.source.path
+      equals a normalized path p or starts with p + "/"; value is the
+      source path
+    label: words(label value) is not empty and is a subset of words(task);
+      value is key=value
+    trigger: words(trigger) is not empty and is a subset of words(task);
+      value is the trigger text
+  profile_filter: item passes when F is null or the item is within F
+    (PK-MCP-074); F per PK-MCP-076
+  selection: readable items of the requested kinds that pass the filter and
+    have at least one basis
+  excluded_profile: readable items of the requested kinds with a basis
+    other than profile that fail the filter; reason pinned-profile when
+    the item is outside the pinned set, else reason profile
+  excluded_pinned: items the same call on an unpinned server would return
+    that are outside the pinned set and that no applied exclusion names
+    (reason pinned-profile; count always, list only with excluded true)
+  excluded_selection: see selection.reporting; reason selection takes
+    precedence over pinned-profile and profile
+  ordering:
+    get_context: tier of the most shared basis (always-on 0, profile 1,
+      path 2, label 3, trigger 4), then kind (kind_tokens order), then
+      namespace, then name; Unicode code point comparison
+    list: namespace, then name (one kind per call)
+    excluded_items: same order as the entries would have
+  no_scores: true
+  basis: agent-proposal
+  requirements: [PK-MCP-020, PK-MCP-031, PK-MCP-034, PK-MCP-073,
+                 PK-MCP-074, PK-MCP-076, PK-MCP-082, PK-MCP-083,
+                 PK-MCP-084, PK-MCP-098]
+
+profiles:
+  declared_by: processkit.toml top-level key `profiles` (array of names
+    ^[a-z][a-z0-9-]*$, default []); schemas/project-config.schema.json
+  known: profiles declared by the serving repository and by every locked
+    upstream
+  star: "* means all profiles; it is never declared"
+  used_by: content-kinds@v1 PK-CONT-021 (content-kinds.undeclared-profile)
+  unknown_in_arguments: mcp-context-serving.unknown-profile
+  basis: agent-proposal
+  requirements: [PK-MCP-075, PK-MCP-090]
+
+pinning:
+  sources:
+    - --profile NAME (repeatable), for every principal of the instance
+    - stdio and the CLI without --profile, the selected profile set P when
+      it is not empty (selection.pin)
+    - operator key mcp.group-profiles (shared server only, only when no
+      --profile is given); a principal's set is the union over its listed
+      groups; a principal in no listed group has no pin
+  within: PK-MCP-074
+  filter: PK-MCP-076
+  reference: sha256 of the RFC 8785 serialization of the sorted pinned
+    profile array
+  group_profiles_unknown_profile: cli.config-invalid-value at start
+  order: access rules first, then pinned profiles, then caller profiles
+    (narrowing only)
+  basis: agent-proposal
+  requirements: [PK-MCP-051, PK-MCP-052, PK-MCP-053, PK-MCP-054, PK-MCP-057,
+                 PK-MCP-072, PK-MCP-074, PK-MCP-076, PK-MCP-077,
+                 PK-MCP-097]
+
+selection:
+  # What a repository consumes (issue #220 part 2). Not a confidentiality
+  # control; not applied by the shared server.
+  table: "[selection] of processkit.toml (schemas/project-config.schema.json)"
+  keys:
+    - {name: profiles, type: list of profile names, pattern:
+         "^[a-z][a-z0-9-]*$", unique: true, default: []}
+    - {name: languages, type: list of profile names, pattern:
+         "^[a-z][a-z0-9-]*$", unique: true, default: [],
+       meaning: "language profiles; a language is a profile, known like any
+         other (PK-MCP-090)"}
+    - {name: "exclude", toml: "[[selection.exclude]]", type: array of
+         tables, default: [], keys: {item: "required; typed name
+         <kind>/<name> (root Container) or <kind>/<namespace>/<name>",
+         reason: "required; string of 1 to 600 characters"},
+       duplicate_item: cli.config-invalid-value}
+  example: |
+    [selection]
+    profiles = ["cli"]
+    languages = ["python"]
+
+    [[selection.exclude]]
+    item = "Standard/release-notes"
+    reason = "This repository publishes no releases."
+  selected_profile_set: P = profiles union languages, sorted, without
+    duplicates
+  known_profiles: PK-MCP-090 (the serving repository's profiles key and
+    those of every locked upstream); an unknown name is
+    mcp-context-serving.selection-unknown-profile
+  unknown_profile_effect: validate fails (exit 1); mcp serve --stdio
+    refuses to start (exit 1); a CLI read command fails (exit 1); in a
+    running stdio server, a later generation with an unknown name makes
+    every tool call, resource request, and prompt request that applies the
+    selection fail with the code (isError true), and the health check
+    project-configuration fails
+  applied_by:
+    - processkit mcp serve --stdio
+    - "the processkit CLI read commands get TYPE [NAME...], get context, and
+      describe TYPE NAME (cli@v2), as a stdio server without --profile"
+    - processkit validate (the selection's diagnostics only; items are
+      checked whatever the selection excludes)
+    - repository-generation@v1 (processkit generate and the generation
+      check of processkit validate)
+  not_applied_by: [processkit mcp serve --http (PK-MCP-100), processkit
+    fetch, processkit lock, processkit config view]
+  read_per_generation: the selection is read from processkit.toml of the
+    generation of each request; a change applies from the next request
+  applied_exclusions: every [[selection.exclude]] table except one naming a
+    final item (PK-MCP-099); an exclusion naming no item is applied and
+    matches nothing
+  final_item: spec.final true, or any spec.rules[].final true
+  consumption_set: >-
+    items of the effective item set (inheritance@v2 PK-INH-046), within P
+    (PK-MCP-074) when P is not empty, minus every item an applied exclusion
+    names; the local principal reads every item
+  serves_from_consumption_set: [get_context, list, resources/list,
+    prompts/list, briefing rules, briefing index]
+  serves_any_item: [get, explain, resources/read, prompts/get]
+  pin:
+    without_profile_option: P is pinned when not empty (stdio and CLI); the
+      briefing line "Pinned profiles:" lists P
+    with_profile_option: stdio --profile Q is pinned when P is empty or Q is
+      a subset of P; otherwise mcp-context-serving.profile-outside-selection
+      (exit 2 at start; failed call in a later generation)
+    caller_profiles_argument: narrows within the pin (PK-MCP-076); a
+      profile outside the pin gives mcp-context-serving.profiles-outside-pin
+  reporting:
+    member: excluded.selection (context-result.schema.json $defs/excluded)
+    present: while the selection applies and has at least one applied
+      exclusion; absent otherwise and always on the shared server
+    count: readable items that the same call would return as entries or
+      report in excluded.items if no exclusion were applied, and that an
+      applied exclusion names (for list, over all pages)
+    digest: '"sha256:" followed by the lowercase hex SHA-256 of the RFC 8785
+      serialization of the array of the item values of the applied
+      exclusions, as written, sorted by Unicode code point, without
+      duplicates'
+    items: with the excluded argument true, each such item in
+      excluded.items with reason selection, in entry order
+    precedence: selection, then pinned-profile, then profile; an item is
+      reported once, with the first reason that applies
+    diagnostics: exclusion-final (warning) and exclusion-unknown-item
+      (warning) in the diagnostics of every get_context and list result
+      while the selection applies; in processkit validate, exclusion-final
+      is an error
+  explain:
+    withinSelection: "true when the item is in the consumption set, false
+      otherwise; true on the shared server (no selection applies)"
+    exclusionReason: "the reason of the applied exclusion naming the item;
+      null when none does, and always null on the shared server"
+  downstream: the effective item set provided to downstream repositories,
+    the lock, and the items processkit validate checks are unchanged by the
+    selection (PK-MCP-101)
+  shared_server: no part of the selection applies (PK-MCP-100)
+  basis: owner decision 2026-11-14 (#220) part 2; defaults D-09, D-10, D-11
+  requirements: [PK-MCP-065, PK-MCP-095, PK-MCP-096, PK-MCP-097,
+                 PK-MCP-098, PK-MCP-099, PK-MCP-100, PK-MCP-101]
+
+normalization:
+  task: words(task) (see matching), sorted by code point, as an array;
+    empty array means absent
+  profiles: sorted by code point, duplicates removed; [] means absent
+  paths: each must be relative, without "\\", NUL, or a ".." segment
+    (else invalid-argument); "." and empty segments and a trailing "/" are
+    removed; an empty result is invalid-argument; sorted, duplicates
+    removed; [] means absent
+  kinds: duplicates removed, kind_tokens order; [] means absent (all six)
+  level: default filled in
+  excluded: default false filled in
+  limit: default filled in
+  selector, namespace, cursor, kind, name, section: unchanged
+  pinned_profiles: added as member pinnedProfiles, sorted; [] when none;
+    the pin from the selection counts like a --profile pin
+  selection_exclusions: not a member; they enter the cache key through the
+    generation (configDigest covers processkit.toml)
+  basis: agent-proposal
+  requirements: [PK-MCP-030, PK-MCP-056, PK-MCP-078, PK-PROD-007]
+
+cache_key:
+  applies_to: [get_context, list]
+  form: sha256 followed by a colon and 64 lowercase hex digits
+  preimage: 'RFC 8785 serialization of {"apiVersion":
+    "mcp.processkit.projectious.work/v2", "release": <processkit release>,
+    "tool": <tool>, "arguments": <normalized arguments with
+    pinnedProfiles>, "generation": <generation>, "accessSetDigest":
+    <access-control@v1 access_set.digest>}'
+  not_inputs: [request time, earlier requests, cache state]
+  cache_state_reporting: operational log record (cli@v2 log-record), level
+    info, event mcp-context-serving.cache-hit or
+    mcp-context-serving.cache-miss, fields {tool, cacheKey}; never in the
+    tool result
+  basis: agent-proposal
+  requirements: [PK-MCP-032, PK-MCP-033, PK-MCP-056, PK-MCP-079,
+                 PK-MCP-080, PK-MCP-086]
+
+access_set:
+  source: access-control@v1 access_set (computed once per request at
+    authorization, before assembly)
+  digest_in_cache_key: access_set.digest
+  one_per_request: true
+  request_time: authorization input only; not an assembly or cache-key
+    input
+  readable: the caller holds the verb access-control@v1
+    operation_declarations declares for the operation
+  basis: agent-proposal
+  requirements: [PK-MCP-030, PK-MCP-032, PK-MCP-045, PK-MCP-080,
+                 PK-MCP-091]
+
+assembly:
+  inputs: [working-copy revision, lock, caller access set,
+    normalized arguments (including the pinned profile set)]
+  excluded_inputs: [time of day, prior requests, anything else]
+  ordering: see matching.ordering
+  invalidation: any input change invalidates affected entries
+  observable:
+    - repeat request returns byte-identical output and the same cache key;
+      the log shows mcp-context-serving.cache-hit
+    - changing one input yields a different cache key and fresh result
+  requirements: [PK-PROD-006, PK-PROD-007, PK-MCP-030, PK-MCP-031,
+    PK-MCP-032, PK-MCP-033, PK-MCP-034, PK-MCP-054, PK-MCP-056]
+
+pagination:
+  default_limit: 50, or mcp.list-max-items when lower
+  limit_range: 1..mcp.list-max-items; outside it
+    mcp-context-serving.invalid-argument; never clamped
+  cursor:
+    form: opaque string ^[A-Za-z0-9_-]{1,512}$; content not a contract
+    depends_on: [generation, access_set.digest, normalized arguments except
+      limit and cursor, position]
+    limit_may_change: true
+    stale: cursor of an earlier generation -> mcp-context-serving.cursor-stale
+      (nextAction rerun); restart from the first page
+    invalid: malformed, other arguments, or another access set ->
+      mcp-context-serving.cursor-invalid
+  last_page: nextCursor null
+  excluded_true: pin-excluded and selection-excluded entries are paged
+    with the items in one order and count against limit; they appear in
+    excluded.items of their page
+  basis: agent-proposal
+  requirements: [PK-MCP-049, PK-MCP-050, PK-MCP-062, PK-MCP-063,
+                 PK-MCP-073]
+
+configuration:
+  - layer: invocation flags
+    item: --profile NAME (repeatable) on processkit mcp serve
+    requirements: [PK-MCP-051]
+  - layer: project configuration (processkit.toml)
+    keys: [profiles, briefing.budget-bytes, selection.profiles,
+           selection.languages, "selection.exclude[].item",
+           "selection.exclude[].reason"]
+    schema: schemas/project-config.schema.json
+    basis: agent-proposal; owner decision 2026-11-14 (#220) (selection)
+    requirements: [PK-MCP-069, PK-MCP-090, PK-MCP-095]
+  - layer: operator configuration
+    keys: [mcp.max-request-bytes, mcp.max-concurrent-requests,
+           mcp.request-timeout-seconds, mcp.list-max-items,
+           mcp.group-profiles]
+    schema: schemas/operator-config.schema.json
+    basis: agent-proposal
+    requirements: [PK-MCP-071, PK-MCP-077]
+
+limits:
+  # Operator configuration only (security@v2 PK-SEC-019, PK-SEC-020): no
+  # option, no PROCESSKIT_ variable, no project key (a project key fails
+  # with cli.config-unknown-key); values outside 1..ceiling fail with
+  # cli.config-invalid-value and are never clamped. Disjoint from
+  # security@v2 limits.* and transport.* and access-control@v1 limits.*.
+  keys:
+    - key: mcp.max-request-bytes
+      default: 2097152
+      ceiling: 33554432
+      meaning: bytes of one JSON-RPC message (stdio line or HTTP body)
+      on_exceed: mcp-context-serving.request-too-large; JSON-RPC -32600;
+        HTTP 413; the body is read at most to the limit plus one byte
+    - key: mcp.max-concurrent-requests
+      default: 64
+      ceiling: 1024
+      meaning: requests one server executes at once, all principals
+      on_exceed: mcp-context-serving.concurrency-limit; JSON-RPC -32000;
+        HTTP 503 with Retry-After 1; rejected at once, not queued
+    - key: mcp.request-timeout-seconds
+      default: 30
+      ceiling: 300
+      meaning: time from receipt of a request to its response
+      on_exceed: the request is cancelled;
+        mcp-context-serving.request-timeout; JSON-RPC -32001; HTTP 200
+    - key: mcp.list-max-items
+      default: 200
+      ceiling: 1000
+      meaning: maximum list limit (PK-MCP-062)
+      on_exceed: mcp-context-serving.invalid-argument
+  error_payload: schemas/rpc-error.schema.json; one diagnostic; at most
+    8192 bytes; the server keeps serving
+  order_on_shared_server: after security@v2 checks, authentication, and
+    access-control@v1 per-principal and server limits (access-control@v1
+    http_endpoints.request_order)
+  basis: agent-proposal
+  requirements: [PK-MCP-040, PK-MCP-049, PK-MCP-071, PK-MCP-081]
+
+health:
+  states: [healthy, degraded, blocked]
+  rule: an unavailable or unrun check is never counted as a success
+  exposure:
+    mcp: resource processkit:health on both transports
+      (schemas/health-report.schema.json)
+    http: GET /healthz of the shared server carries the same state
+      (access-control@v1 PK-ACC-052; path and body there); it follows the
+      security@v2 check order (transport limits, Origin, credential in URL,
+      session, method) and skips authentication
+  evaluated: when health is read, on the current generation
+  checks:   # in this order
+    - {id: working-copy, effect: blocked, passes_when: the root is a
+         readable Git working copy}
+    - {id: project-configuration, effect: blocked, passes_when:
+         "processkit.toml is valid and, on stdio, the selection's profiles
+         are known (else code
+         mcp-context-serving.selection-unknown-profile)"}
+    - {id: lock, effect: blocked, passes_when: processkit.lock is valid
+         and not outdated (inheritance@v2)}
+    - {id: upstreams-fetched, effect: blocked, passes_when: every locked
+         upstream is in the local cache}
+    - {id: content, effect: degraded, passes_when: every item of the
+         effective item set is valid}
+  unavailable: a check that cannot run, including every check after a
+    failed blocking check
+  state: blocked if a blocking check failed or is unavailable; else
+    degraded if a degrading check failed or is unavailable; else healthy
+  report_contains: [state, per check id, effect, outcome, code of the
+    first finding]
+  report_never_contains: [item names, counts, rules]
+  basis: agent-proposal
+  requirements: [PK-MCP-043, PK-MCP-046, PK-MCP-047, PK-MCP-088,
+                 PK-MCP-089]
+
+diagnostics:
+  schema: cli@v2 schemas/diagnostic.schema.json (embedded in every
+    output-<tool>.schema.json as $defs/diagnostic)
+  fields: [code, severity, category, scope, message, evidence, nextAction]
+  severities: [error, warning, info]
+  bounded: one diagnostic at most 4096 bytes (security@v2)
+  isolation: never contain another caller's data or diagnostics
+  cli_equivalence: same codes as the CLI for the same input (PK-CLI-001)
+  requirements: [PK-MCP-040, PK-MCP-041, PK-MCP-048, PK-MCP-085]
+
+errors:
+  owned:
+    - {code: mcp-context-serving.invalid-argument, category: usage,
+       scope: invocation, next_action: fix-invocation,
+       evidence: "{argument}", when: "argument fails the tool input schema
+       or a rule of PK-MCP-061, PK-MCP-062, PK-MCP-078, PK-MCP-082"}
+    - {code: mcp-context-serving.unknown-profile, category: usage,
+       scope: invocation, next_action: fix-invocation,
+       evidence: "{profile}", exit_code_of_serve: 2}
+    - {code: mcp-context-serving.profiles-outside-pin, severity: warning,
+       category: usage, scope: invocation, evidence: "{profiles}"}
+    - {code: mcp-context-serving.item-not-found, category: usage,
+       scope: item, next_action: fix-invocation, when: "get, explain,
+       resources/read, or prompts/get for a missing or unreadable item
+       (identical, access-control@v1 PK-ACC-023)"}
+    - {code: mcp-context-serving.cursor-invalid, category: usage,
+       scope: invocation, next_action: fix-invocation}
+    - {code: mcp-context-serving.cursor-stale, category: usage,
+       scope: invocation, next_action: rerun}
+    - {code: mcp-context-serving.request-too-large, category: usage,
+       scope: server, next_action: fix-invocation, rpc_code: -32600,
+       http_status: 413}
+    - {code: mcp-context-serving.concurrency-limit, category: environment,
+       scope: server, next_action: rerun, rpc_code: -32000,
+       http_status: 503}
+    - {code: mcp-context-serving.request-timeout, category: environment,
+       scope: server, next_action: rerun, rpc_code: -32001,
+       http_status: 200}
+    - {code: mcp-context-serving.unknown-tool, category: usage,
+       scope: invocation, rpc_code: -32602, http_status: 200}
+    - {code: mcp-context-serving.selection-unknown-profile,
+       category: validation, scope: configuration,
+       next_action: fix-configuration, evidence: "{profile, key: profiles |
+       languages}", when: "a selection profile name is not a known
+       profile, wherever the selection applies (PK-MCP-095)",
+       exit_code_of_serve: 1}
+    - {code: mcp-context-serving.exclusion-final, category: validation,
+       severity: "error in validate; warning wherever else the selection
+       applies", scope: configuration, next_action: fix-configuration,
+       evidence: "{item}", when: "an exclusion names an item that is final
+       or has a final rule; the exclusion is not applied (PK-MCP-099)"}
+    - {code: mcp-context-serving.exclusion-unknown-item, severity: warning,
+       category: validation, scope: configuration, evidence: "{item}",
+       when: "an exclusion names no item of the effective item set
+       (PK-MCP-099)"}
+    - {code: mcp-context-serving.profile-outside-selection, category: usage,
+       scope: invocation, next_action: fix-invocation,
+       evidence: "{profile}", exit_code_of_serve: 2, when: "mcp serve
+       --stdio --profile names a profile outside a non-empty selected
+       profile set (PK-MCP-097)"}
+  log_events:
+    - {event: mcp-context-serving.briefing-over-budget, level: warning}
+    - {event: mcp-context-serving.cache-hit, level: info}
+    - {event: mcp-context-serving.cache-miss, level: info}
+  reused:
+    - {code: security.malformed-input, when: unparsable JSON-RPC message,
+       rpc_code: -32700}
+    - {code: security.limit-exceeded, when: validate draft over a parser
+       limit}
+    - {code: cli.upstream-not-fetched, when: a read needs an unfetched
+       upstream}
+    - {code: cli.config-invalid-value, when: "an operator mcp.* value out
+       of range or naming an unknown profile; briefing.budget-bytes out of
+       range; a [selection] value that violates
+       schemas/project-config.schema.json; two exclusions naming one
+       item"}
+    - {code: cli.config-unknown-key, when: processkit.toml sets an mcp.*
+       key}
+    - {code: cli.internal-error, when: a processkit defect}
+    - {code: content-kinds.unknown-kind, when: unknown kind argument}
+    - {code: content-kinds.unknown-section, when: unknown section}
+    - {code: ontology.invalid-selector, when: invalid selector}
+    - {code: ontology.unknown-concept, when: unknown concept}
+  basis: agent-proposal
+  requirements: [PK-MCP-048, PK-MCP-075, PK-MCP-076, PK-MCP-081,
+                 PK-MCP-085, PK-MCP-095, PK-MCP-097, PK-MCP-099]
+
+generations:
+  watched_inputs: [working copy, lock, local cache]
+  detection: checked at the start of each request; no file watcher is
+    required; a change completed before a request starts is reflected in
+    its result
+  identifier: >-
+    tool result member `generation`; sha256 (form of cache_key) of the
+    RFC 8785 serialization of an object with members revision (the
+    revision object), configDigest (sha256 of the processkit.toml bytes),
+    lockDigest (sha256 of the processkit.lock bytes, or null), and items
+    (sorted arrays [kind, namespace, name, digest], where digest is the
+    sha256 of the RFC 8785 serialization of the sorted [path, sha256]
+    pairs of every file of the item)
+  observable: every result belongs to exactly one generation; equal
+    content gives an equal identifier, also after a restart
+  basis: agent-proposal
+  requirements: [PK-MCP-042, PK-MCP-050, PK-MCP-092]
+
+prohibitions:
+  - statement: no tool writes repository files
+    check: repository tree and git status unchanged after any tool call,
+      including validate
+    requirements: [PK-MCP-003, PK-MCP-022, PK-PROD-022]
+  - statement: no connection to, proxying of, or invocation of other MCP
+      servers, including catalogued ones
+    check: no outbound connection while serving catalog entries
+    requirements: [PK-MCP-003, PK-PROD-025]
+  - statement: serving writes no harness-specific output files (generation
+      is repository-generation@v1, an explicit command)
+    check: no instruction file, skill directory, plugin, or vendor rule file
+      is created by any tool, by mcp serve, or by a read command
+    requirements: [PK-MCP-003, PK-PROD-004]
+  - statement: the selection never changes what the repository provides
+      downstream
+    check: a downstream repository that inherits the selecting repository
+      receives every item the selection excludes
+    requirements: [PK-MCP-101]
+  - statement: pinning never grants access
+    check: an item hidden by access rules stays hidden with any pin
+    requirements: [PK-MCP-054, PK-MCP-045]
+
+performance:
+  reference_repository: 500 items, two locked upstreams
+  method:
+    host: GitHub-hosted runner ubuntu-24.04, x86_64, 4 vCPU, 16 GiB RAM,
+      CPython 3.12
+    corpus: synthetic, from a seeded generator; 200 Standards, 100 Skills,
+      100 ProcessSpecifications, 50 MCPServer entries, 25 DecisionRecords,
+      25 Documents, split over the repository and two locked, fetched
+      upstreams
+    startup: process start to the initialize result with instructions;
+      one discarded run, then median of 10 runs
+    cached: p95 of 200 identical get_context calls after one warm-up call
+    uncached: p95 of 200 get_context calls with distinct task values
+    concurrency:
+      # Request-rate load model (owner decision OD-71).
+      principals: 50, on loopback to the shared server
+      schedule: open loop; principal i (0..49) sends its k-th request
+        (k = 0..59) at t0 + i/50 s + k s, whether or not earlier responses
+        have arrived; aggregate rate 50 requests per second for 60 s
+      calls: get_context; even k repeats the principal's fixed arguments
+        (cached class, after one warm-up call per principal before t0); odd
+        k uses a task value not used before (uncached class)
+      latency: from the scheduled send time to the complete response, so
+        a late send counts against the request (no coordinated omission)
+      misses: a rejected, failed, or unanswered request counts as a
+        latency above every target
+      result: p95 per class against the PK-PERF-002 targets
+    evidence: host, operating system, Python, filesystem, seed, corpus
+      digest, sample counts, p50, p95, and maximum; for concurrency also
+      the achieved send rate, the number of sends later than 10 ms after
+      their scheduled time, and the number of misses
+  objectives:
+    - {metric: stdio startup to served briefing, target: "< 2 s",
+       strength: should, requirements: [PK-PERF-001]}
+    - {metric: cached get_context latency, target: "<= 50 ms",
+       strength: should, requirements: [PK-PERF-002]}
+    - {metric: uncached get_context latency, target: "<= 500 ms",
+       strength: should, requirements: [PK-PERF-002]}
+    - {metric: "principals, each sending one get_context request per
+         second (open loop), served on one shared-server host at the
+         PK-PERF-002 latencies", target: 50, strength: should,
+       requirements: [PK-PERF-003]}
+  basis: agent-proposal; owner decision OD-71 (method.concurrency,
+    PK-PERF-003)
+  requirements: [PK-PERF-001, PK-PERF-002, PK-PERF-003, PK-PERF-004]
+
+open: []

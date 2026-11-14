@@ -1,0 +1,7 @@
+slug = "mcp-context-serving"
+version = 2
+status = "draft"
+supersedes = "mcp-context-serving@v1"
+roadmap = ["PK1-P11", "PK1-P13"]
+issues = ["206", "204", "213", "220", "219"]
+decisions = ["C4", "C5", "C6", "C7", "C8", "C9", "C10", "owner 2026-11-14 #220", "OD-19", "OD-71"]

@@ -1,0 +1,221 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projectious.work/processkit/v1/mcp-context-serving/v2/output-validate.schema.json",
+  "title": "processkit MCP tool result: validate",
+  "description": "structuredContent of every validate result and the outputSchema of validate in tools/list (mcp-context-serving@v2 PK-MCP-058, PK-MCP-093, PK-MCP-094). The text content item holds the same document, serialized with RFC 8785. Self-contained: every $ref points into this document.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "tool",
+    "revision",
+    "generation",
+    "data",
+    "diagnostics"
+  ],
+  "properties": {
+    "apiVersion": {
+      "description": "MCP tool contract version; equals mcpToolContractVersion of processkit version -o json (cli@v2).",
+      "const": "mcp.processkit.projectious.work/v2"
+    },
+    "tool": {
+      "const": "validate"
+    },
+    "revision": {
+      "description": "Working-copy revision; null only when the working copy cannot be read.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/revision"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "generation": {
+      "description": "Identifier of the generation the result belongs to (PK-MCP-092); null only when the working copy cannot be read.",
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "data": {
+      "description": "Data of validate; null when the call failed.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/data"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/diagnostic"
+      }
+    }
+  },
+  "$defs": {
+    "diagnostic": {
+      "title": "processkit diagnostic",
+      "description": "One diagnostic in the shape of cli@v2 schemas/diagnostic.schema.json (embedded so the schema is self-contained; mcp-context-serving@v2 PK-MCP-085).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "severity",
+        "category",
+        "scope",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "description": "Stable code '<area>.<condition>', for example cli.plan-stale or storage.target-not-committed. The first segment names the owning area.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$"
+        },
+        "severity": {
+          "enum": [
+            "error",
+            "warning",
+            "info"
+          ]
+        },
+        "category": {
+          "description": "Exit category. Only diagnostics with severity error decide the exit code.",
+          "enum": [
+            "validation",
+            "usage",
+            "environment",
+            "refused",
+            "internal",
+            "cancelled"
+          ]
+        },
+        "scope": {
+          "description": "What the diagnostic is about.",
+          "enum": [
+            "invocation",
+            "configuration",
+            "repository",
+            "file",
+            "item",
+            "upstream",
+            "server"
+          ]
+        },
+        "message": {
+          "description": "What happened, in one sentence, redacted.",
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "description": "Repository-relative path with '/' separators, or '-' for standard input.",
+          "type": "string",
+          "minLength": 1
+        },
+        "pointer": {
+          "description": "RFC 6901 JSON pointer into the file or draft.",
+          "type": "string"
+        },
+        "constraint": {
+          "description": "Identifier of the violated constraint, for example a schema keyword path.",
+          "type": "string"
+        },
+        "evidence": {
+          "description": "Redacted structured facts that support the diagnostic.",
+          "type": "object"
+        },
+        "fix": {
+          "description": "How to fix the problem, in one sentence.",
+          "type": "string",
+          "minLength": 1
+        },
+        "nextAction": {
+          "description": "Machine-readable next action from a closed set.",
+          "enum": [
+            "fix-invocation",
+            "fix-content",
+            "fix-configuration",
+            "run-fetch",
+            "commit-or-stash",
+            "confirm",
+            "rerun",
+            "report-defect"
+          ]
+        }
+      }
+    },
+    "revision": {
+      "title": "processkit working-copy revision",
+      "description": "The working-copy revision a result is attributed to (repository-storage@v2 revision object, embedded).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "commit",
+        "uncommitted"
+      ],
+      "properties": {
+        "commit": {
+          "description": "Full hexadecimal object name of the commit at HEAD (40 digits for SHA-1, 64 for SHA-256 repositories); null when the repository has no commit.",
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "uncommitted": {
+          "description": "true when any served item is uncommitted, or when processkit.toml or processkit.lock is untracked or has a staged or unstaged change relative to HEAD; always true when commit is null.",
+          "type": "boolean"
+        }
+      },
+      "if": {
+        "properties": {
+          "commit": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "uncommitted": {
+            "const": true
+          }
+        }
+      }
+    },
+    "data": {
+      "title": "processkit validate data",
+      "description": "The data member of a validate result and of processkit validate -f - -o json (mcp-context-serving@v1 PK-MCP-064). The draft's diagnostics are in the tool result's diagnostics.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "outcome"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Za-z0-9]*$"
+        },
+        "outcome": {
+          "enum": [
+            "valid",
+            "invalid"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,560 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projectious.work/processkit/v1/mcp-context-serving/v2/output-get.schema.json",
+  "title": "processkit MCP tool result: get",
+  "description": "structuredContent of every get result and the outputSchema of get in tools/list (mcp-context-serving@v2 PK-MCP-058, PK-MCP-093, PK-MCP-094). The text content item holds the same document, serialized with RFC 8785. Self-contained: every $ref points into this document.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "tool",
+    "revision",
+    "generation",
+    "data",
+    "diagnostics"
+  ],
+  "properties": {
+    "apiVersion": {
+      "description": "MCP tool contract version; equals mcpToolContractVersion of processkit version -o json (cli@v2).",
+      "const": "mcp.processkit.projectious.work/v2"
+    },
+    "tool": {
+      "const": "get"
+    },
+    "revision": {
+      "description": "Working-copy revision; null only when the working copy cannot be read.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/revision"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "generation": {
+      "description": "Identifier of the generation the result belongs to (PK-MCP-092); null only when the working copy cannot be read.",
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "data": {
+      "description": "Data of get; null when the call failed.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/data"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/diagnostic"
+      }
+    }
+  },
+  "$defs": {
+    "diagnostic": {
+      "title": "processkit diagnostic",
+      "description": "One diagnostic in the shape of cli@v2 schemas/diagnostic.schema.json (embedded so the schema is self-contained; mcp-context-serving@v2 PK-MCP-085).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "severity",
+        "category",
+        "scope",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "description": "Stable code '<area>.<condition>', for example cli.plan-stale or storage.target-not-committed. The first segment names the owning area.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$"
+        },
+        "severity": {
+          "enum": [
+            "error",
+            "warning",
+            "info"
+          ]
+        },
+        "category": {
+          "description": "Exit category. Only diagnostics with severity error decide the exit code.",
+          "enum": [
+            "validation",
+            "usage",
+            "environment",
+            "refused",
+            "internal",
+            "cancelled"
+          ]
+        },
+        "scope": {
+          "description": "What the diagnostic is about.",
+          "enum": [
+            "invocation",
+            "configuration",
+            "repository",
+            "file",
+            "item",
+            "upstream",
+            "server"
+          ]
+        },
+        "message": {
+          "description": "What happened, in one sentence, redacted.",
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "description": "Repository-relative path with '/' separators, or '-' for standard input.",
+          "type": "string",
+          "minLength": 1
+        },
+        "pointer": {
+          "description": "RFC 6901 JSON pointer into the file or draft.",
+          "type": "string"
+        },
+        "constraint": {
+          "description": "Identifier of the violated constraint, for example a schema keyword path.",
+          "type": "string"
+        },
+        "evidence": {
+          "description": "Redacted structured facts that support the diagnostic.",
+          "type": "object"
+        },
+        "fix": {
+          "description": "How to fix the problem, in one sentence.",
+          "type": "string",
+          "minLength": 1
+        },
+        "nextAction": {
+          "description": "Machine-readable next action from a closed set.",
+          "enum": [
+            "fix-invocation",
+            "fix-content",
+            "fix-configuration",
+            "run-fetch",
+            "commit-or-stash",
+            "confirm",
+            "rerun",
+            "report-defect"
+          ]
+        }
+      }
+    },
+    "revision": {
+      "title": "processkit working-copy revision",
+      "description": "The working-copy revision a result is attributed to (repository-storage@v2 revision object, embedded).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "commit",
+        "uncommitted"
+      ],
+      "properties": {
+        "commit": {
+          "description": "Full hexadecimal object name of the commit at HEAD (40 digits for SHA-1, 64 for SHA-256 repositories); null when the repository has no commit.",
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "uncommitted": {
+          "description": "true when any served item is uncommitted, or when processkit.toml or processkit.lock is untracked or has a staged or unstaged change relative to HEAD; always true when commit is null.",
+          "type": "boolean"
+        }
+      },
+      "if": {
+        "properties": {
+          "commit": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "uncommitted": {
+            "const": true
+          }
+        }
+      }
+    },
+    "status": {
+      "title": "processkit derived item status",
+      "description": "Item status in the shape of ontology@v1 schemas/status.schema.json, with provenance and references[].origin in the shapes of inheritance@v2 (embedded). $defs/listStatus is the status of list and get_context entries.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "validation",
+        "digest",
+        "source",
+        "provenance",
+        "references",
+        "uncommitted"
+      ],
+      "properties": {
+        "validation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "outcome",
+            "diagnostics"
+          ],
+          "properties": {
+            "outcome": {
+              "enum": [
+                "valid",
+                "invalid"
+              ]
+            },
+            "diagnostics": {
+              "description": "Diagnostics for this item; each has the diagnostic shape of cli@v1.",
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "digest": {
+          "description": "SHA-256 of the bytes of the source file that holds the item's envelope.",
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path"
+          ],
+          "properties": {
+            "path": {
+              "description": "POSIX path of that file, relative to the root of the repository that holds it.",
+              "type": "string",
+              "minLength": 1,
+              "not": {
+                "pattern": "^/|(^|/)\\.\\.(/|$)|\\\\"
+              }
+            }
+          }
+        },
+        "provenance": {
+          "description": "Provenance of the item (inheritance@v2 PK-INH-015, PK-INH-055).",
+          "$ref": "#/$defs/provenance"
+        },
+        "references": {
+          "description": "Every typed reference in the item's spec, in document order.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pointer",
+              "ref",
+              "resolved"
+            ],
+            "properties": {
+              "pointer": {
+                "description": "JSON pointer (RFC 6901) of the reference within the item.",
+                "type": "string",
+                "pattern": "^(/[^/]*)*$"
+              },
+              "ref": {
+                "type": "string"
+              },
+              "resolved": {
+                "type": "boolean"
+              },
+              "origin": {
+                "description": "Present when the target is inherited: the target's provenance.origin (inheritance@v2).",
+                "$ref": "#/$defs/provenance/$defs/location"
+              }
+            }
+          }
+        },
+        "uncommitted": {
+          "description": "True when a source file of the item is untracked or differs from HEAD (repository-storage@v1 PK-STORE-062).",
+          "type": "boolean"
+        }
+      },
+      "$defs": {
+        "listStatus": {
+          "description": "The status member of list and get_context entries: the attribution facts of content-kinds@v1 PK-CONT-003 without diagnostics or references.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "validation",
+            "digest",
+            "source",
+            "provenance",
+            "uncommitted"
+          ],
+          "properties": {
+            "validation": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "outcome"
+              ],
+              "properties": {
+                "outcome": {
+                  "enum": [
+                    "valid",
+                    "invalid"
+                  ]
+                }
+              }
+            },
+            "digest": {
+              "$ref": "#/$defs/status/properties/digest"
+            },
+            "source": {
+              "$ref": "#/$defs/status/properties/source"
+            },
+            "provenance": {
+              "$ref": "#/$defs/status/properties/provenance"
+            },
+            "uncommitted": {
+              "$ref": "#/$defs/status/properties/uncommitted"
+            }
+          }
+        }
+      }
+    },
+    "provenance": {
+      "title": "processkit item provenance",
+      "description": "status.provenance in the shape of inheritance@v2 schemas/provenance.schema.json (embedded), including visibility.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "overrides",
+        "restricted",
+        "visibility"
+      ],
+      "properties": {
+        "origin": {
+          "description": "Where the item comes from: the repository that first provides it. For an overridden inherited item this is the overridden upstream item, not the override.",
+          "$ref": "#/$defs/provenance/$defs/location"
+        },
+        "overrides": {
+          "description": "Every override applied on the way from the origin to the served item, in the order applied (nearest to the origin first). Empty when no override applied.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/provenance/$defs/override"
+          }
+        },
+        "restricted": {
+          "description": "True when the repository that provides the item marked it restricted (inheritance@v2 PK-INH-061).",
+          "type": "boolean"
+        },
+        "restrictedBy": {
+          "description": "Present when restricted is true: the lock entry name of the repository that marked the item restricted. Its access rules must be imported (PK-INH-031).",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:/[a-z][a-z0-9]*(?:-[a-z0-9]+)*)*$"
+        },
+        "visibility": {
+          "description": "Effective visibility of the item (inheritance@v2 PK-INH-065). Restricted items are always internal.",
+          "enum": [
+            "public",
+            "internal"
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "restricted": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "restrictedBy"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "restrictedBy"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "restricted": {
+                "const": true
+              }
+            },
+            "required": [
+              "restricted"
+            ]
+          },
+          "then": {
+            "properties": {
+              "visibility": {
+                "const": "internal"
+              }
+            }
+          }
+        }
+      ],
+      "$defs": {
+        "location": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "upstream",
+            "source",
+            "commit",
+            "path"
+          ],
+          "properties": {
+            "upstream": {
+              "description": "Lock entry name of the repository (for example platform or platform/company); null for the serving repository.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:/[a-z][a-z0-9]*(?:-[a-z0-9]+)*)*$"
+            },
+            "source": {
+              "description": "The lock entry's source; null for the serving repository.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1
+            },
+            "commit": {
+              "description": "The locked commit for an upstream; for the serving repository the working-copy commit (repository-storage@v2 revision.commit), null before the first commit.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+            },
+            "path": {
+              "description": "POSIX path of the file that holds the item's envelope, relative to the root of that repository.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "upstream": {
+                    "type": "null"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "source": {
+                    "type": "null"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "source": {
+                    "type": "string"
+                  },
+                  "commit": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "override": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "declaredAt",
+            "upstream",
+            "name",
+            "version",
+            "reason",
+            "effect",
+            "stale"
+          ],
+          "properties": {
+            "declaredAt": {
+              "description": "Location of the overriding item.",
+              "$ref": "#/$defs/provenance/$defs/location"
+            },
+            "upstream": {
+              "description": "spec.overrides.upstream of the overriding item, as written there.",
+              "type": "string"
+            },
+            "name": {
+              "description": "spec.overrides.name of the overriding item.",
+              "type": "string"
+            },
+            "version": {
+              "description": "spec.overrides.version of the overriding item.",
+              "type": "string"
+            },
+            "reason": {
+              "description": "spec.overrides.reason of the overriding item.",
+              "type": "string"
+            },
+            "effect": {
+              "description": "spec.overrides.effect of the overriding item (inheritance@v2 PK-INH-051).",
+              "enum": [
+                "replace",
+                "amend"
+              ]
+            },
+            "stale": {
+              "description": "True when the override is stale (inheritance@v2 PK-INH-053).",
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "data": {
+      "description": "The served item at the requested level (content-kinds@v1 levels) with its full status.",
+      "type": "object",
+      "required": [
+        "kind",
+        "metadata",
+        "status"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Za-z0-9]*$"
+        },
+        "metadata": {
+          "type": "object"
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        }
+      }
+    }
+  }
+}

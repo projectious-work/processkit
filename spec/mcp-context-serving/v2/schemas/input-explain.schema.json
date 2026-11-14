@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projectious.work/processkit/v1/mcp-context-serving/v2/input-explain.schema.json",
+  "title": "processkit MCP tool input: explain",
+  "description": "The inputSchema of explain as published in tools/list (mcp-context-serving@v2 PK-MCP-024, PK-MCP-093). Unknown arguments fail with mcp-context-serving.invalid-argument. Self-contained.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "name"
+  ],
+  "properties": {
+    "kind": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z0-9]*$"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "namespace": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    }
+  }
+}

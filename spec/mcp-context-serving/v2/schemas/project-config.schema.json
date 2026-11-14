@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projectious.work/processkit/v1/mcp-context-serving/v2/project-config.schema.json",
+  "title": "processkit.toml keys of mcp-context-serving",
+  "description": "The top-level profiles key and the [briefing] and [selection] tables of processkit.toml, as their JSON equivalent (mcp-context-serving@v2 PK-MCP-069, PK-MCP-090, PK-MCP-095). Other keys are owned by other specifications; the file schema is closed (cli@v2 PK-CONFIG-001). Two exclusions naming one item fail with cli.config-invalid-value.",
+  "type": "object",
+  "properties": {
+    "profiles": {
+      "description": "Profiles this repository declares (content-kinds@v1 PK-CONT-021). Default []. '*' is not declared; it always means all profiles.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*$"
+      },
+      "uniqueItems": true,
+      "default": []
+    },
+    "briefing": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "budget-bytes": {
+          "description": "Briefing budget in UTF-8 bytes of the MCP server instructions.",
+          "type": "integer",
+          "minimum": 4096,
+          "maximum": 1048576,
+          "default": 16384
+        }
+      }
+    },
+    "selection": {
+      "description": "What this repository consumes (PK-MCP-095). P = profiles union languages.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "profiles": {
+          "description": "Selected application profiles and overlays; known profiles only (PK-MCP-090).",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "uniqueItems": true,
+          "default": []
+        },
+        "languages": {
+          "description": "Selected language profiles; known profiles only (PK-MCP-090).",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "uniqueItems": true,
+          "default": []
+        },
+        "exclude": {
+          "description": "[[selection.exclude]] tables; at most one per item.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "item",
+              "reason"
+            ],
+            "properties": {
+              "item": {
+                "description": "Typed name <kind>/<name> (root Container) or <kind>/<namespace>/<name>.",
+                "type": "string",
+                "pattern": "^[A-Z][A-Za-z0-9]*/([a-z][a-z0-9]*(?:-[a-z0-9]+)*/)?[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+              },
+              "reason": {
+                "description": "Why the item is excluded.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 600
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
