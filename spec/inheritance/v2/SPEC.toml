@@ -1,0 +1,7 @@
+slug = "inheritance"
+version = 2
+status = "draft"
+supersedes = "inheritance@v1"
+roadmap = ["PK1-P11", "PK1-P12"]
+issues = ["206", "213", "220"]
+decisions = ["C5", "C6", "C7", "C8", "owner 2026-11-14 #220"]

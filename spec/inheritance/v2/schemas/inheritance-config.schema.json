@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projectious.work/processkit/v1/inheritance/v2/inheritance-config.schema.json",
+  "title": "processkit.toml inheritance keys",
+  "description": "The [[upstream]], [[winner]], and [downstream] tables of processkit.toml, shown as their JSON equivalent (inheritance@v2 PK-INH-001, PK-INH-032, PK-INH-049, PK-INH-061, PK-INH-063, PK-INH-064). Other tables are owned by other specifications; the file schema is closed (cli@v2 PK-CONFIG-001). Violations are reported as cli.config-invalid-value; a credential in a source as cli.config-forbidden-key (PK-INH-033). A track other than pin with a ref that is not a release tag is inheritance.track-ref-invalid (PK-INH-063), not a schema violation.",
+  "type": "object",
+  "properties": {
+    "upstream": {
+      "description": "Declared upstreams; order has no effect; names unique.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "source",
+          "ref"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+            "maxLength": 63
+          },
+          "source": {
+            "description": "Absolute local path, file:// URL, https:// URL, ssh:// URL, or SCP-like user@host:path. Plain http:// and git:// are not accepted.",
+            "type": "string",
+            "anyOf": [
+              {
+                "pattern": "^/"
+              },
+              {
+                "pattern": "^file://"
+              },
+              {
+                "pattern": "^https://"
+              },
+              {
+                "pattern": "^ssh://"
+              },
+              {
+                "pattern": "^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:.+$"
+              }
+            ]
+          },
+          "ref": {
+            "description": "Tag or branch name, full reference name (refs/...), or full commit ID; resolved by PK-INH-035.",
+            "type": "string",
+            "minLength": 1
+          },
+          "track": {
+            "description": "Tracking policy (PK-INH-063). Absent: minor when ref is a release tag (^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$), else pin.",
+            "enum": [
+              "major",
+              "minor",
+              "patch",
+              "pin"
+            ]
+          }
+        }
+      }
+    },
+    "winner": {
+      "description": "Declared winners, one per item (PK-INH-049).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "item",
+          "upstream"
+        ],
+        "properties": {
+          "item": {
+            "description": "Typed name <kind>/<name> or <kind>/<namespace>/<name>.",
+            "type": "string",
+            "pattern": "^[A-Z][A-Za-z0-9]*/([a-z][a-z0-9]*(?:-[a-z0-9]+)*/)?[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+          },
+          "upstream": {
+            "description": "Name of a declared upstream.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+          }
+        }
+      }
+    },
+    "downstream": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "visibility": {
+          "description": "Classification of every local item that no list below names otherwise (PK-INH-064).",
+          "enum": [
+            "public",
+            "internal"
+          ],
+          "default": "internal"
+        },
+        "public": {
+          "description": "Typed names of local items classified public when visibility is internal (PK-INH-064). Naming an inherited item, a local override of an internal item, or a restricted item is inheritance.visibility-widened (PK-INH-066).",
+          "type": "array",
+          "uniqueItems": true,
+          "default": [],
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Za-z0-9]*/([a-z][a-z0-9]*(?:-[a-z0-9]+)*/)?[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+          }
+        },
+        "internal": {
+          "description": "Typed names of items classified internal; may name inherited items, which tightens them (PK-INH-064, PK-INH-065).",
+          "type": "array",
+          "uniqueItems": true,
+          "default": [],
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Za-z0-9]*/([a-z][a-z0-9]*(?:-[a-z0-9]+)*/)?[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+          }
+        },
+        "restricted": {
+          "description": "Typed names of local items that downstream repositories serve only under PK-INH-031. A restricted item is always internal (PK-INH-064).",
+          "type": "array",
+          "uniqueItems": true,
+          "default": [],
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Za-z0-9]*/([a-z][a-z0-9]*(?:-[a-z0-9]+)*/)?[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+          }
+        }
+      }
+    }
+  }
+}
