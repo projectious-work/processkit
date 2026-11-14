@@ -20,6 +20,7 @@ import tomllib
 import urllib.parse
 import urllib.request
 import zipfile
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
@@ -278,9 +279,12 @@ def lock_check(repo: Path, uv: str = "uv") -> Gate:
     return gate("lock-check", "PK-SEC-031", problems)
 
 
-def parse_requirements(text: str) -> tuple[dict[str, dict], list[str]]:
-    """Entries of a hashed requirements file and its unpinned lines."""
-    entries: dict[str, dict] = {}
+def requirement_lines(
+    text: str,
+) -> tuple[list[tuple[str, dict]], list[str]]:
+    """Every pinned line of a hashed requirements file, in order, as
+    (normalized name, entry), and its unpinned lines."""
+    pinned: list[tuple[str, dict]] = []
     unpinned: list[str] = []
     logical = re.sub(r"\\\n", " ", text)
     for raw in logical.splitlines():
@@ -292,11 +296,29 @@ def parse_requirements(text: str) -> tuple[dict[str, dict], list[str]]:
         if not match:
             unpinned.append(line[:80])
             continue
-        entries[normalize(match.group(1))] = {
+        entry = {
             "version": match.group(2),
             "hashes": re.findall(r"--hash=sha256:([0-9a-f]{64})\b", line),
         }
-    return entries, unpinned
+        pinned.append((normalize(match.group(1)), entry))
+    return pinned, unpinned
+
+
+def duplicate_pins(pinned: list[tuple[str, dict]]) -> list[str]:
+    """Projects pinned on more than one line (verification round 3,
+    V3-07): ``parse_requirements`` keeps one line per project, so the
+    digests of the others would be checked by nothing."""
+    seen = Counter(name for name, _ in pinned)
+    return sorted(name for name, count in seen.items() if count > 1)
+
+
+def parse_requirements(text: str) -> tuple[dict[str, dict], list[str]]:
+    """Entries of a hashed requirements file and its unpinned lines.
+    A project pinned twice keeps its last line; the gates that check
+    digests read every line (``requirement_lines``) and fail on a
+    duplicate (``duplicate_pins``)."""
+    pinned, unpinned = requirement_lines(text)
+    return dict(pinned), unpinned
 
 
 def _hashed_file(repo: Path, name: str, problems: list[str]) -> dict:
@@ -304,8 +326,13 @@ def _hashed_file(repo: Path, name: str, problems: list[str]) -> dict:
     if not path.is_file():
         problems.append(f"{name} is missing")
         return {}
-    entries, unpinned = parse_requirements(path.read_text("utf-8"))
+    pinned, unpinned = requirement_lines(path.read_text("utf-8"))
+    entries = dict(pinned)
     problems += [f"{name}: not an exact pin: {line}" for line in unpinned]
+    problems += [
+        f"{name}: {pkg} is pinned on more than one line"
+        for pkg in duplicate_pins(pinned)
+    ]
     problems += [
         f"{name}: {pkg} has no sha256 hash"
         for pkg, entry in sorted(entries.items())
@@ -452,8 +479,13 @@ def _wanted_digests(repo: Path) -> tuple[dict, dict, list[str]]:
         if not path.is_file():
             problems.append(f"{file} is missing")
             continue
-        entries, _ = parse_requirements(path.read_text("utf-8"))
-        for name, entry in sorted(entries.items()):
+        pinned, _ = requirement_lines(path.read_text("utf-8"))
+        problems += [
+            f"{file}: {name} is pinned on more than one line"
+            for name in duplicate_pins(pinned)
+        ]
+        # Every line, not one per project (verification round 3, V3-07).
+        for name, entry in sorted(pinned, key=lambda pair: pair[0]):
             for digest in entry["hashes"]:
                 label = f"{file}: {name} {entry['version']}"
                 required.setdefault(name, []).append(

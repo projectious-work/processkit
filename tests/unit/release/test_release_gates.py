@@ -609,3 +609,48 @@ def test_check_only_reports_every_failing_source_gate(
     record = run.record("check-only")
     assert record["result"] == "failed"
     assert record["signatures"]["present"] is False
+
+
+@pytest.mark.req("PK-SEC-011")
+@pytest.mark.parametrize(
+    ("name", "pin"),
+    [
+        ("tools/release/build-constraints.txt", "hatchling==1.33.0"),
+        ("tools/release/tools-requirements.txt", "bandit==1.9.4"),
+    ],
+)
+@pytest.mark.parametrize("first", ["0" * 64, OLDER, CD])
+def test_v307_a_project_pinned_twice_is_refused(
+    project: Path, name: str, pin: str, first: str
+) -> None:
+    """PK1-P8 verification round 3, V3-07: a second line for the same
+    project hid the digests of the first from the gate. Every line is
+    checked, and the duplicate itself fails, also when both lines
+    carry real digests."""
+    text = (project / name).read_text("utf-8")
+    write(project, name, f"{pin} \\\n    --hash=sha256:{first}\n{text}")
+    commit(project, "pin twice")
+    found = problems(gates.locked_digests(project, fake_index()))
+    project_name = pin.split("==")[0]
+    assert f"{name}: {project_name} is pinned on more than one line" in found
+    false = f"sha256 {first} is a digest of no file of"
+    assert (false in found) == (first != CD)
+    assert f"{name}: {project_name} is pinned on more than one line" in (
+        problems(gates.immutable_inputs(project))
+    )
+
+
+def test_v307_every_pinned_line_is_kept_in_order() -> None:
+    text = (
+        "a==1.0 \\\n    --hash=sha256:" + "0" * 64 + "\n"
+        "b==2.0 --hash=sha256:" + "1" * 64 + "\n"
+        "A==1.0 --hash=sha256:" + "2" * 64 + "\n"
+    )
+    pinned, unpinned = gates.requirement_lines(text)
+    assert [(name, entry["hashes"]) for name, entry in pinned] == [
+        ("a", ["0" * 64]),
+        ("b", ["1" * 64]),
+        ("a", ["2" * 64]),
+    ]
+    assert unpinned == []
+    assert gates.duplicate_pins(pinned) == ["a"]
