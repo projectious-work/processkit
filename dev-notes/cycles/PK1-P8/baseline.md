@@ -226,9 +226,9 @@ of it builds, checks, or verifies the v1 Python package.
 
 ### Summary for the owner
 
-100 rows, OD-01 to OD-100, and ten ambiguities of section 6 that the
+102 rows, OD-01 to OD-102, and ten ambiguities of section 6 that the
 owner decides (A8-02, -03, -05, -06, -08, -09, -11, -12, -13, -14):
-110 open items. **None is decided.** Every "state in force" is
+112 open items. **None is decided.** Every "state in force" is
 behaviour as built, an interim reading, or a provisional default of
 the integration owner.
 
@@ -275,7 +275,7 @@ V2-04), because it has security weight.
 | OD-55 | Proxy fall-through (V-08) and unreserved `system:` names (V-09): ship as documented residuals, or change in `access-control@v2` | PK-ACC-039; the shared-server limitations |
 
 **Counts per specification.** A row that names several specifications
-counts under each of them (15 rows do), so the column adds up to 120.
+counts under each of them (15 rows do), so the column adds up to 122.
 
 | Specification | Rows |
 |---|---|
@@ -285,12 +285,12 @@ counts under each of them (15 rows do), so the column adds up to 120.
 | `cli@v1` | 14 |
 | `mcp-context-serving@v1` | 16 |
 | `inheritance@v1` | 20 |
-| `access-control@v1` | 17 |
+| `access-control@v1` | 19 |
 | `security@v1` | 10 |
 | `v0-migration@v1` | 11 |
 | `docs/v1` (PK-PROD, PK-REL) | 6 |
 | No specification: roadmap, process, support policy, security standard | 8 |
-| **Rows** | **100** |
+| **Rows** | **102** |
 
 The remaining rows ask the owner to accept an interim reading or to
 schedule the proposed `@v2` change; they can be answered collectively
@@ -548,20 +548,34 @@ implementation track, like OD-97.
 | OD-99 | `repository-storage@v1` PK-STORE-013, `security@v1` | Implementation log section 10, "Callers of `real_path`"; PK1-P8 verification round 2, V2-01 (major) and V2-04; implementation log section 11 | Reads of repository files and the window that remains | **Before the correction** (verified in round 2 at `ef6b43a4`): a reader checked a path and then opened it by path. A local writer who swapped in a link between the check and the open made a one-shot CLI command return content from outside the repository: items (an outside file that parses as the expected kind and name) and Documents (any text file the processkit user can read that has a Markdown heading), with exit 0 and no diagnostic. Reproduced with `processkit get`; `validate`, `get context`, `describe`, `format`, `apply`, and `migrate` read through the same loader. **MCP serving was not affected in round 2**: one long-lived `mcp serve --stdio` caught every swap in 12,800 calls (`working-copy-changing` or the real file), because the snapshot manager stamps every file of a load; the shared server uses the same manager and was not run. **Corrected, closure not independently verified** (`8a6ef554`, merged with `9b453f70`): every repository read walks from the root by descriptor with `O_NOFOLLOW`; the verifier's `read_race.py` gives 0 leaks after the change on CPython 3.12, 3.13, and 3.14. **Remaining window**, as the implementation log states it: checks by path (`lstat`, `stat`, `real_path`) and the serving stamps still go by path, so a swap between them gives other metadata (whether an outside target is a directory or a file, its size) or another diagnostic, never content; a link inside its boundary can be redirected by a racing writer to another file inside the same boundary; the root itself is opened by path, as on the write side; Git reads the working tree itself (`status`, `ls-files`) | **Product owner**, in "Decide first": accept the remaining window in writing, or require more (descriptor-based metadata checks and serving stamps) before the release candidate. Either way the correction itself has no independent verification left in PK1-P8. Until the owner answers, nothing is accepted |
 | OD-100 | `cli@v1` PK-CLI-027 | Implementation log section 10, "Also seen, not changed"; PK1-P8 verification round 2, observations; implementation log section 11 | A `processkit.toml` of an ancestor that vanishes during root selection | **Corrected, closure not independently verified** (`8a6ef554`, merged with `9b453f70`): a file that cannot be read any more during root selection is treated as absent (`cli.root-not-found`). Before the correction round 2 did not reproduce an internal error (400 runs: `cli.root-normalized`, `cli.root-not-found`, `cli.io-error`) | Nothing to decide on the behaviour. The owner accepts the unverified correction or has a later verification check it |
 
+### Added after PK1-P8 verification round 3 (2)
+
+Source: PK1-P5 verification round 3 (`verification-3-p5.md`), findings
+X-02 and X-03, and `implementation-log.md` section 12. Both are interim
+readings of the integration owner, implemented on branch
+`fix/pk1-p8-r3-p5`; no verifier has seen the corrections. The other two
+findings of that round (X-01, X-04) are defects and need no decision.
+
+| ID | Specification | Source | Subject | State in force | Proposed change |
+|---|---|---|---|---|---|
+| OD-101 | `access-control@v1` PK-ACC-036, PK-ACC-037; `security@v1` PK-SEC-004 | PK1-P5 verification round 3, X-02; implementation log section 12 | A bound on the groups of a principal, which the contract does not state (`authenticators.kinds[oidc].groups`, `principal.schema.json` without `maxItems`) | **Corrected, closure not independently verified** (`32eff168`). A credential with more than 1024 distinct groups (token claim, x509 subject O values, proxy group header lines) is rejected: HTTP 401 `access.unauthenticated` as for every reason; the log record has the contract's reason `invalid-token` (the catalog has no closer reason) and the added field `cause: too-many-groups`. Documented in `docs/reference/shared-server.md` and `docs/guide/shared-server.md`. Before: the same rejection without the cause, and no page named the bound | Owner accepts the bound and its value, or `access-control@v2` states a bound (and, if wanted, a reason code of its own) |
+| OD-102 | `access-control@v1` PK-ACC-038, PK-ACC-050 | PK1-P5 verification round 3, X-03; implementation log section 12 | A CA bundle without a self-signed certificate (for example only the issuing intermediate CA) | **Corrected, closure not independently verified** (`d8bca17c`). Only a self-signed certificate of a bundle anchors a chain; partial-chain verification stays off. A bundle of `auth.x509.ca-bundle` or `auth.trusted-proxy.ca-bundle` with no self-signed certificate refuses the start with `access.file-unusable` (exit 3), naming the key and the path. Documented in the reference and the guide page. Before: the server started without a warning and refused every client of that CA as `untrusted` | Owner accepts the refusal, or `access-control@v2` allows an intermediate CA as trust anchor (partial-chain verification) and states it |
+
 Totals: 53 decisions from the plan amendments and the P2 closure
 (ontology 2, repository-storage 3, content-kinds 2, cli 6, security 2,
 mcp-context-serving 9, inheritance 11, access-control 5, v0-migration
 10, roadmap and process 3), 8 recorded elsewhere (OD-54 to OD-61), 14
 rows for the plan-review items (OD-62 to OD-75), 13 added during
 PK1-P8 (OD-76 to OD-88), 6 added after verification round 1 (OD-89
-to OD-94), and 6 added after the corrections for that round (OD-95 to
-OD-100): **100 rows, OD-01 to OD-100, none decided.** The numbering is
+to OD-94), 6 added after the corrections for that round (OD-95 to
+OD-100), and 2 added after verification round 3 (OD-101, OD-102):
+**102 rows, OD-01 to OD-102, none decided.** The numbering is
 stable: no row was renumbered or removed, and later rows are appended.
 
 The ambiguities of PK1-P8 itself are in section 6. Ten of them have
 the product owner as decider and are owner decisions as well: A8-02,
 A8-03, A8-05, A8-06, A8-08, A8-09, A8-11, A8-12, A8-13, and A8-14.
-With them the owner has 110 open items.
+With them the owner has 112 open items.
 
 ## 6. Unresolved ambiguities for PK1-P8 itself
 
