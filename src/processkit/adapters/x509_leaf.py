@@ -82,6 +82,28 @@ def canonical_name(name: x509.Name) -> bytes:
     return repr(tuple(parts)).encode("ascii")
 
 
+def _self_signed(certificate: x509.Certificate) -> bool:
+    """Whether OpenSSL can take the certificate as a trust anchor
+    without partial-chain verification: its issuer is its own subject
+    (compared as OpenSSL compares names), and an authority key
+    identifier, when both identifiers are present, names its own key
+    (verification round 3, X-03)."""
+    if canonical_name(certificate.issuer) != canonical_name(
+        certificate.subject
+    ):
+        return False
+    try:
+        authority = certificate.extensions.get_extension_for_class(
+            x509.AuthorityKeyIdentifier
+        ).value.key_identifier
+        subject = certificate.extensions.get_extension_for_class(
+            x509.SubjectKeyIdentifier
+        ).value.digest
+    except x509.ExtensionNotFound:
+        return True
+    return authority is None or authority == subject
+
+
 def _values(name: x509.Name, oid: x509.ObjectIdentifier) -> tuple[str, ...]:
     out = []
     for attribute in name.get_attributes_for_oid(oid):
@@ -137,6 +159,7 @@ class CryptographyCertificates:
                         serialization.Encoding.DER,
                         serialization.PublicFormat.SubjectPublicKeyInfo,
                     ),
+                    self_signed=_self_signed(certificate),
                 )
                 for certificate in certificates
             )

@@ -32,6 +32,11 @@ _CRL_BLOCK = re.compile(
 )
 NOT_ONLY_LISTS = "it holds something other than revocation lists"
 ANCHORS = "the trusted certificates are not exactly those of the CA bundles"
+NO_ROOT = (
+    "it holds no self-signed CA certificate; a bundle needs the root CA, "
+    "an intermediate CA alone anchors no chain"
+)
+CA_BUNDLES = ("auth.x509.ca-bundle", "auth.trusted-proxy.ca-bundle")
 
 
 def only_revocation_lists(data: bytes) -> bool:
@@ -183,6 +188,13 @@ def check(
         except ValueError:
             wanted = "revocation list" if kind == "lists" else "certificate"
             return _unusable(key, path, f"it holds no PEM {wanted}")
+        if key in CA_BUNDLES and not any(
+            fact.self_signed for fact in parsed[key]
+        ):
+            # Without partial-chain verification only a self-signed
+            # certificate anchors a chain: a bundle of intermediates
+            # would refuse every client (verification round 3, X-03).
+            return _unusable(key, path, NO_ROOT)
     # The key is loaded from the resolved path that was checked.
     resolved = replace(settings, private_key=key_path)
     try:

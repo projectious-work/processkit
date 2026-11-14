@@ -1014,3 +1014,45 @@ def test_x_01_a_single_list_in_another_encoding_is_applied(
     )
     loop.wait(1)
     assert loop.results[0] == tls.Refused("revoked")
+
+
+@pytest.mark.req("PK-ACC-038", "PK-ACC-050")
+@pytest.mark.parametrize("authenticator", ["x509", "trusted-proxy"])
+def test_x_03_a_bundle_without_a_root_refuses_the_start(
+    tmp_path, authenticator
+) -> None:
+    """Verification round 3, X-03: without partial-chain verification
+    only a self-signed certificate anchors a chain. A bundle that
+    holds only an intermediate CA would refuse every client; the start
+    is refused with ``access.file-unusable``, naming the bundle. A
+    bundle with the root beside the intermediate starts."""
+    from processkit.server import startup
+
+    middle = identity.Authority("processkit clients CA x3", parent=CA)
+    key = {
+        "x509": "auth.x509.ca-bundle",
+        "trusted-proxy": "auth.trusted-proxy.ca-bundle",
+    }[authenticator]
+    only = tmp_path / "intermediate.pem"
+    only.write_bytes(middle.pem)
+    both = tmp_path / "root-and-intermediate.pem"
+    both.write_bytes(CA.pem + middle.pem)
+
+    def settings(bundle: Path) -> ServerSettings:
+        if authenticator == "x509":
+            return material(tmp_path, x509_bundle=str(bundle))
+        return material(
+            tmp_path,
+            authenticators=("trusted-proxy",),
+            proxy_bundle=str(bundle),
+            proxy_names=("proxy-p",),
+        )
+
+    found = _start_checks(settings(only))
+    assert isinstance(found, startup.Failure), found
+    assert found.code == "access.file-unusable"
+    assert found.evidence == {"key": key, "path": str(only)}
+    assert found.facts["reason"] == startup.NO_ROOT
+    assert READER.bundle(middle.pem)[0].self_signed is False
+    assert READER.bundle(CA.pem)[0].self_signed is True
+    assert isinstance(_start_checks(settings(both)), startup.Prepared)

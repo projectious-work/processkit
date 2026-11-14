@@ -543,11 +543,14 @@ class LeafFacts:
 class CaFacts:
     """One certificate of a CA bundle: its DER form, its subject name
     in the canonical form in which the TLS library compares names,
-    and its public key, each as bytes for comparison only."""
+    and its public key, each as bytes for comparison only; and
+    whether it is self-signed, that is, whether it can anchor a
+    chain."""
 
     der: bytes
     subject: bytes
     key: bytes
+    self_signed: bool = False
 
 
 @dataclass(frozen=True)

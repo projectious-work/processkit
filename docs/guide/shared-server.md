@@ -120,8 +120,10 @@ openssl ca -config crl.cnf -gencrl -cert client-ca.pem -keyfile client-ca.key \
 
 Rules for these files:
 
-- A CA bundle holds self-signed roots. A bundle with only an
-  intermediate trusts nothing; clients send their intermediates.
+- A CA bundle holds self-signed roots; clients send their
+  intermediates. A bundle without a self-signed certificate, for
+  example one with only an intermediate CA, would trust nothing, so
+  the start is refused with `access.file-unusable` naming the bundle.
 - **The revocation-list file must contain revocation lists only**
   (`X509 CRL` blocks). A file that also holds a CA certificate is
   refused at start, because the TLS library would trust that

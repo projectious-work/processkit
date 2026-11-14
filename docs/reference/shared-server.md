@@ -133,8 +133,11 @@ client cancels a request by closing its connection. Supported
   `auth.x509.ca-bundle`; its only subject CN is the user, every
   subject O a group. A certificate needs the extended key usage
   `clientAuth`; one without any extended key usage extension is
-  refused. Bundles hold self-signed roots; intermediates are
-  sent by the client.
+  refused. Only a self-signed certificate of a bundle anchors a
+  chain (no partial-chain verification): a bundle without one,
+  for example one that holds only an intermediate CA, is
+  refused at start (`access.file-unusable`, naming the bundle).
+  Intermediates are sent by the client.
 - `trusted-proxy`: identity headers on a connection whose
   certificate chains to `auth.trusted-proxy.ca-bundle` and whose
   only CN is in `auth.trusted-proxy.allowed-names`. The proxy
