@@ -541,18 +541,23 @@ class LeafFacts:
 
 @dataclass(frozen=True)
 class CaFacts:
-    """One certificate of a CA bundle: its DER form, its subject name,
-    and its public key, each as bytes for comparison only."""
+    """One certificate of a CA bundle: its DER form, its subject name
+    in the canonical form in which the TLS library compares names,
+    and its public key, each as bytes for comparison only; and
+    whether it is self-signed, that is, whether it can anchor a
+    chain."""
 
     der: bytes
     subject: bytes
     key: bytes
+    self_signed: bool = False
 
 
 @dataclass(frozen=True)
 class CrlFacts:
-    """One revocation list: the issuer name, the next update, and
-    whether it is a delta list (it carries a delta indicator)."""
+    """One revocation list: the issuer name (canonical form, as
+    ``CaFacts.subject``), the next update, and whether it is a delta
+    list (it carries a delta indicator)."""
 
     issuer: bytes
     next_update: float | None

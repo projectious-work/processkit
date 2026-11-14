@@ -120,8 +120,10 @@ openssl ca -config crl.cnf -gencrl -cert client-ca.pem -keyfile client-ca.key \
 
 Rules for these files:
 
-- A CA bundle holds self-signed roots. A bundle with only an
-  intermediate trusts nothing; clients send their intermediates.
+- A CA bundle holds self-signed roots; clients send their
+  intermediates. A bundle without a self-signed certificate, for
+  example one with only an intermediate CA, would trust nothing, so
+  the start is refused with `access.file-unusable` naming the bundle.
 - **The revocation-list file must contain revocation lists only**
   (`X509 CRL` blocks). A file that also holds a CA certificate is
   refused at start, because the TLS library would trust that
@@ -131,7 +133,9 @@ Rules for these files:
   list for every CA of the bundles and for every intermediate CA that
   clients send; a chain with a CA without a list is refused. A file
   with a delta list, or with more than one list for one CA, is refused
-  at start (`access.file-unusable`).
+  at start (`access.file-unusable`). Two issuer names that differ only
+  in ASCII case, string type, or runs of white space name one CA, as
+  for the TLS library.
 - The list is read at start. A new list needs a restart. Prefer
   short-lived certificates.
 
@@ -163,10 +167,19 @@ The three authenticators, and anonymous access:
 
 | Authenticator | Credential | User and groups |
 |---|---|---|
-| `oidc` | `Authorization: Bearer <JWT>` | the claims `sub` and `groups` (configurable); `exp`, `iss`, and `aud` are required; asymmetric algorithms only; keys from the issuer's discovery document |
+| `oidc` | `Authorization: Bearer <JWT>` | the claims `sub` and `groups` (configurable); `exp`, `iss`, and `aud` are required; asymmetric algorithms only; keys from the issuer's discovery document; at most 1024 distinct groups (see below) |
 | `x509` | a client certificate that chains to `auth.x509.ca-bundle` | the only subject CN; every subject O |
 | `trusted-proxy` | identity headers (`X-Remote-User`, `X-Remote-Group`) on a connection whose certificate chains to `auth.trusted-proxy.ca-bundle` and whose CN is in `auth.trusted-proxy.allowed-names` | the header values |
 | anonymous access (`auth.anonymous = true`; not an authenticator) | none | user `system:anonymous`, group `system:unauthenticated` |
+
+A principal has at most 1024 distinct groups. A token whose groups
+claim holds more, a certificate with more subject O values, or a proxy
+request with more group header lines is refused with HTTP 401
+`access.unauthenticated`; the server log record has the reason
+`invalid-token` and the cause `too-many-groups`. The contract states no
+bound; this one protects the server. If your identity provider puts
+many groups into tokens, limit the claim to the groups that Bindings
+name.
 
 Anonymous access is no entry of `auth.authenticators` and does not
 replace one. It applies to a request for which every listed

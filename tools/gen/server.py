@@ -80,7 +80,11 @@ STARTUP = (
 LOG_EVENTS = (
     ("access.decision", "info", "always written"),
     ("access.impersonation", "info", "always written (`auth can-i`)"),
-    ("access.unauthenticated", "warning", "`reason`, `status`"),
+    (
+        "access.unauthenticated",
+        "warning",
+        "`reason`, `status`; `cause` where known: `too-many-groups`",
+    ),
     (
         "access.certificate-rejected",
         "warning",
@@ -215,13 +219,22 @@ def render(release: dict, keys: dict, diagnostics: dict) -> dict[str, str]:
         "  required; keys from the issuer's discovery document, fetched\n"
         "  again for an unknown key ID at most once per 60 seconds. The\n"
         "  issuer's certificate is checked against the trust store of\n"
-        "  the TLS library (`SSL_CERT_FILE`, `SSL_CERT_DIR`).\n"
+        "  the TLS library (`SSL_CERT_FILE`, `SSL_CERT_DIR`). A token\n"
+        "  whose groups claim holds more than 1024 distinct groups is\n"
+        "  refused with 401 `access.unauthenticated`; the log record has\n"
+        "  the reason `invalid-token` and the cause `too-many-groups`.\n"
+        "  The bound protects the server (the contract states none); it\n"
+        "  applies as well to the subject O values of `x509` and to the\n"
+        "  group header lines of `trusted-proxy`.\n"
         "- `x509`: a client certificate that chains to\n"
         "  `auth.x509.ca-bundle`; its only subject CN is the user, every\n"
         "  subject O a group. A certificate needs the extended key usage\n"
         "  `clientAuth`; one without any extended key usage extension is\n"
-        "  refused. Bundles hold self-signed roots; intermediates are\n"
-        "  sent by the client.\n"
+        "  refused. Only a self-signed certificate of a bundle anchors a\n"
+        "  chain (no partial-chain verification): a bundle without one,\n"
+        "  for example one that holds only an intermediate CA, is\n"
+        "  refused at start (`access.file-unusable`, naming the bundle).\n"
+        "  Intermediates are sent by the client.\n"
         "- `trusted-proxy`: identity headers on a connection whose\n"
         "  certificate chains to `auth.trusted-proxy.ca-bundle` and whose\n"
         "  only CN is in `auth.trusted-proxy.allowed-names`. The proxy\n"
@@ -236,7 +249,9 @@ def render(release: dict, keys: dict, diagnostics: dict) -> dict[str, str]:
         "  start. It must hold exactly one full list for each CA: a file\n"
         "  with a delta list, or with more than one list for one CA, is\n"
         "  refused at start (`access.file-unusable`), because only one\n"
-        "  full list per CA is applied.\n"
+        "  full list per CA is applied. Issuer names are compared as the\n"
+        "  TLS library compares them: ASCII case, the string type, and\n"
+        "  runs of white space do not tell two names apart.\n"
         "- When one CA is in both bundles, a proxy's certificate is also\n"
         "  an `x509` credential; the server warns at start\n"
         "  (`access.proxy-bundle-shared`). Use separate CAs.\n"

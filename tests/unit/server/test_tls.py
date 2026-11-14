@@ -865,3 +865,194 @@ def test_v_06_no_library_warning_decides_or_is_printed(
         for made in recwarn.list
         if "processkit" in made.filename and "/tests/" not in made.filename
     ]
+
+
+def _start_checks(settings: ServerSettings):
+    """The start-up checks over the real file system, reader, and TLS
+    library."""
+    from processkit.adapters.fs_local import LocalFileSystem
+    from processkit.server import startup
+
+    def build(given):
+        try:
+            return tls.build_context(given)
+        except tls.TlsSetupError as failure:
+            raise startup.Unusable(
+                failure.key, failure.path, failure.reason
+            ) from None
+
+    return startup.check(
+        settings,
+        LocalFileSystem(),
+        READER,
+        build,
+        time.time(),
+        tls.HAS_VERIFIED_CHAIN,
+        tls.trusted_certificates,
+    )
+
+
+def _variant(subject, style: str):
+    """Another encoding of ``subject`` that OpenSSL takes for the same
+    name: in upper case, as PrintableString, or with extra spaces."""
+    from cryptography import x509 as crypto
+    from cryptography.x509.name import _ASN1Type
+
+    out = []
+    for attribute in subject:
+        value = attribute.value
+        if style == "upper":
+            out.append(crypto.NameAttribute(attribute.oid, value.upper()))
+        elif style == "printable":
+            out.append(
+                crypto.NameAttribute(
+                    attribute.oid, value, _type=_ASN1Type.PrintableString
+                )
+            )
+        else:
+            out.append(
+                crypto.NameAttribute(
+                    attribute.oid, "  " + value.replace(" ", "   ") + " "
+                )
+            )
+    return crypto.Name(out)
+
+
+@pytest.mark.req("PK-ACC-014", "PK-ACC-038")
+def test_x_01_names_compare_as_the_tls_library_compares_them() -> None:
+    """Verification round 3, X-01: case, string type, and white space
+    do not distinguish two names for OpenSSL, nor for the reader."""
+    from processkit.adapters.x509_leaf import canonical_name
+
+    subject = CA.subject
+    for style in ("upper", "printable", "spaces"):
+        other = _variant(subject, style)
+        assert other.public_bytes() != subject.public_bytes(), style
+        assert canonical_name(other) == canonical_name(subject), style
+    assert canonical_name(OTHER.subject) != canonical_name(subject)
+    assert canonical_name(name(("CN", "a b"))) != canonical_name(
+        name(("CN", "ab"))
+    )
+    # The facts the start-up checks compare.
+    lists = READER.revocation_lists(
+        CA.revocation_list(issuer=_variant(subject, "upper"))
+    )
+    assert lists[0].issuer == READER.bundle(CA.pem)[0].subject
+
+
+@pytest.mark.req("PK-ACC-014", "PK-ACC-038", "PK-SEC-012")
+@pytest.mark.parametrize("style", ["upper", "printable"])
+@pytest.mark.parametrize("level", ["root", "intermediate"])
+@pytest.mark.parametrize("revoking_first", [False, True])
+def test_x_01_a_second_list_of_one_ca_in_another_encoding_is_refused(
+    tmp_path, style, level, revoking_first
+) -> None:
+    """Verification round 3, X-01 (permanent negative test): beside
+    the exact list of a CA, a second list of the same CA whose issuer
+    name differs only in case or string type. OpenSSL applies one of
+    the two, so a revocation in the other one could be ignored; the
+    file is refused at start, in either order, at the root and at an
+    intermediate."""
+    from processkit.server import startup
+
+    middle = identity.Authority("processkit issuing CA x1", parent=CA)
+    leaf = middle.client("ci-bot", "ops")
+    if level == "root":
+        owner, revoked = CA, middle
+        rest = (middle.revocation_list(),)
+    else:
+        owner, revoked = middle, leaf
+        rest = (CA.revocation_list(),)
+    exact = owner.revocation_list()
+    other = owner.revocation_list(
+        revoked, issuer=_variant(owner.subject, style)
+    )
+    pair = (other, exact) if revoking_first else (exact, other)
+    path = _lists(tmp_path, f"x1-{level}-{style}", *rest, *pair)
+    found = _start_checks(material(tmp_path, revocation_list=path))
+    assert isinstance(found, startup.Failure), found
+    assert found.code == "access.file-unusable"
+    assert found.evidence == {
+        "key": "auth.x509.revocation-list",
+        "path": path,
+    }
+    assert "more than one revocation list for one CA" in (found.facts["reason"])
+
+
+@pytest.mark.req("PK-ACC-014", "PK-ACC-038", "PK-SEC-012")
+@pytest.mark.parametrize("level", ["root", "intermediate"])
+def test_x_01_a_single_list_in_another_encoding_is_applied(
+    server, tmp_path, level
+) -> None:
+    """The reading behind X-01, held against the TLS library: a single
+    list whose issuer name is the CA's in upper case is the CA's list,
+    for the start-up checks and for OpenSSL, which revokes with it."""
+    from processkit.server import startup
+
+    middle = identity.Authority("processkit issuing CA x1b", parent=CA)
+    gone = middle.client("ci-bot", "ops")
+    if level == "root":
+        lists = (
+            CA.revocation_list(middle, issuer=_variant(CA.subject, "upper")),
+            middle.revocation_list(),
+        )
+    else:
+        lists = (
+            CA.revocation_list(),
+            middle.revocation_list(
+                gone, issuer=_variant(middle.subject, "upper")
+            ),
+        )
+    path = _lists(tmp_path, f"x1b-{level}", *lists)
+    assert isinstance(
+        _start_checks(material(tmp_path, revocation_list=path)),
+        startup.Prepared,
+    )
+    loop = server(revocation_list=path)
+    assert talk(loop.port, client_context(middle.chain(gone), tmp_path))[0] is (
+        None
+    )
+    loop.wait(1)
+    assert loop.results[0] == tls.Refused("revoked")
+
+
+@pytest.mark.req("PK-ACC-038", "PK-ACC-050")
+@pytest.mark.parametrize("authenticator", ["x509", "trusted-proxy"])
+def test_x_03_a_bundle_without_a_root_refuses_the_start(
+    tmp_path, authenticator
+) -> None:
+    """Verification round 3, X-03: without partial-chain verification
+    only a self-signed certificate anchors a chain. A bundle that
+    holds only an intermediate CA would refuse every client; the start
+    is refused with ``access.file-unusable``, naming the bundle. A
+    bundle with the root beside the intermediate starts."""
+    from processkit.server import startup
+
+    middle = identity.Authority("processkit clients CA x3", parent=CA)
+    key = {
+        "x509": "auth.x509.ca-bundle",
+        "trusted-proxy": "auth.trusted-proxy.ca-bundle",
+    }[authenticator]
+    only = tmp_path / "intermediate.pem"
+    only.write_bytes(middle.pem)
+    both = tmp_path / "root-and-intermediate.pem"
+    both.write_bytes(CA.pem + middle.pem)
+
+    def settings(bundle: Path) -> ServerSettings:
+        if authenticator == "x509":
+            return material(tmp_path, x509_bundle=str(bundle))
+        return material(
+            tmp_path,
+            authenticators=("trusted-proxy",),
+            proxy_bundle=str(bundle),
+            proxy_names=("proxy-p",),
+        )
+
+    found = _start_checks(settings(only))
+    assert isinstance(found, startup.Failure), found
+    assert found.code == "access.file-unusable"
+    assert found.evidence == {"key": key, "path": str(only)}
+    assert found.facts["reason"] == startup.NO_ROOT
+    assert READER.bundle(middle.pem)[0].self_signed is False
+    assert READER.bundle(CA.pem)[0].self_signed is True
+    assert isinstance(_start_checks(settings(both)), startup.Prepared)

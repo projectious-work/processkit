@@ -849,3 +849,181 @@ tests/fakes`, and `uv lock --check`: clean.
   refused read is one the same state gives without a race. Result
   shapes are unchanged.
 - The non-racing changes are the two listed above.
+
+## 12. Corrections after PK1-P5 verification round 3
+
+**State: corrected, closure not independently verified.**
+
+Source: `verification-3-p5.md` (PK1-P5 verification round 3), findings
+X-01 to X-04, all minor, and the corrections chosen by the integration
+owner. Branch `fix/pk1-p8-r3-p5`, started at `d081a44e`. Each finding is
+one commit with its tests; every new test was run against the code
+before the change and failed there.
+
+| Finding | Commit | Result |
+|---|---|---|
+| X-02 (PK-ACC-036) | `32eff168` | bound kept, cause logged, bound documented; interim reading OD-101 |
+| X-01 (PK-ACC-014, PK-ACC-038) | `5373927e` | fixed |
+| X-03 (PK-ACC-038, PK-ACC-050) | `d8bca17c` | start refused; interim reading OD-102 |
+| X-04 (V-10 residual) | `3861a244` | fixed |
+
+The verifier's reproduction scripts were copied to a scratch directory
+and pointed at this worktree; the originals are unchanged. "Before" is
+`d081a44e`, "after" is the branch tip.
+
+### X-01: the one-list-per-CA guard missed canonically equal names
+
+Change: `adapters/x509_leaf.py` gives a bundle subject
+(`CaFacts.subject`) and a list issuer (`CrlFacts.issuer`) in the form
+in which OpenSSL compares names (`X509_NAME_cmp` over the canonical
+encoding): every value of a string type (UTF8, BMP, Universal,
+Printable, T61, IA5, Visible) as UTF-8, without leading and trailing
+ASCII white space, inner runs of it as one space, ASCII letters in
+lower case; values of other types with their type and bytes; the
+attributes of one relative name as a set. The start-up checks of
+`server/startup.py` are unchanged and now compare these forms, so a
+second list of one CA in another encoding is refused like any
+duplicate (`access.file-unusable`, "more than one revocation list for
+one CA"). Side effect, in line with OpenSSL: a single list whose
+issuer is a bundle CA's name in another encoding now counts as that
+CA's list; before, the start was refused as "no revocation list for a
+CA of a bundle". The N-06 check (one CA name with different keys in
+the two bundles) uses the same form, which is how OpenSSL looks the
+names up.
+
+Tests (`tests/unit/server/test_tls.py`, permanent negative tests under
+PK-SEC-012): `test_x_01_names_compare_as_the_tls_library_compares_them`;
+`test_x_01_a_second_list_of_one_ca_in_another_encoding_is_refused`,
+for upper case and PrintableString, root and intermediate, both list
+orders (8 cases); `test_x_01_a_single_list_in_another_encoding_is_applied`
+(root and intermediate; the real TLS library revokes with that list).
+Before the change 10 of these 11 failed; the intermediate single-list
+case passed, as expected.
+
+Reproduction `r3_canon.py`:
+
+| Case | Before (3.12/OpenSSL 3.0.16 and 3.13/OpenSSL 3.5.7) | After (3.12, 3.13, and 3.14.0b4/OpenSSL 3.0.16) |
+|---|---|---|
+| exact-clean + UPPER-revoking (I2) | 200, leaf served | start refused, `access.file-unusable` |
+| UPPER-revoking + exact-clean (I2) | revoked | start refused |
+| exact-clean + PRINT-revoking (I2) | 200, leaf served | start refused |
+| PRINT-revoking + exact-clean (I2) | revoked | start refused |
+| R exact-clean + UPPER-rev-I1 | 200, leaf served | start refused |
+| R UPPER-rev-I1 + exact-clean | revoked | start refused |
+| single list in another encoding (I2, upper and printable) | revoked | revoked (unchanged) |
+| scoped lists (reasons, CA only, user only) | untrusted | untrusted (unchanged) |
+
+### X-02: a valid token with more than 1024 groups
+
+Reading (interim, OD-101): the contract states no bound on the groups
+of a principal. `MAX_GROUPS = 1024` (`server/auth/principal.py`) stays
+as a resource bound under PK-SEC-004. The reason catalog of
+`access.unauthenticated` has no reason for it, so the reason stays
+`invalid-token` and no public code was added. The log record keeps the
+contract's level (warning) and gets the field `cause:
+too-many-groups`, as `access.certificate-rejected` carries a `cause`
+(V-07); the `fields` object of `cli@v1` `log-record.schema.json` is
+open. The HTTP response is unchanged. The same bound and cause apply
+to x509 subject O values and to proxy group header lines. Documented
+in `docs/reference/shared-server.md` (generator `tools/gen/server.py`)
+and `docs/guide/shared-server.md`.
+
+Change: `principal.TooManyGroups` (a subclass of `InvalidIdentifier`),
+`chain.Rejected.cause`, the three authenticators, and the record of
+`pipeline.py`.
+
+Tests: `test_x_02_the_group_bound_is_a_named_cause`
+(`auth/test_oidc_claims.py`), `test_x_02_the_group_bound_names_its_cause_for_x509_and_proxy`
+(`auth/test_chain.py`), `test_x_02_the_cause_of_a_rejection_is_logged_only`
+(`test_request_pipeline.py`); all three failed before.
+
+Reproduction `r3_groups.py` (and a copy that also prints level and
+cause):
+
+```text
+before: groups= 1025 status=401 reasons=['invalid-token']
+after:  groups= 1024 status=200
+        groups= 1025 status=401 [('warning', 'invalid-token', 'too-many-groups')]
+        groups= 1500 status=401 [('warning', 'invalid-token', 'too-many-groups')]
+```
+
+### X-03: a bundle with only an intermediate CA
+
+Reading (interim, OD-102): partial-chain verification stays off, so
+only a self-signed certificate of a bundle anchors a chain. A bundle
+of `auth.x509.ca-bundle` or `auth.trusted-proxy.ca-bundle` that holds
+no self-signed certificate refuses the start with the contract's code
+for an unusable configured file, `access.file-unusable` (exit 3,
+evidence key and path), reason "it holds no self-signed CA
+certificate; a bundle needs the root CA, an intermediate CA alone
+anchors no chain". A bundle with the root and an intermediate starts.
+"Self-signed" is decided as OpenSSL decides it without a signature
+check: issuer equals subject in the canonical form of X-01, and, when
+both identifiers are present, the authority key identifier names the
+certificate's own key (`CaFacts.self_signed`). Documented on both
+pages.
+
+Tests: `test_x_03_a_bundle_without_a_root_refuses_the_start`
+(`test_tls.py`, x509 and trusted-proxy); both failed before.
+`test_startup.py` marks its fake CAs as self-signed.
+
+Reproduction `r3_intbundle.py`:
+
+| Bundle | Before | After |
+|---|---|---|
+| root | started; client 200 | started; client 200 |
+| intermediate | started, no warning; client `untrusted` | start refused, `access.file-unusable`, key `auth.x509.ca-bundle` and its path |
+| intermediate + lists | started, no warning; client `untrusted` | start refused, same |
+| root + intermediate | started; client 200 | started; client 200 |
+
+### X-04: matrix rows named files that do not exist
+
+`dev-notes/cycles/PK1-P5/traceability.md`: rows PK-ACC-055,
+PK-SEC-024, and PK-SEC-025 now name the unit files that test the
+`responses`, `routes`, and `listener` modules
+(`tests/unit/server/http/test_http_rules.py`,
+`tests/unit/server/test_http11.py`) and the acceptance files that carry
+the requirement marker (`tests/acceptance/access/test_acc_transport.py`,
+and for PK-ACC-055 also `test_acc_oidc.py` and `test_acc_startup.py`).
+The verifier's grep and a check of every path-like name of the file
+find nothing missing; the other bare names (`baseline.md`, `plan.md`,
+schema and spec file names) resolve relative to the file or the
+contract.
+
+### Gates
+
+| Interpreter | Suite | Result |
+|---|---|---|
+| CPython 3.12.11, OpenSSL 3.0.16 | `pytest -q tests/unit` | 1788 passed, 1 skipped, 87 deselected |
+| CPython 3.12.11 | `pytest -q tests/acceptance/access` | 240 passed |
+| CPython 3.13.5, OpenSSL 3.5.7 | `pytest -q tests/unit` | 1789 passed, 87 deselected |
+| CPython 3.14.0b4, OpenSSL 3.0.16 | `pytest -q tests/unit` | 1787 passed, 2 failed, 87 deselected |
+
+The two failures on 3.14 are
+`tests/unit/mcp/test_stdio_process.py::test_the_sdk_client_can_use_the_server`
+(both protocol versions): pydantic of the MCP SDK cannot evaluate a
+type annotation on this beta interpreter (`_eval_type() got an
+unexpected keyword argument 'prefer_fwd_module'`). They fail the same
+way at `d081a44e`; they are unrelated to this branch. The only 3.14
+on this machine is 3.14.0b4 (section 11 ran 3.14.10), and it links
+OpenSSL 3.0.16, not 3.5; OpenSSL 3.5 was covered by 3.13.5. The 3.13
+and 3.14 runs used separate project environments
+(`UV_PROJECT_ENVIRONMENT`) so as not to replace the worktree's 3.12
+environment.
+
+`tools/generate.py --check`, `ruff check` and `ruff format --check` on
+`src tools tests/unit tests/fakes`: clean.
+
+### Proof that the contract did not move
+
+- `git diff d081a44e..HEAD` is empty for `spec/`, `.standards/`,
+  `.devcontainer/`, `tests/acceptance`, `tests/golden`,
+  `pyproject.toml`, `uv.lock`, and `src/processkit/_data`.
+- No code, category, exit code, or reason was added. X-01 and X-03 use
+  `access.file-unusable`; X-02 keeps `invalid-token` and adds a log
+  field.
+- Behaviour changes, each a refusal at start or a log field: X-01 (a
+  file refused at start, and a list in another encoding accepted as
+  OpenSSL accepts it), X-02 (`cause` field), X-03 (a bundle refused at
+  start). Under the feature freeze (A8-08), OD-101 and OD-102 ask the
+  owner to accept the two readings or move them to `access-control@v2`.

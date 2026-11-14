@@ -14,6 +14,10 @@ from dataclasses import dataclass
 from processkit.core.ports import Principal
 
 MAX_IDENTIFIER = 256
+# A resource bound, not a rule of the contract (verification round 3,
+# X-02; interim reading in the PK1-P8 implementation log, section 12):
+# a credential with more distinct groups is rejected, and the log
+# record says why.
 MAX_GROUPS = 1024
 ANONYMOUS = Principal(
     "system:anonymous", ("system:unauthenticated",), "anonymous"
@@ -23,6 +27,11 @@ ANONYMOUS = Principal(
 class InvalidIdentifier(ValueError):
     """A credential asserts a user or group outside the bounds of
     ``principal.schema.json``."""
+
+
+class TooManyGroups(InvalidIdentifier):
+    """A credential asserts more than ``MAX_GROUPS`` distinct
+    groups."""
 
 
 @dataclass(frozen=True)
@@ -57,10 +66,11 @@ def make(
     authenticator: str, user: object, groups: Iterable[object]
 ) -> Principal:
     """A principal with its groups deduplicated and sorted by code
-    point; raise ``InvalidIdentifier`` for a value out of bounds."""
+    point; raise ``InvalidIdentifier`` for a value out of bounds, and
+    ``TooManyGroups`` for more than ``MAX_GROUPS`` distinct groups."""
     members = {_checked(group) for group in groups}
     if len(members) > MAX_GROUPS:
-        raise InvalidIdentifier("groups")
+        raise TooManyGroups("groups")
     return Principal(_checked(user), tuple(sorted(members)), authenticator)
 
 

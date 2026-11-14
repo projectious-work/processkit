@@ -8,6 +8,7 @@ from processkit.server.auth import principal as principals
 from processkit.server.auth.chain import (
     INVALID_TOKEN,
     MISSING_USER,
+    TOO_MANY_GROUPS,
     Accepted,
     Outcome,
     Rejected,
@@ -34,6 +35,8 @@ def authenticator():
             made = principals.make(
                 X509, peer.common_names[0], peer.organizations
             )
+        except principals.TooManyGroups:
+            return Rejected(INVALID_TOKEN, TOO_MANY_GROUPS)
         except principals.InvalidIdentifier:
             return Rejected(INVALID_TOKEN)
         return Accepted(made)

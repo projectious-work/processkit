@@ -12,8 +12,8 @@ from processkit.server import startup
 from processkit.server.settings import ServerSettings
 
 NOW = 1794355200.0
-CA = CaFacts(b"der-a", b"name-a", b"key-a")
-OTHER = CaFacts(b"der-b", b"name-b", b"key-b")
+CA = CaFacts(b"der-a", b"name-a", b"key-a", self_signed=True)
+OTHER = CaFacts(b"der-b", b"name-b", b"key-b", self_signed=True)
 
 
 def crl(tag: bytes) -> bytes:
@@ -33,7 +33,7 @@ class Reader:
         b"ca-a": (CA,),
         b"ca-b": (OTHER,),
         b"ca-ab": (CA, OTHER),
-        b"ca-a-rekeyed": (CaFacts(b"der-c", b"name-a", b"key-c"),),
+        b"ca-a-rekeyed": (CaFacts(b"der-c", b"name-a", b"key-c", True),),
         b"cert": (CaFacts(b"leaf", b"server", b"k"),),
     }
     lists = {

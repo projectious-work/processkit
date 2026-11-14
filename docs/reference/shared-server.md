@@ -122,13 +122,22 @@ client cancels a request by closing its connection. Supported
   required; keys from the issuer's discovery document, fetched
   again for an unknown key ID at most once per 60 seconds. The
   issuer's certificate is checked against the trust store of
-  the TLS library (`SSL_CERT_FILE`, `SSL_CERT_DIR`).
+  the TLS library (`SSL_CERT_FILE`, `SSL_CERT_DIR`). A token
+  whose groups claim holds more than 1024 distinct groups is
+  refused with 401 `access.unauthenticated`; the log record has
+  the reason `invalid-token` and the cause `too-many-groups`.
+  The bound protects the server (the contract states none); it
+  applies as well to the subject O values of `x509` and to the
+  group header lines of `trusted-proxy`.
 - `x509`: a client certificate that chains to
   `auth.x509.ca-bundle`; its only subject CN is the user, every
   subject O a group. A certificate needs the extended key usage
   `clientAuth`; one without any extended key usage extension is
-  refused. Bundles hold self-signed roots; intermediates are
-  sent by the client.
+  refused. Only a self-signed certificate of a bundle anchors a
+  chain (no partial-chain verification): a bundle without one,
+  for example one that holds only an intermediate CA, is
+  refused at start (`access.file-unusable`, naming the bundle).
+  Intermediates are sent by the client.
 - `trusted-proxy`: identity headers on a connection whose
   certificate chains to `auth.trusted-proxy.ca-bundle` and whose
   only CN is in `auth.trusted-proxy.allowed-names`. The proxy
@@ -143,7 +152,9 @@ client cancels a request by closing its connection. Supported
   start. It must hold exactly one full list for each CA: a file
   with a delta list, or with more than one list for one CA, is
   refused at start (`access.file-unusable`), because only one
-  full list per CA is applied.
+  full list per CA is applied. Issuer names are compared as the
+  TLS library compares them: ASCII case, the string type, and
+  runs of white space do not tell two names apart.
 - When one CA is in both bundles, a proxy's certificate is also
   an `x509` credential; the server warns at start
   (`access.proxy-bundle-shared`). Use separate CAs.
@@ -158,7 +169,7 @@ Reasons in `access.unauthenticated` records: `no-credential`, `invalid-token`, `
 |---|---|---|
 | `access.decision` | info | always written |
 | `access.impersonation` | info | always written (`auth can-i`) |
-| `access.unauthenticated` | warning | `reason`, `status` |
+| `access.unauthenticated` | warning | `reason`, `status`; `cause` where known: `too-many-groups` |
 | `access.certificate-rejected` | warning | `reason`; `cause` where known: `revocation-list-missing`, `revocation-list-expired`, `subject-not-readable` |
 | `access.library-warning` | warning | `category` only, no text |
 | access.principal-limit, access.server-limit | warning | `principal` |

@@ -29,6 +29,7 @@ from processkit.server.auth.chain import (
     MISSING_USER,
     NOT_YET_VALID,
     REJECTED_ALGORITHM,
+    TOO_MANY_GROUPS,
     WRONG_AUDIENCE,
     WRONG_ISSUER,
     Accepted,
@@ -106,6 +107,8 @@ def check_claims(
         return Rejected(INVALID_TOKEN)
     try:
         return Accepted(principals.make(OIDC, user, groups))
+    except principals.TooManyGroups:
+        return Rejected(INVALID_TOKEN, TOO_MANY_GROUPS)
     except principals.InvalidIdentifier:
         return Rejected(INVALID_TOKEN)
 

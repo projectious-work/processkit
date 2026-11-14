@@ -12,6 +12,7 @@ from processkit.server.auth import principal as principals
 from processkit.server.auth.chain import (
     INVALID_TOKEN,
     MISSING_USER,
+    TOO_MANY_GROUPS,
     Accepted,
     Headers,
     Outcome,
@@ -67,6 +68,8 @@ def authenticator(settings: ServerSettings):
             made = principals.make(
                 PROXY, _text(users[0]), [_text(group) for group in groups]
             )
+        except principals.TooManyGroups:
+            return Rejected(INVALID_TOKEN, TOO_MANY_GROUPS)
         except (principals.InvalidIdentifier, UnicodeError):
             return Rejected(INVALID_TOKEN)
         return Accepted(made)
