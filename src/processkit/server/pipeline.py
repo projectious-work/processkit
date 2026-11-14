@@ -293,6 +293,7 @@ class Pipeline:
                 headers,
                 close=True,
                 reason=outcome.reason,
+                **({"cause": outcome.cause} if outcome.cause else {}),
             )
         principal = outcome.principal
         # 7. Limits: all checked, then all counted (baseline N-14).

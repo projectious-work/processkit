@@ -122,7 +122,13 @@ client cancels a request by closing its connection. Supported
   required; keys from the issuer's discovery document, fetched
   again for an unknown key ID at most once per 60 seconds. The
   issuer's certificate is checked against the trust store of
-  the TLS library (`SSL_CERT_FILE`, `SSL_CERT_DIR`).
+  the TLS library (`SSL_CERT_FILE`, `SSL_CERT_DIR`). A token
+  whose groups claim holds more than 1024 distinct groups is
+  refused with 401 `access.unauthenticated`; the log record has
+  the reason `invalid-token` and the cause `too-many-groups`.
+  The bound protects the server (the contract states none); it
+  applies as well to the subject O values of `x509` and to the
+  group header lines of `trusted-proxy`.
 - `x509`: a client certificate that chains to
   `auth.x509.ca-bundle`; its only subject CN is the user, every
   subject O a group. A certificate needs the extended key usage
@@ -158,7 +164,7 @@ Reasons in `access.unauthenticated` records: `no-credential`, `invalid-token`, `
 |---|---|---|
 | `access.decision` | info | always written |
 | `access.impersonation` | info | always written (`auth can-i`) |
-| `access.unauthenticated` | warning | `reason`, `status` |
+| `access.unauthenticated` | warning | `reason`, `status`; `cause` where known: `too-many-groups` |
 | `access.certificate-rejected` | warning | `reason`; `cause` where known: `revocation-list-missing`, `revocation-list-expired`, `subject-not-readable` |
 | `access.library-warning` | warning | `category` only, no text |
 | access.principal-limit, access.server-limit | warning | `principal` |

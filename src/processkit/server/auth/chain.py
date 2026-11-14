@@ -22,6 +22,10 @@ BAD_SIGNATURE = "bad-signature"
 REJECTED_ALGORITHM = "rejected-algorithm"
 MISSING_USER = "missing-user"
 UNTRUSTED_PROXY_HEADER = "untrusted-proxy-header"
+# Not a reason of the contract: the cause beside the reason
+# ``invalid-token`` when a credential exceeds the group bound
+# (verification round 3, X-02).
+TOO_MANY_GROUPS = "too-many-groups"
 REASONS = (
     NO_CREDENTIAL,
     INVALID_TOKEN,
@@ -60,7 +64,11 @@ class Accepted:
 
 @dataclass(frozen=True)
 class Rejected:
+    """``reason`` is one of ``REASONS``; ``cause``, where known, tells
+    the operator more and goes to the log record only."""
+
     reason: str
+    cause: str | None = None
 
 
 Outcome = Accepted | Rejected | None

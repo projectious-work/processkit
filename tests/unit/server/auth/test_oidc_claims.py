@@ -231,3 +231,24 @@ def test_verifier_reasons_and_the_refresh_on_an_unknown_key() -> None:
     outcome, verifier = run("Bearer t0ken", {"t0ken": "unknown-key"}, keys=keys)
     assert outcome == Rejected("bad-signature")
     assert keys.refreshes == 1 and len(verifier.seen) == 2
+
+
+@pytest.mark.req("PK-ACC-036")
+def test_x_02_the_group_bound_is_a_named_cause() -> None:
+    """Verification round 3, X-02: the groups claim is bounded at
+    ``MAX_GROUPS`` distinct groups, a resource bound that the contract
+    does not state (interim reading). A token above it is rejected with
+    the contract's reason ``invalid-token`` and the cause
+    ``too-many-groups`` for the log record."""
+    from processkit.server.auth.principal import MAX_GROUPS
+
+    assert MAX_GROUPS == 1024
+    at = [f"g{n:04d}" for n in range(MAX_GROUPS)]
+    found = check(claims(groups=at))
+    assert isinstance(found, Accepted) and len(found.principal.groups) == 1024
+    # Duplicates count once.
+    assert isinstance(check(claims(groups=at + at[:10])), Accepted)
+    over = check(claims(groups=[*at, "one-more"]))
+    assert over == Rejected("invalid-token", "too-many-groups")
+    # Every other invalid groups claim keeps the reason without a cause.
+    assert check(claims(groups=[""])) == Rejected("invalid-token")

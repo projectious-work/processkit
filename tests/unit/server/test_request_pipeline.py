@@ -436,3 +436,29 @@ def test_healthz_reads_the_state_on_every_request() -> None:
     text = json.loads(listed.body)["result"]["contents"][0]["text"]
     assert json.loads(text)["state"] == "degraded"
     assert h.auth_calls and h.limiter.active == 0
+
+
+@pytest.mark.req("PK-ACC-036", "PK-ACC-055")
+def test_x_02_the_cause_of_a_rejection_is_logged_only() -> None:
+    """Verification round 3, X-02: a credential above the group bound
+    gets the response of every rejection; the record has the reason
+    ``invalid-token`` and the cause ``too-many-groups``."""
+    h = Harness()
+    plain = h.request(token="Bearer forged")
+    h.pipeline._authenticators = (
+        lambda facts, time: Rejected("invalid-token", "too-many-groups"),
+    )
+    bounded = h.request()
+    assert (bounded.status, bounded.body) == (plain.status, plain.body)
+    assert bounded.header("WWW-Authenticate") == plain.header(
+        "WWW-Authenticate"
+    )
+    fields = [
+        record["fields"]
+        for record in h.records.records
+        if record["event"] == "access.unauthenticated"
+    ]
+    assert fields == [
+        {"status": 401, "reason": "bad-signature"},
+        {"status": 401, "reason": "invalid-token", "cause": "too-many-groups"},
+    ]

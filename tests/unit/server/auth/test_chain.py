@@ -407,3 +407,29 @@ def test_v_09_names_with_the_prefix_system_are_ordinary_names() -> None:
             "system:anonymous", ("system:unauthenticated",), "trusted-proxy"
         )
     )
+
+
+@pytest.mark.req("PK-ACC-014", "PK-ACC-039", "PK-ACC-037")
+def test_x_02_the_group_bound_names_its_cause_for_x509_and_proxy() -> None:
+    """Verification round 3, X-02: x509 subject O values and proxy
+    group header lines share the bound of the principal."""
+    limit = principals.MAX_GROUPS
+    groups = tuple(f"g{n:04d}" for n in range(limit + 1))
+    run = x509.authenticator()
+    assert run(RequestFacts(peer=peer(("ci-bot",), groups, True)), NOW) == (
+        Rejected("invalid-token", chain.TOO_MANY_GROUPS)
+    )
+    fits = run(RequestFacts(peer=peer(("ci-bot",), groups[:limit], True)), NOW)
+    assert isinstance(fits, Accepted)
+    headers = (
+        ("x-remote-user", "ci-bot"),
+        *(("x-remote-group", group) for group in groups),
+    )
+    by_proxy = proxy.authenticator(SETTINGS)(
+        proxy.strip(headers, PROXY_PEER, SETTINGS), NOW
+    )
+    assert by_proxy == Rejected("invalid-token", "too-many-groups")
+    # The chain keeps the cause of a known reason.
+    assert chain.authenticate(
+        [_fixed(by_proxy)], RequestFacts(), NOW, False
+    ) == Rejected("invalid-token", "too-many-groups")
