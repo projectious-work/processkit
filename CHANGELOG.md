@@ -174,12 +174,54 @@ line, which was another product.
   by descriptor (PK-STORE-013). As a consequence, a `processkit.toml`
   or `processkit.lock` that links to a file outside the repository is
   reported as `storage.symlink-escape` (exit 1) instead of being read,
-  and `init` with a `.gitignore` that links outside plans `create
-  .gitignore` and refuses with the same code. Checks before a read
-  still go by path (OD-99, open).
+  and `init` with a `.gitignore` that links outside refuses with the
+  same code and writes nothing. Checks before a read still go by path
+  (OD-99, open).
+- An `apply -f` input below the repository root is read by the same
+  walk from the root. An input there that links to a file outside the
+  repository is `storage.symlink-escape` and is not read: exit 1 when
+  `apply` found it in a directory, exit 2 when it is named on the
+  command line; a linked directory that leads outside is not listed.
+  Before, the dry run planned the outside file (its kind, name, and
+  digest), and `--yes` was refused with `cli.plan-stale`, exit 4.
+  Inputs outside the repository are read as before (OD-60).
+- A plan never says `create` for a path that exists. A target that
+  exists but cannot be read is refused before the plan is shown, with
+  no `plan` in the result: a link to a file outside the repository is
+  `storage.symlink-escape` (exit 1), a special file
+  `storage.special-file` (exit 1), an unreadable file `cli.io-error`
+  (exit 3). Before, `apply` over an item that links outside and `init`
+  over a `.gitignore` that links outside planned `create` and then
+  refused with `storage.symlink-escape`; an existing file that could
+  not be read was planned as `create` and replaced without the
+  confirmation and the committed-target check of a `replace`.
+- A `processkit.lock` that is a FIFO, socket, or device is
+  `storage.special-file`, category validation, exit 1 (it was
+  `cli.io-error`, exit 3). A lock that is a directory stays
+  `cli.io-error`, exit 3.
+- A command whose `processkit.toml` vanished after the root was
+  selected fails with `cli.root-not-found`, exit 3. Before, `validate`
+  and `get` could end `succeeded` with exit 0 without reading the
+  configuration (PK-CLI-008, PK-CLI-027).
 - `processkit fetch` interrupted by SIGINT or SIGTERM while Git lists
   the references of an upstream ends with `cli.interrupted`, outcome
   `cancelled`, and exit 130 or 143, as everywhere else (PK-CLI-029).
+- A SIGINT or SIGTERM that arrives before the result is written always
+  ends the run with `cli.interrupted`, outcome `cancelled`, exit 130 or
+  143, also when no step observed it: during or right after the last
+  Git process, or for a command with a plan (`fetch`, `format` with
+  nothing to format, `lock` with a current lock), which ended
+  `succeeded`, exit 0, before. `fetch` starts no cache file after the
+  signal; before, a signal as `git ls-tree` ended let it write the
+  cache. The `processkit` entry point installs its handlers before it
+  loads the CLI and keeps them until the process ends, so a signal
+  during that load or after the result was written no longer ends the
+  process by the signal without a result (PK-CLI-029).
+- The release gate `locked-digests` checks the digests of every line
+  of a hashed requirements file, and `locked-digests` and
+  `immutable-inputs` fail when a project is pinned on more than one
+  line. Before, a second line for the same project hid the digests of
+  the first (PK-SEC-011).
 
 ### Security
 

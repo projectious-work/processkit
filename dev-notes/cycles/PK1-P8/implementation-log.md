@@ -849,3 +849,314 @@ tests/fakes`, and `uv lock --check`: clean.
   refused read is one the same state gives without a race. Result
   shapes are unchanged.
 - The non-racing changes are the two listed above.
+
+## 13. Corrections after verification round 3 (PK1-P8 part)
+
+Status: **corrected, closure not independently verified.**
+
+Source: `verification-3-p8.md`, V3-01 to V3-07, and "Return to
+implementation track". Branch `fix/pk1-p8-r3-p8`, started at
+`3ff5ac74`. Section 12 (PK1-P5 corrections) is written on another
+branch; this section does not touch `server/`, authentication, or
+TLS. Each finding is one commit with its tests; each new test was run
+against the code before its commit and failed there (counts below).
+
+| Finding | Commit | Result |
+|---|---|---|
+| V3-07 (minor) | `b8df433c` | fixed |
+| V3-05 (minor) | `54d13c3d` | fixed |
+| V3-04 (minor) | `7a38d090` | fixed |
+| V3-02 (minor) | `bd0e4860` | fixed |
+| V3-01 (minor) | `7e5c0f6a` | fixed for `apply -f`; `validate -f` was not affected (below) |
+| V3-06 (minor) | `dca38f18`, `f662269e` | fixed; a signal during the start of the interpreter remains (FU-03) |
+| V3-03 (records) | the commit of this section | CHANGELOG, release notes, troubleshooting |
+
+Scratch: scripts and logs in
+`/tmp/claude-1000/-workspace/14787579-6889-4ce9-b1f4-35e1fe11af39/scratchpad/r3fix2-scratch/`
+(`$R` below): copies of the verifier's `sweep.py`, `atmap.py`,
+`od100b.py`, `gate.py`, and of the fixtures `tpl`, `fetch`, and
+`sigrepo`, repointed to this worktree; new `static.py` (the non-racing
+cases), `sigcases.py` (the V3-06 cases, the verifier's drivers
+were not kept), and `sweeptime.py` (an instrumented random-delay
+sweep). "Before" is `git archive 3ff5ac74 src` in `$R/pre/src`.
+Interpreters: CPython 3.12.11, 3.13.5, and 3.14.10 (the final build in
+`scratchpad/p8b/py`), each in its own environment.
+
+### V3-07: `locked-digests` and a duplicated pin
+
+Change (`tools/release/gates.py`): `requirement_lines` returns every
+pinned line in order; `locked-digests` checks the digests of every
+line, and `locked-digests` and `immutable-inputs` fail with "NAME is
+pinned on more than one line". `parse_requirements` keeps its shape
+(last line wins) for the build's other callers.
+
+Tests: `test_release_gates.py` `test_v307_*` (both files; a first line
+with a false digest, with the digest of another version, and with the
+real digest): 7 failed before, pass after.
+
+Reproduction, the verifier's `gate.py` against the real index
+(`$R/v307-gate.log`, `$R/v307-gate-after.log`):
+
+| Change | Before | After |
+|---|---|---|
+| none | pass (459 locked files, 635 requirement digests) | pass (same counts) |
+| round 2, other project, other version | fail | fail (same messages) |
+| duplicate, first line false digest | **pass** | fail: duplicate, and "sha256 000…0 is a digest of no file of hatchling version 1.33.0" |
+| duplicate, first line `hatchling==1.27.0` with its real digest | **pass** | fail: duplicate |
+| duplicate, first 1.33.0 line with the 1.27.0 digest | **pass** | fail: duplicate and the false digest |
+
+### V3-05: `processkit.toml` vanishing after root selection
+
+Change (`core/operations/context.py` `read_project`): when the
+selected root's `processkit.toml` is gone, every command but `init`
+reports `cli.root-not-found` for the root (category environment,
+exit 3). That is the catalog code of the same state before
+selection, and the code the serving probe already used for it. No
+code was added.
+
+Tests: `tests/unit/cli/test_storage_outcomes.py`
+`test_v305_*` (`validate`, `get`, `config view`): 3 failed before.
+
+Reproduction, the verifier's deterministic map (`atmap.py tpl
+toml-validate|toml gone none`, `$R/v305-atmap-*.log`), identical on
+3.12, 3.13, and 3.14:
+
+| Removal before call | Before | After |
+|---|---|---|
+| 1–315 | `cli.root-not-found`, exit 3 | same |
+| 316–328 | **exit 0, `succeeded`, no diagnostic** | `cli.root-not-found`, exit 3 |
+| 329–331 | `cli.io-error`, exit 3 | same |
+| 332– | exit 0 (configuration already read) | same |
+
+Real processes (`od100b.py`, mode `rename`, 200 runs per interpreter,
+`$R/od100-after-*.log`): 0 runs with exit 0 of 600 (the verifier had
+35, 40, and 37 with exit 0 in this mode). Outcomes: `cli.root-not-found`
+or `cli.io-error` (exit 3) and `cli.config-version-unsupported`
+(exit 1, the fixture's steady state), with or without
+`cli.root-normalized`.
+
+### V3-04: a `processkit.lock` that is a FIFO
+
+Change: `read_lock` (`core/inheritance/service.py`) maps
+`NotRegularFile` to `storage.special-file`. The local adapter raises
+`NotRegularFile` with `EISDIR` for a directory, which is no special
+file under `paths.rejected` and stays `cli.io-error`.
+
+Tests: `test_v304_a_lock_that_is_no_regular_file` (FIFO: failed
+before; directory: control).
+
+Reproduction (`static.py`, 10 runs per case and interpreter,
+`$R/static.log`): FIFO lock, `get std a`: before `cli.io-error`,
+exit 3 (10 of 10); after `storage.special-file`, category validation,
+exit 1 (30 of 30). Unchanged: lock is a directory `cli.io-error`,
+exit 3; mode 000 `cli.io-error`, exit 3; link out
+`storage.symlink-escape`, exit 1.
+
+### V3-02: no `create` for a path that exists
+
+Change:
+
+- `build_plan` (`core/writes/plan.py`): a target that exists (`lstat`)
+  but whose digest cannot be read by the walk from the root is not a
+  change; it is listed in `Plan.blocked`.
+- `execute` (`core/writes/pipeline.py`) refuses a blocked plan before
+  it is presented: `blocked_targets` gives `storage.symlink-escape`
+  for a link on the path (the write-side check), `storage.special-file`
+  for a special file, `cli.io-error` for any other unreadable file.
+- `result` (`core/operations/common.py`) omits the plan of a blocked
+  plan and, when the pipeline did not run, adds the same diagnostics.
+
+The verifier offered a `replace` without the outside digest or a
+refusal before the plan is shown; the refusal was implemented. It
+also closes a case the report did not name: an existing file that
+cannot be read (mode 000) was planned as `create` and replaced
+without confirmation and without the committed-target check (seen
+with `$R/pre/src`: `apply --yes` replaced it, outcome `succeeded`).
+
+Tests: `test_v302_*` (`apply` over an item that links out, `init`
+over a `.gitignore` that links out, both `--dry-run` and `--yes`; an
+unreadable target): 3 failed before.
+
+Reproduction (`static.py`): `init --dry-run` with `.gitignore` linked
+out: before plan `create .gitignore`, `create processkit.toml`, then
+`storage.symlink-escape`, exit 1; after `storage.symlink-escape`,
+exit 1, no plan (30 of 30). `apply -f DIR --dry-run` over
+`context/standards/a.json` linked out: before plan `create
+context/standards/a.json`, then the same code; after the code, exit
+1, no plan (30 of 30).
+
+### V3-01: `apply -f` inputs inside the repository
+
+Change (`core/operations/apply.py` `_collect`): an input below the
+root is read with `root=` (the walk). `LinkRefused` is
+`storage.symlink-escape`: category validation when `apply` found the
+file in a directory, usage when it is named on the command line
+(`paths.category`). A directory below the root whose real path leaves
+it is reported the same way and not listed; other directories below
+the root are listed by the walk over their real path. Inputs outside
+the repository are read by their path (OD-60).
+
+`validate -f` was not affected: it selects items of the snapshot,
+which the loader reads by the walk. `validate -f inbox/bad.json` (not
+in a declared location) is `storage.undeclared-path`, before and
+after; a declared file that links out is `storage.symlink-escape`,
+before and after. The report's `security.malformed-input` for
+`inbox/bad.json` is what `apply -f inbox/bad.json` gave before
+(reproduced, 10 of 10); after it is `storage.symlink-escape`, exit 2.
+
+Tests: `test_v301_*` (dry run and `--yes` over a directory; a named
+file and a linked directory; inside and outside inputs still apply;
+structural: every read and listing of an input below the root names
+the root): 4 failed before.
+
+Reproduction (`static.py`, the verifier's fixture): `apply -f inbox
+--dry-run`: before `succeeded`, plan `create
+context/standards/leak.json` (10 of 10); after `storage.symlink-escape`,
+exit 1, no plan, outside digest and name absent (30 of 30). `--yes`:
+before `cli.plan-stale`, exit 4; after `storage.symlink-escape`, exit
+1; nothing written in either.
+
+### V3-06: signals no step observed
+
+Change:
+
+- `cli/main.py`: `_settle` turns a pending signal into
+  `cli.interrupted` (outcome `cancelled`, exit 130 or 143) for every
+  result, immediately before it is emitted, also for a result with a
+  plan or with changes (the changes stay) and for the early usage
+  failures. A result that already has a `cancelled` diagnostic keeps
+  it.
+- `core/operations/fetch.py`: the interrupt is checked before every
+  cache write: cleaning, staging, each staged blob, sealing (the
+  staged files are discarded), dropping, and storing a resolution.
+- `core/writes/pipeline.py`: checked before the plan's directories are
+  created.
+- `__main__.py`: the entry point installs the handlers before it
+  imports the CLI. After the result, it sets both signals to
+  `SIG_IGN`: during shutdown CPython (`_PySignal_Fini`) puts back
+  the default action of every signal with a Python handler, but not
+  of an ignored one. Before, the handlers were restored when `main`
+  returned. A signal that arrived after that point, or while the
+  interpreter shut down, ended the process by the signal (-15 or -2)
+  after it had written a `succeeded` result. In-process callers of
+  `cli.main.main` keep the install-and-restore behaviour.
+
+Tests:
+
+- `tests/unit/operations/test_fetch.py`
+  `test_v306_a_signal_that_git_did_not_see_stops_the_cache_writes`
+  (listed, streamed, exported).
+- `tests/unit/cli/test_real_signals.py`
+  `test_v306_a_signal_at_the_last_git_call_is_the_outcome` (real
+  SIGINT and SIGTERM from inside `GitCli.status`: `format`, `lock`,
+  `fetch`, and `validate` as control).
+- `test_v306_no_run_ends_by_the_signal_without_a_result` (a signal
+  during the CLI import, and one at `atexit` with the check that both
+  signals are ignored after `main`).
+
+Before `dca38f18`, 11 of these failed. Before `f662269e`, the two
+`after` cases failed.
+
+`test_an_interrupt_keeps_what_was_verified` counted interrupt checks
+(`after=2`). It now raises the signal once the first commit is
+sealed, which is the intent it states, because the commit added
+checks.
+
+Reproduction (`sigcases.py`; Git wrappers `fetch/bin`, which sleeps
+3 s on `status`, and `fetch/bin2`, which signals processkit after a
+Git step; SIGINT and SIGTERM alternate):
+
+| Case | Before, 3.13 (10 runs) | After: violations, 3.12 / 3.13 / 3.14 (30 runs each) |
+|---|---|---|
+| signal as `git ls-tree` ends, no lock | 10 of 10 `succeeded`, exit 0, 5 cache files after the signal | 0 / 0 / 0: `cancelled`, 130/143, no cache file |
+| same, with lock | 10 of 10 as above | 0 / 0 / 0 |
+| signal while `status` (last call) ends, 0.3 s | 10 of 10 `succeeded` | 0 / 0 / 0 (cache written before the signal) |
+| `fetch`, signal during the slow `status` | 10 of 10 `succeeded` | 0 / 0 / 0 |
+| `fetch` with lock, same | 10 of 10 `succeeded` | 0 / 0 / 0 |
+| `format --yes`, nothing to format | 10 of 10 `succeeded` | 0 / 0 / 0 |
+| `lock --yes`, lock current | 10 of 10 `succeeded` | 0 / 0 / 0 |
+| `validate` (control) | 0 of 10 | 0 / 0 / 0 |
+
+Logs: `$R/sig-before-3.13.log`, `$R/sig-after-3.1*.log`.
+
+Random delays. The verifier's sweep (`sweep:nolock|lock`, 60 runs each
+per interpreter at `f662269e`, `$R/sig-sweep-final-*.log`) counts a
+run as a violation when the signal was sent while the process was
+alive. It cannot tell a signal before the result from one after it.
+`sweeptime.py` records in the child (by an import hook, so that the
+time before the handlers exist is not lengthened) when the handler
+ran, when the result was emitted, and when the signals were ignored.
+100 runs per mode and interpreter (`$R/sweeptime-*.log`):
+
+| Interpreter | Runs | `cancelled` | Signal before the result, dropped | Signal after the result (exit 0, `succeeded`) | Before the handlers exist (exit -15, -2, or 1, no output) | Not sent |
+|---|---|---|---|---|---|---|
+| 3.12.11 | 200 | 132 | **0** | 7 | 22 | 39 |
+| 3.13.5 | 200 | 144 | **0** | 13 | 13 | 30 |
+| 3.14.10 | 200 | 156 | **0** | 11 | 6 | 27 |
+
+What remains is a signal during the start of the interpreter: the
+handlers cannot exist before `processkit.__main__` runs. This is the
+documented FU-03/OD-87 window (`docs/reference/exit-codes.md`). In the
+uninstrumented sweep these runs had delays of 0 to 27 ms, where the
+verifier's had up to 220 ms (the CLI import is now covered). Before
+`f662269e` the sweep also had runs that wrote `succeeded` and then
+ended by the signal (3.14: exit -15 and -2). After it, none did in
+360 runs.
+
+### V3-03: records
+
+`CHANGELOG.md` (Fixed), `release-notes/v1.0.0-beta.1.md` (Security,
+the changed outcomes), and `docs/guide/troubleshooting.md` now state
+the outcomes observed after these corrections:
+
+- `apply` over an item that links outside;
+- `init` over a linked `.gitignore` (refused, no plan, where before
+  `create .gitignore`);
+- `apply -f` of an input in the repository that links out (exit 1 or
+  2);
+- the FIFO lock (`storage.special-file`, exit 1; the earlier exit 5
+  and exit 3) and the directory lock (exit 3);
+- the unreadable target;
+- the vanished configuration;
+- the signals;
+- the duplicate pin.
+
+The lock sentence now gives the code and the exit: a linked lock is
+`storage.symlink-escape`, validation, exit 1; an unreadable lock is
+`cli.io-error`, environment, exit 3; only the "lock is broken" state
+is the same.
+
+Not changed: the matrix rows, `baseline.md`, and
+`PK1-P8-beta-conformance.md` (the integration owner's records after a
+verification).
+
+### Gates
+
+All at `f662269e` (the code of this section; this commit changes only
+records), each interpreter in its own environment:
+
+| Run | Result |
+|---|---|
+| `pytest -q tests/unit`, CPython 3.12.11 | 1807 passed, 1 skipped, 87 deselected |
+| `pytest -q tests/unit`, CPython 3.13.5 | 1808 passed, 87 deselected |
+| `pytest -q tests/unit`, CPython 3.14.10 | 1808 passed, 87 deselected |
+| `pytest -q tests/acceptance`, CPython 3.12.11 | 1827 passed (30 min, under load) |
+| `tools/generate.py --check` | clean |
+| `ruff check` and `ruff format --check` (`src tools tests/unit tests/fakes`) | clean |
+| `uv lock --check` | clean |
+
+The unit counts are 35 above section 11 (the new tests). The slow
+tests (`-m slow`) were not run again.
+
+### Proof that the contract did not move
+
+- `git diff 3ff5ac74..HEAD` is empty for `spec/`, `.standards/`,
+  `.devcontainer/`, `tests/acceptance`, `tests/golden`,
+  `src/processkit/_data`, `docs/reference`, `pyproject.toml`, and
+  `uv.lock`.
+- No diagnostic code, category, or exit code was added. Every new
+  outcome is a catalog code with its catalog category:
+  `storage.symlink-escape`, `storage.special-file`, `cli.io-error`,
+  `cli.root-not-found`, `cli.plan-stale`, `cli.interrupted`.
+- Result shapes are unchanged. A refused plan omits the optional
+  `plan` member, as a result without a plan always did.
