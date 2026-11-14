@@ -45,7 +45,9 @@ the text only.
 | `cli.config-forbidden-key` (exit 1) | a limit or another operator key in `processkit.toml` | move the key to the operator file (`--config`) |
 | `cli.config-invalid-value` (exit 1) | a value outside its range, for example `briefing.budget-bytes` below 4096 | see [configuration.md](../reference/configuration.md) |
 | `storage.symlink-escape` at `processkit.toml` or `processkit.lock` (exit 1, every command) | the file is a symbolic link to a file outside the repository; processkit does not read it. A link to a file inside the repository is read | replace the link with the file itself, or link to a file inside the repository, and commit |
-| `storage.symlink-escape` at `.gitignore` from `init` (exit 1; the plan shows `create .gitignore`) | `.gitignore` is a symbolic link to a file outside the repository; `init` neither reads nor writes through it, and writes nothing | replace the link with a regular file, then run `init` again |
+| `storage.symlink-escape` at `.gitignore` from `init` (exit 1; no plan is shown) | `.gitignore` is a symbolic link to a file outside the repository; `init` neither reads nor writes through it, and writes nothing | replace the link with a regular file, then run `init` again |
+| `storage.special-file` at `processkit.lock` (exit 1) | the lock is a FIFO, socket, or device. A lock that is a directory or cannot be read is `cli.io-error` (exit 3) | replace it with the committed `processkit.lock`, or run `processkit lock` |
+| `cli.root-not-found` (exit 3) right after a checkout | `processkit.toml` disappeared while the command started, for example during a concurrent checkout | run the command again when the checkout is done |
 
 ## Writing commands
 
@@ -54,6 +56,8 @@ the text only.
 | `cli.confirmation-required` (exit 4) | the plan replaces or deletes a file (or the command is `init` or `migrate`) and the run is not interactive | review the plan, then add `--yes` |
 | `storage.target-not-committed` (exit 4) | a file that the plan replaces or deletes has uncommitted changes or is untracked | commit or stash, then repeat. In a client dry run this is a warning |
 | `cli.plan-stale` | a file changed between the plan and the write | repeat the command |
+| `storage.symlink-escape` from `apply` or another writing command (exit 1; no plan is shown) | a target of the plan is a symbolic link to a file outside the repository. processkit never writes through a link, and it plans no `create` for a path that exists | replace the link with a regular file and commit |
+| `storage.symlink-escape` at an `apply -f` input (exit 1; exit 2 when the file is named on the command line) | an input inside the repository is a symbolic link, or lies below one, that leads outside the repository; it is not read | copy the file into the repository, or pass its outside path to `-f` |
 | `content-kinds.no-template` (exit 2) | `create` for Role, Container, Binding, Document, or OntologyExtension | write the file by hand ([Authoring](authoring.md#roles-containers-and-bindings-by-hand)) |
 | `ontology.unknown-namespace` (exit 1) | `-n NAME` or `metadata.namespace` names a Container that does not exist | create the Container first |
 

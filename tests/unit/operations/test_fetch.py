@@ -3,6 +3,7 @@ PK-CLI-052; journeys 1, 6, 11; baseline N-05 to N-08; review F-01)."""
 
 from __future__ import annotations
 
+import contextlib
 import json
 
 import pytest
@@ -40,6 +41,10 @@ def run(project: Project, dry_run: str = "none", ctx=None):
         )
         assert not errors, errors
     return done
+
+
+def fetcher_calls(project: Project) -> list[tuple[str, ...]]:
+    return [call for call in project.fetcher.calls if call[0] == "export"]
 
 
 def codes(done) -> list[str]:
@@ -338,7 +343,15 @@ def test_the_dry_run_modes() -> None:
 def test_an_interrupt_keeps_what_was_verified() -> None:
     project, base, middle = unfetched()
     ctx = make_context(project.fs)
-    ctx.interrupt = FakeInterrupt(signal=2, after=2)
+    ctx.interrupt = FakeInterrupt()
+    writes = project.cache.writes
+
+    def after_the_first_commit() -> int | None:
+        # The signal arrives once the first commit is stored (counted
+        # by checks before V3-06, which added checks before each write).
+        return 2 if any(kind == "seal" for kind, _ in writes) else None
+
+    ctx.interrupt.requested = after_the_first_commit
     done = run(project, ctx=ctx)
     assert codes(done) == ["cli.interrupted"] and done.signal == 2
     assert done.data is None
@@ -437,3 +450,52 @@ def test_v202_an_interrupt_inside_git_is_the_outcome(step: str) -> None:
     }
     assert exit_code(done.diagnostics) == 130  # the CLI uses the signal
     assert all(not staged.open for staged in project.cache.staged)
+
+
+@pytest.mark.req("PK-CLI-029", "PK-INH-039")
+@pytest.mark.parametrize("moment", ["listed", "streamed", "exported"])
+def test_v306_a_signal_that_git_did_not_see_stops_the_cache_writes(
+    moment: str,
+) -> None:
+    """PK1-P8 verification round 3, V3-06: the signal arrives as
+    ``git ls-tree`` ends (``listed``: before the first blob is read),
+    between two blobs (``streamed``), or after the last one
+    (``exported``). Git itself ended normally, so no step reported a
+    failure; before, the cache was written and the run succeeded. Now
+    no cache file is started after the signal: nothing is sealed, the
+    staged files are discarded, and the run ends ``cancelled``."""
+    project, base, middle = unfetched()
+    ctx = make_context(project.fs)
+    ctx.interrupt = FakeInterrupt()
+    fetcher = project.fetcher
+    real = fetcher.export
+
+    @contextlib.contextmanager
+    def export(source, commit):
+        with real(source, commit) as entries:
+
+            def chunks():
+                for number, entry in enumerate(entries):
+                    if moment == "streamed" and number == 1:
+                        ctx.interrupt.signal = 2
+                    yield entry
+                if moment == "exported":
+                    ctx.interrupt.signal = 2
+
+            if moment == "listed":
+                ctx.interrupt.signal = 2
+            yield chunks()
+
+    fetcher.export = export
+    done = run(project, ctx=ctx)
+    assert done.signal == 2 and done.data is None
+    assert codes(done) == ["cli.interrupted"]
+    assert exit_code(done.diagnostics) == 130
+    writes = project.cache.writes
+    assert not [w for w in writes if w[0] in ("seal", "resolution")], writes
+    added = len([w for w in writes if w[0] == "add"])
+    # Blobs staged before the signal; none after it.
+    assert added == {"listed": 0, "streamed": 1}.get(moment, added), writes
+    assert writes[-1][0] == "discard", writes
+    assert all(not staged.open for staged in project.cache.staged)
+    assert len(fetcher_calls(project)) == 1

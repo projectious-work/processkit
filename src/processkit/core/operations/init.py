@@ -36,8 +36,8 @@ def run(ctx: Context, request: InitRequest) -> OperationResult:
         try:
             existing = ctx.fs.read_bytes(ignore_path, READ_LIMIT, root=ctx.root)
         except OSError:
-            # Gone, a link out of the root, or no file: planned as new;
-            # the write path refuses a link in its place.
+            # A link out of the root or no regular file: the plan
+            # refuses it (V3-02); gone since: planned as new.
             existing = None
     plan = build_plan(
         ctx.fs,
