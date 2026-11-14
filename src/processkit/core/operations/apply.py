@@ -19,7 +19,7 @@ from processkit.core.operations.planned import (
     write,
 )
 from processkit.core.operations.repository import make_loader, open_snapshot
-from processkit.core.ports import DIRECTORY, FILE
+from processkit.core.ports import DIRECTORY, FILE, LinkRefused
 from processkit.core.repository.itemset import DRAFT_FILE, Snapshot
 from processkit.core.repository.loader import SKILL_JSON, SKILL_MD
 from processkit.core.text.encoding import TextError, decode_text
@@ -47,16 +47,48 @@ class _Source:
 
 
 def _collect(ctx: Context, request: ApplyRequest):
-    """Read every input document; inputs may lie outside the repository."""
+    """Read every input document; inputs may lie outside the repository.
+
+    An input below the repository root is a repository file: it is read
+    by the walk from the root, and a link on its path that leaves the
+    root is ``storage.symlink-escape`` and is not read (PK-STORE-013,
+    ``paths.category``; PK1-P8 verification round 3, V3-01). Inputs
+    outside the repository are read by their path (OD-60).
+    """
     fs = ctx.fs
+    root = ctx.root
     limit = ctx.settings.limits.file_bytes
     sources: list[_Source] = []
     problems: list[Diagnostic] = []
     bound: dict[str, str | None] = {}
 
-    def read(path: str, label: str) -> bytes | None:
+    def inside(path: str) -> bool:
+        return root is not None and paths.is_inside(path, root)
+
+    def escape(label: str, given: bool) -> None:
+        problems.append(
+            ctx.catalog.make(
+                "storage.symlink-escape",
+                file=label,
+                path=label,
+                reason="its target is outside its root",
+                category="usage" if given else None,
+            )
+        )
+
+    def leaves(path: str) -> bool:
+        """A directory below the root that a link takes out of it."""
+        if root is None or not inside(path):
+            return False
+        return not paths.is_inside(fs.real_path(path), root)
+
+    def read(path: str, label: str, given: bool = False) -> bytes | None:
         try:
-            data = fs.read_bytes(path, limit)
+            within = root if inside(path) else None
+            data = fs.read_bytes(path, limit, root=within)
+        except LinkRefused:
+            escape(label, given)
+            return None
         except OSError as error:
             problems.append(
                 ctx.catalog.make(
@@ -75,17 +107,17 @@ def _collect(ctx: Context, request: ApplyRequest):
                 )
             )
             return None
-        inside = paths.relative_to(path, ctx.root or "/")
-        bound[inside if inside and ctx.root else path] = sha256_digest(data)
+        relative = paths.relative_to(path, root or "/")
+        bound[relative if relative and root else path] = sha256_digest(data)
         return data
 
-    def add_file(path: str, label: str) -> None:
+    def add_file(path: str, label: str, given: bool = False) -> None:
         name = path.rsplit("/", 1)[-1]
         beside = paths.parent(path)
         in_skill = fs.lstat(f"{beside}/{SKILL_JSON}") is not None
         if in_skill and name != SKILL_JSON:
             return
-        data = read(path, label)
+        data = read(path, label, given)
         if data is None:
             return
         companion = None
@@ -96,8 +128,28 @@ def _collect(ctx: Context, request: ApplyRequest):
             return
         sources.append(_Source(label, data, markdown, companion))
 
-    def walk(directory: str, label: str) -> None:
-        for name in fs.list_dir(directory):
+    def walk(directory: str, label: str, given: bool = False) -> None:
+        if leaves(directory):
+            # Not listed: the names of an outside directory are not
+            # disclosed either.
+            escape(label, given)
+            return
+        if inside(directory):
+            # Listed by the walk from the root over its real location,
+            # so a link swapped in after the check is not followed.
+            assert root is not None
+            try:
+                names = fs.list_dir(fs.real_path(directory), root=root)
+            except OSError as error:
+                problems.append(
+                    ctx.catalog.make(
+                        "cli.io-error", path=label, reason=type(error).__name__
+                    )
+                )
+                return
+        else:
+            names = fs.list_dir(directory)
+        for name in names:
             path, shown = f"{directory}/{name}", f"{label}/{name}"
             found = fs.stat(path)
             if found is None:
@@ -115,9 +167,9 @@ def _collect(ctx: Context, request: ApplyRequest):
                 ctx.catalog.make("cli.io-error", path=given, reason="missing")
             )
         elif found.kind == DIRECTORY:
-            walk(path, given.rstrip("/"))
+            walk(path, given.rstrip("/"), True)
         elif found.kind == FILE:
-            add_file(path, given)
+            add_file(path, given, True)
         else:
             problems.append(
                 ctx.catalog.make(

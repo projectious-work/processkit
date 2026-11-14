@@ -15,6 +15,7 @@ from fakes import repos
 from fakes.context import services
 from fakes.gitrepo import git
 from processkit.cli.main import main
+from processkit.core.kernel.digest import sha256_digest
 
 S = services()
 B = "https://schemas.projectious.work/processkit/v1/"
@@ -65,6 +66,124 @@ def outside_standard(path: Path, name: str) -> str:
     text = repos.dumps(document)
     path.write_text(text, encoding="utf-8")
     return text
+
+
+# -- V3-01: apply -f inputs below the root ------------------------------
+
+
+@pytest.mark.req("PK-STORE-013", "PK-SEC-001")
+@pytest.mark.parametrize("flag", ["--dry-run", "--yes"])
+def test_v301_an_input_in_the_repository_that_links_out_is_not_read(
+    git_env: Path, flag: str
+) -> None:
+    """Before, the input was read through the link: the dry run planned
+    ``create context/standards/leak.json`` with the outside file's
+    digest, and ``--yes`` was refused as ``cli.plan-stale``."""
+    root = git_env / "work"
+    project(root)
+    text = outside_standard(git_env / "leak.json", "leak")
+    (root / "inbox").mkdir()
+    (root / "inbox/leak.json").symlink_to(git_env / "leak.json")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "inbox")
+    code, document = run("apply", "-f", "inbox", flag, cwd=root)
+    assert codes(document) == ["storage.symlink-escape"]
+    assert document["diagnostics"][0]["category"] == "validation"
+    assert document["diagnostics"][0]["file"] == "inbox/leak.json"
+    assert code == 1
+    shown = json.dumps(document)
+    assert "plan" not in document or document["plan"]["changes"] == []
+    assert "context/standards/leak.json" not in shown
+    assert sha256_digest(text.encode()).split(":")[-1] not in shown
+    assert not (root / "context/standards/leak.json").exists()
+
+
+@pytest.mark.req("PK-STORE-013")
+def test_v301_a_named_input_or_directory_that_links_out(git_env: Path) -> None:
+    """An input named on the command line is a usage error; a linked
+    directory below the root is not listed."""
+    root = git_env / "work"
+    project(root)
+    outside_standard(git_env / "leak.json", "leak")
+    away = git_env / "away"
+    away.mkdir()
+    outside_standard(away / "hidden-name.json", "hidden")
+    (root / "inbox").mkdir()
+    (root / "inbox/leak.json").symlink_to(git_env / "leak.json")
+    (root / "inbox/away").symlink_to(away)
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "inbox")
+    code, document = run(
+        "apply", "-f", "inbox/leak.json", "--dry-run", cwd=root
+    )
+    assert codes(document) == ["storage.symlink-escape"]
+    assert document["diagnostics"][0]["category"] == "usage" and code == 2
+    code, document = run("apply", "-f", "inbox/away", "--dry-run", cwd=root)
+    assert codes(document) == ["storage.symlink-escape"] and code == 2
+    assert "hidden" not in json.dumps(document)
+    (root / "inbox/leak.json").unlink()
+    code, document = run("apply", "-f", "inbox", "--dry-run", cwd=root)
+    assert codes(document) == ["storage.symlink-escape"] and code == 1
+    assert document["diagnostics"][0]["file"] == "inbox/away"
+    assert "hidden" not in json.dumps(document)
+
+
+@pytest.mark.req("PK-STORE-013", "PK-CLI-053")
+def test_v301_inputs_inside_and_outside_the_root_still_apply(
+    git_env: Path,
+) -> None:
+    """A link to a file inside the root is read (``paths.allowed``), and
+    an input outside the repository is read by its path (OD-60)."""
+    root = git_env / "work"
+    project(root)
+    (root / "drafts").mkdir()
+    (root / "drafts/b.json").write_text(
+        repos.dumps(repos.standard("b")), encoding="utf-8"
+    )
+    (root / "inbox").mkdir()
+    (root / "inbox/b.json").symlink_to("../drafts/b.json")
+    elsewhere = git_env / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "c.json").write_text(
+        repos.dumps(repos.standard("c")), encoding="utf-8"
+    )
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "inbox")
+    code, document = run(
+        "apply", "-f", "inbox", "-f", str(elsewhere), "--yes", cwd=root
+    )
+    assert code == 0, document
+    planned = sorted(c["path"] for c in document["changes"])
+    assert planned == ["context/standards/b.json", "context/standards/c.json"]
+
+
+@pytest.mark.req("PK-STORE-013")
+def test_v301_apply_reads_inputs_in_the_repository_by_the_walk(
+    git_env: Path, monkeypatch
+) -> None:
+    """Structural: every read and listing of an ``apply -f`` input
+    below the root names the root."""
+    from processkit.adapters.fs_local import LocalFileSystem
+
+    root = git_env / "work"
+    project(root)
+    (root / "inbox/sub").mkdir(parents=True)
+    (root / "inbox/sub/b.json").write_text(
+        repos.dumps(repos.standard("b")), encoding="utf-8"
+    )
+    unrooted: list[str] = []
+    for name in ("read_bytes", "read_regular", "list_dir"):
+        real = getattr(LocalFileSystem, name)
+
+        def spy(self, path, *args, _real=real, _name=name, **kwargs):
+            if path.startswith(f"{root}/") and kwargs.get("root") is None:
+                unrooted.append(f"{_name} {path}")
+            return _real(self, path, *args, **kwargs)
+
+        monkeypatch.setattr(LocalFileSystem, name, spy)
+    code, document = run("apply", "-f", "inbox", "--dry-run", cwd=root)
+    assert code == 0, document
+    assert unrooted == []
 
 
 # -- V3-02: no create for a path that exists ----------------------------
