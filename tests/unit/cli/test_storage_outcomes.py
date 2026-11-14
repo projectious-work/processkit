@@ -67,6 +67,75 @@ def outside_standard(path: Path, name: str) -> str:
     return text
 
 
+# -- V3-02: no create for a path that exists ----------------------------
+
+
+@pytest.mark.req("PK-STORE-013", "PK-STORE-056")
+def test_v302_apply_over_an_item_that_links_out(git_env: Path) -> None:
+    """Before, the plan said ``create context/standards/a.json`` for
+    the existing link (and earlier ``replace`` with the outside
+    digest). Now the plan is refused before it is shown."""
+    root = git_env / "work"
+    project(root)
+    target = root / "context/standards/a.json"
+    target.unlink()
+    outside_standard(git_env / "a.json", "a")
+    target.symlink_to(git_env / "a.json")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "link")
+    drafts = git_env / "drafts"
+    drafts.mkdir()
+    (drafts / "a.json").write_text(
+        repos.dumps(repos.standard("a")), encoding="utf-8"
+    )
+    for flag in ("--dry-run", "--yes"):
+        code, document = run("apply", "-f", str(drafts), flag, cwd=root)
+        assert codes(document) == ["storage.symlink-escape"], document
+        assert code == 1 and "plan" not in document
+        assert target.is_symlink()
+
+
+@pytest.mark.req("PK-STORE-013", "PK-CLI-022")
+def test_v302_init_with_a_gitignore_that_links_out(git_env: Path) -> None:
+    root = git_env / "fresh"
+    root.mkdir()
+    git(root, "init", "-q", "-b", "main")
+    (git_env / "ignored").write_text(f"# {MARK}\n", encoding="utf-8")
+    (root / ".gitignore").symlink_to(git_env / "ignored")
+    for flag in ("--dry-run", "--yes"):
+        code, document = run("init", flag, cwd=root)
+        assert codes(document) == ["storage.symlink-escape"], document
+        assert document["diagnostics"][0]["file"] == ".gitignore"
+        assert code == 1 and "plan" not in document
+    assert not (root / "processkit.toml").exists()
+    assert (git_env / "ignored").read_text("utf-8") == f"# {MARK}\n"
+
+
+@pytest.mark.req("PK-STORE-022", "PK-STORE-056")
+def test_v302_an_unreadable_target_is_no_create(git_env: Path) -> None:
+    """A target that exists but cannot be read was planned as a
+    ``create`` and replaced without the confirmation and the committed
+    check that a ``replace`` needs."""
+    if os.geteuid() == 0:
+        pytest.skip("root reads a file of mode 000")
+    root = git_env / "work"
+    project(root)
+    target = root / "context/standards/a.json"
+    target.chmod(0)
+    drafts = git_env / "drafts"
+    drafts.mkdir()
+    (drafts / "a.json").write_text(
+        repos.dumps(repos.standard("a", title="Changed")), encoding="utf-8"
+    )
+    try:
+        code, document = run("apply", "-f", str(drafts), "--yes", cwd=root)
+    finally:
+        target.chmod(0o644)
+    assert "plan" not in document and code != 0, document
+    assert codes(document) == ["cli.io-error"], document
+    assert "Changed" not in target.read_text("utf-8")
+
+
 # -- V3-04: a special processkit.lock -----------------------------------
 
 

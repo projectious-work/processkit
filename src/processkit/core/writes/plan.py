@@ -47,6 +47,12 @@ class Plan:
     # Directory prefix below which the plan may delete files and remove
     # the directories its deletes leave empty (PK-MIG-013).
     cleanup: str | None = None
+    # Targets that exist but whose content could not be read by the
+    # walk from the root (a link out of it, a special or unreadable
+    # file). They are no ``create``, and no digest of them is known, so
+    # the plan cannot be applied or shown (``writes.precondition``;
+    # PK1-P8 verification round 3, V3-02).
+    blocked: tuple[str, ...] = ()
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -113,9 +119,14 @@ def build_plan(
     bound: dict[str, str | None] = dict(inputs or {})
     changes: list[FileChange] = []
     kept: dict[str, bytes] = {}
+    blocked: list[str] = []
     for path in sorted(contents):
         data = contents[path]
         before = known.get(path) or current_digest(fs, root, path)
+        if before is None and fs.lstat(paths.join(root, path)) is not None:
+            # It exists: never a ``create``.
+            blocked.append(path)
+            continue
         bound[path] = before
         after = sha256_digest(data)
         if before == after:
@@ -150,6 +161,7 @@ def build_plan(
         contents=kept,
         directories=directories,
         cleanup=cleanup,
+        blocked=tuple(blocked),
     )
 
 

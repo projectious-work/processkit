@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -20,6 +21,8 @@ from processkit.core.ports import (
     GitError,
     GitReader,
     Interrupt,
+    LinkRefused,
+    NotRegularFile,
 )
 from processkit.core.writes.plan import (
     DELETE,
@@ -107,6 +110,11 @@ def execute(
 ) -> Written:
     """Run the ordered steps of a writing command."""
     done = Written()
+    # A plan with a target it could not describe is refused before it
+    # is shown (V3-02).
+    done.diagnostics += blocked_targets(plan, fs, catalog)
+    if done.diagnostics:
+        return done
     confirmer.present(plan.to_json(), dry_run != NONE)
     for change in plan.changes:
         # Defense in depth: the pipeline deletes nothing outside the
@@ -180,6 +188,50 @@ def execute(
     finally:
         done.changes.sort(key=lambda change: change.path)
     return done
+
+
+def blocked_targets(
+    plan: Plan, fs: FileSystem, catalog: DiagnosticCatalog
+) -> list[Diagnostic]:
+    """Why each existing target that the plan could not read is refused:
+    a link on its path is ``storage.symlink-escape`` (processkit never
+    writes through a link), a special file ``storage.special-file``,
+    anything else that cannot be read ``cli.io-error``
+    (``writes.precondition``, ``paths.rejected``; PK1-P8 verification
+    round 3, V3-02). A target readable again by now changed after it
+    was planned: ``cli.plan-stale``."""
+    found: list[Diagnostic] = []
+    for path in plan.blocked:
+        problem = _contained(fs, catalog, plan.root, path)
+        if problem is None:
+            problem = _unreadable(fs, catalog, plan.root, path)
+        found.append(problem)
+    return found
+
+
+def _unreadable(
+    fs: FileSystem, catalog: DiagnosticCatalog, root: str, path: str
+) -> Diagnostic:
+    try:
+        fs.read_bytes(paths.join(root, path), READ_LIMIT, root=root)
+    except LinkRefused:
+        return catalog.make(
+            "storage.symlink-escape",
+            file=path,
+            path=path,
+            reason="its target is outside its root",
+        )
+    except NotRegularFile as error:
+        if error.errno != errno.EISDIR:
+            return catalog.make("storage.special-file", file=path, path=path)
+        return catalog.make(
+            "cli.io-error", file=path, path=path, reason="IsADirectoryError"
+        )
+    except OSError as error:
+        return catalog.make(
+            "cli.io-error", file=path, path=path, reason=type(error).__name__
+        )
+    return catalog.make("cli.plan-stale", file=path, path=path)
 
 
 def _make_dirs(

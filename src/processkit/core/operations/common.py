@@ -21,7 +21,7 @@ from processkit.core.repository.itemset import Item, Snapshot
 from processkit.core.repository.revision import read_state
 from processkit.core.serving.status import full_status
 from processkit.core.validation import hints
-from processkit.core.writes.pipeline import Written
+from processkit.core.writes.pipeline import Written, blocked_targets
 from processkit.core.writes.plan import Plan
 
 WRITING_COMMANDS = frozenset(
@@ -51,6 +51,12 @@ def result(
         found += written.diagnostics
         signal = written.signal
         changes = tuple(change.to_json() for change in written.changes)
+    elif plan is not None:
+        # Not run through the pipeline: its refusal of a target the
+        # plan could not describe is reported all the same (V3-02).
+        found += blocked_targets(plan, ctx.fs, ctx.catalog)
+    if plan is not None and plan.blocked:
+        plan = None  # refused before it is shown
     if snapshot is not None:
         shown = repository_diagnostics(snapshot, command, addressed)
         if is_remote(ctx):
