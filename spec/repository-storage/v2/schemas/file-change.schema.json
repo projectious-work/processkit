@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projectious.work/processkit/v1/repository-storage/v2/file-change.schema.json",
+  "title": "processkit file change",
+  "description": "One entry of a write plan or of a change report (repository-storage@v2 PK-STORE-021, PK-STORE-057, PK-STORE-063, PK-STORE-064). A plan or report is an array of entries sorted by path in ascending Unicode code point order, with each path at most once. Delete entries are applied first.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["path", "action", "type", "digest_before", "digest_after"],
+  "properties": {
+    "path": {
+      "description": "Path of the file or symbolic link relative to the repository root, with / as separator, normalized (no . or .. segments, no leading or trailing /).",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*//)(?!(?:.*/)?\\.{1,2}(?:/|$))[^\\u0000]*[^/]$"
+    },
+    "action": {
+      "description": "create: nothing existed at the path before the command. replace: an existing entry gets new content, a new link target, or a new type. delete: an existing entry is removed. replace and delete require confirmation (PK-STORE-022, cli@v2 PK-CLI-014).",
+      "enum": ["create", "replace", "delete"]
+    },
+    "type": {
+      "description": "Entry type after the change (create, replace) or before it (delete): file is a regular file, symlink a symbolic link (PK-STORE-063).",
+      "enum": ["file", "symlink"]
+    },
+    "type_before": {
+      "description": "Present only on a replace entry whose entry type changes: the type before the command.",
+      "enum": ["file", "symlink"]
+    },
+    "target": {
+      "description": "Target string of the symbolic link after the change; present exactly on create and replace entries of type symlink.",
+      "type": "string",
+      "minLength": 1
+    },
+    "digest_before": {
+      "description": "SHA-256 of the entry before the command (file bytes, or the UTF-8 bytes of a link's target string); null for create.",
+      "oneOf": [
+        {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        {"type": "null"}
+      ]
+    },
+    "digest_after": {
+      "description": "SHA-256 of the entry after the command (file bytes, or the UTF-8 bytes of a link's target string); null for delete.",
+      "oneOf": [
+        {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        {"type": "null"}
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"action": {"const": "create"}}},
+      "then": {"properties": {"digest_before": {"type": "null"}, "digest_after": {"type": "string"}}, "not": {"required": ["type_before"]}}
+    },
+    {
+      "if": {"properties": {"action": {"const": "replace"}}},
+      "then": {"properties": {"digest_before": {"type": "string"}, "digest_after": {"type": "string"}}}
+    },
+    {
+      "if": {"properties": {"action": {"const": "delete"}}},
+      "then": {"properties": {"digest_before": {"type": "string"}, "digest_after": {"type": "null"}}, "not": {"anyOf": [{"required": ["type_before"]}, {"required": ["target"]}]}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "symlink"}, "action": {"enum": ["create", "replace"]}}, "required": ["type", "action"]},
+      "then": {"required": ["target"]},
+      "else": {"not": {"required": ["target"]}}
+    }
+  ]
+}
