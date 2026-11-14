@@ -14,6 +14,7 @@ import warnings
 
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
+from cryptography.x509.name import _ASN1Type
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 from processkit.core.ports import CaFacts, CrlFacts, LeafFacts
@@ -32,6 +33,53 @@ _WARNINGS = threading.Lock()
 _CRL = re.compile(
     rb"-----BEGIN X509 CRL-----.*?-----END X509 CRL-----", re.DOTALL
 )
+
+
+# The string types whose values OpenSSL compares in a canonical form
+# (``ASN1_MASK_CANON`` of ``x_name.c``); a value of another type is
+# compared with its type and bytes as they are.
+_CANONICAL_TYPES = frozenset(
+    {
+        _ASN1Type.UTF8String,
+        _ASN1Type.BMPString,
+        _ASN1Type.UniversalString,
+        _ASN1Type.PrintableString,
+        _ASN1Type.T61String,
+        _ASN1Type.IA5String,
+        _ASN1Type.VisibleString,
+    }
+)
+_ASCII_SPACE = b" \t\n\v\f\r"
+_SPACE_RUN = re.compile(rb"[ \t\n\v\f\r]+")
+
+
+def canonical_name(name: x509.Name) -> bytes:
+    """A name in the form in which OpenSSL compares names when it
+    looks up a CA or a revocation list (``X509_NAME_cmp``): each
+    value of a string type as UTF-8, without leading and trailing
+    ASCII white space, inner runs of it as one space, ASCII letters
+    in lower case, whatever the string type; the attributes of one
+    relative name as a set. Two names that are equal in this form
+    are one CA's for the TLS library (verification round 3, X-01)."""
+    parts = []
+    for relative in name.rdns:
+        entries = []
+        for attribute in relative:
+            value = attribute.value
+            data = (
+                value
+                if isinstance(value, bytes)
+                else value.encode("utf-8", "surrogatepass")
+            )
+            kind = attribute._type  # noqa: SLF001 - the ASN.1 string type
+            if kind in _CANONICAL_TYPES:
+                data = _SPACE_RUN.sub(b" ", data.strip(_ASCII_SPACE)).lower()
+                tag = 0
+            else:
+                tag = int(getattr(kind, "value", 0))
+            entries.append((attribute.oid.dotted_string, tag, data))
+        parts.append(tuple(sorted(entries)))
+    return repr(tuple(parts)).encode("ascii")
 
 
 def _values(name: x509.Name, oid: x509.ObjectIdentifier) -> tuple[str, ...]:
@@ -80,17 +128,20 @@ class CryptographyCertificates:
             raise ValueError("no certificate") from None
         if not certificates:
             raise ValueError("no certificate")
-        return tuple(
-            CaFacts(
-                der=certificate.public_bytes(serialization.Encoding.DER),
-                subject=certificate.subject.public_bytes(),
-                key=certificate.public_key().public_bytes(
-                    serialization.Encoding.DER,
-                    serialization.PublicFormat.SubjectPublicKeyInfo,
-                ),
+        try:
+            return tuple(
+                CaFacts(
+                    der=certificate.public_bytes(serialization.Encoding.DER),
+                    subject=canonical_name(certificate.subject),
+                    key=certificate.public_key().public_bytes(
+                        serialization.Encoding.DER,
+                        serialization.PublicFormat.SubjectPublicKeyInfo,
+                    ),
+                )
+                for certificate in certificates
             )
-            for certificate in certificates
-        )
+        except Exception:  # noqa: BLE001 - one typed failure
+            raise ValueError("no certificate") from None
 
     def revocation_lists(self, pem: bytes) -> tuple[CrlFacts, ...]:
         blocks = _CRL.findall(pem)
@@ -112,7 +163,7 @@ class CryptographyCertificates:
                 raise ValueError("no revocation list") from None
             out.append(
                 CrlFacts(
-                    issuer=made.issuer.public_bytes(),
+                    issuer=canonical_name(made.issuer),
                     next_update=update.timestamp() if update else None,
                     delta=delta,
                 )

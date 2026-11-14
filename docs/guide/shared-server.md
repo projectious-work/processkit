@@ -131,7 +131,9 @@ Rules for these files:
   list for every CA of the bundles and for every intermediate CA that
   clients send; a chain with a CA without a list is refused. A file
   with a delta list, or with more than one list for one CA, is refused
-  at start (`access.file-unusable`).
+  at start (`access.file-unusable`). Two issuer names that differ only
+  in ASCII case, string type, or runs of white space name one CA, as
+  for the TLS library.
 - The list is read at start. A new list needs a restart. Prefer
   short-lived certificates.
 

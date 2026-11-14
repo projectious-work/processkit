@@ -197,12 +197,14 @@ class Authority:
         next_update: datetime.datetime | None = None,
         last_update: datetime.datetime | None = None,
         delta: bool | None = None,
+        issuer: x509.Name | None = None,
     ) -> bytes:
         """A list of this CA. ``delta`` makes it a delta list; its
-        value is the criticality of the delta indicator."""
+        value is the criticality of the delta indicator. ``issuer``
+        writes another encoding of this CA's name."""
         builder = (
             x509.CertificateRevocationListBuilder()
-            .issuer_name(self.subject)
+            .issuer_name(issuer or self.subject)
             .last_update(last_update or NOW - DAY)
             .next_update(next_update or NOW + 7 * DAY)
         )

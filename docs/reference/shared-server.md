@@ -149,7 +149,9 @@ client cancels a request by closing its connection. Supported
   start. It must hold exactly one full list for each CA: a file
   with a delta list, or with more than one list for one CA, is
   refused at start (`access.file-unusable`), because only one
-  full list per CA is applied.
+  full list per CA is applied. Issuer names are compared as the
+  TLS library compares them: ASCII case, the string type, and
+  runs of white space do not tell two names apart.
 - When one CA is in both bundles, a proxy's certificate is also
   an `x509` credential; the server warns at start
   (`access.proxy-bundle-shared`). Use separate CAs.
