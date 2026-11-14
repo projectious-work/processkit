@@ -1027,7 +1027,6 @@ environment.
   OpenSSL accepts it), X-02 (`cause` field), X-03 (a bundle refused at
   start). Under the feature freeze (A8-08), OD-101 and OD-102 ask the
   owner to accept the two readings or move them to `access-control@v2`.
-||||||| 3ff5ac74
 
 ## 13. Corrections after verification round 3 (PK1-P8 part)
 
