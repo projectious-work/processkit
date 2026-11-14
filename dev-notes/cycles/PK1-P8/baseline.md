@@ -241,9 +241,11 @@ after the candidate `75e761a1`; the owner's words are quoted.
 | V2-01, V2-02, V2-03, OD-100, V2-04 records | "put them in 3rd verification round" | The corrections made after PK1-P8 verification round 2 are verified in the same round 3, not accepted without verification |
 | A8-08 | "Feature freeze (A8-08): ok" | The feature freeze is declared. A decision that changes behaviour from now on needs a `@v2` specification |
 | A8-02 | "approved release signing" | Releases are signed as `security@v1` requires (Sigstore keyless, release workflow identity). No exception for an unsigned beta. Signing itself is PK1-P10 work on the host |
+| OD-19 | "OD-19: fix it in a v2 spec" | `mcp-context-serving@v2` gives tools a self-contained output schema. Release journey 5 waits for that version to be frozen and implemented |
+| OD-75, A8-06 | "OD-75/A8-06: yes as proposed" | A beta is published, as `v1.0.0-beta.1`, with a stated partial platform matrix: Linux arm64 as tested, the missing platforms named as a recorded exception in the release notes and the release record. Signatures are not excepted (A8-02) |
 | OD-99 | "OD-99: ok" | The remaining window of repository reads, as stated in the OD-99 row, is accepted for the beta. The correction itself is still verified in round 3 |
 
-Still open in "Decide first": OD-19, OD-75/A8-06, and OD-71/A8-03.
+Still open in "Decide first": OD-71/A8-03.
 The rows below keep their wording as of `75e761a1`; this table
 governs where they differ.
 
