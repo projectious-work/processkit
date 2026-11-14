@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projectious.work/processkit/v1/repository-generation/generate-result.schema.json",
+  "title": "processkit generate data",
+  "description": "The 'data' of processkit generate -o json (repository-generation@v1 PK-GEN-017). It describes the generation that was computed, also in a dry run and when nothing was written; the file changes are in the envelope's plan and changes (cli@v2).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["upstreams", "instructionFiles", "omitted"],
+  "$defs": {
+    "typedName": {
+      "description": "<Kind>/<namespace>/<name>.",
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z0-9]*/[a-z][a-z0-9]*(?:-[a-z0-9]+)*/[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "upstreamName": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    }
+  },
+  "properties": {
+    "upstreams": {
+      "description": "Every generated upstream, in code-point order of name.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "ref", "commit", "prefixes", "skills", "alwaysOnStandards"],
+        "properties": {
+          "name": {"$ref": "#/$defs/upstreamName"},
+          "ref": {"description": "The ref as written in processkit.toml.", "type": "string", "minLength": 1},
+          "commit": {"description": "Full locked commit of the upstream's lock entry.", "type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},
+          "prefixes": {
+            "description": "Distinct skill prefixes of the origin repositories of the upstream's generated Skills, in code-point order.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": {"type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*-$"}
+          },
+          "skills": {
+            "description": "Names of the generated skill directories, in code-point order.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": {"type": "string", "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$", "maxLength": 64}
+          },
+          "alwaysOnStandards": {
+            "description": "Standards that contribute to the rule part of the block, in rule-part order.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": {"$ref": "#/$defs/typedName"}
+          }
+        }
+      }
+    },
+    "instructionFiles": {
+      "description": "Every configured instruction file, in the order of [generation] instruction-files.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "bytes", "budget"],
+        "properties": {
+          "path": {"enum": ["AGENTS.md", "CLAUDE.md", "GEMINI.md", ".github/copilot-instructions.md"]},
+          "bytes": {"description": "UTF-8 bytes of all blocks of the file as generated (PK-GEN-007).", "type": "integer", "minimum": 0},
+          "budget": {"type": "integer", "minimum": 1024, "maximum": 65536}
+        }
+      }
+    },
+    "omitted": {
+      "description": "Items left out of the input set, in code-point order of item, with the warning code (generation.item-omitted, generation.internal-omitted, or generation.skill-name-invalid).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["item", "code"],
+        "properties": {
+          "item": {"$ref": "#/$defs/typedName"},
+          "code": {"enum": ["generation.item-omitted", "generation.internal-omitted", "generation.skill-name-invalid"]}
+        }
+      }
+    }
+  }
+}

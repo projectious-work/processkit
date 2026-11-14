@@ -1,0 +1,6 @@
+slug = "repository-generation"
+version = 1
+status = "draft"
+roadmap = ["PK1-P11", "PK1-P12", "PK1-P15"]
+issues = ["220", "219"]
+decisions = ["owner 2026-11-14 #220"]

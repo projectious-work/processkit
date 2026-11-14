@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projectious.work/processkit/v1/repository-generation/standards-lock.schema.json",
+  "title": "Vendored company standards lock (.standards/lock.json)",
+  "description": "The lock file that .standards/standards.py writes when it vendors the company standards. processkit only reads it, in processkit migrate --from standards (repository-generation@v1 PK-GEN-020). A file that does not match is generation.vendoring-invalid.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["source", "version", "commit", "files"],
+  "properties": {
+    "source": {
+      "description": "Repository the standards were vendored from; becomes the source of the upstream company.",
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "description": "Vendored release tag, or unreleased-<12 hex> for an unreleased install; the default ref of the upstream company.",
+      "type": "string",
+      "minLength": 1
+    },
+    "commit": {
+      "description": "Full commit the standards were vendored from.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "files": {
+      "description": "SHA-256 (64 lowercase hex digits, no prefix) of every vendored file, by POSIX path relative to .standards/.",
+      "type": "object",
+      "propertyNames": {
+        "minLength": 1,
+        "pattern": "^(?!/)(?!.*//)(?!(?:.*/)?\\.{1,2}(?:/|$))[^\\\\\\u0000]*[^/]$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    }
+  }
+}

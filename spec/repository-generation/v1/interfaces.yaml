@@ -1,0 +1,721 @@
+slug: repository-generation
+version: 1
+
+# Everything repository generation makes observable. Identifiers of other
+# specifications are cited with their owner, never redefined: the
+# consumption set and the briefing format (mcp-context-serving@v2), the
+# effective item set, provenance, classification, and lock
+# (inheritance@v2), plans, confirmation, the envelope, and the diagnostic
+# shape (cli@v2), and the write rules and the file-change shape
+# (repository-storage@v2). Diagnostic categories decide exit codes as
+# cli@v2 PK-CLI-027 and PK-CLI-028 state. Entries marked `provisional`
+# depend on an open owner question (see `open`).
+
+product:
+  default_route: committed instruction-file blocks and Agent Skills
+    directories, readable by harnesses without processkit
+  additional_route: MCP (mcp-context-serving@v2), over the same consumption
+    set
+  supersedes_text: the sentence of content-kinds@v1 ("processkit serves
+    skills over MCP instead of copying them into harness skill
+    directories") is non-normative and superseded by this version
+  requirements: [PK-PROD-027]
+
+schemas:
+  - schemas/generation-config.schema.json   # [generation] and [publish]
+  - schemas/generate-result.schema.json     # data of processkit generate
+  - schemas/migrate-standards-result.schema.json  # data of migrate --from standards
+  - schemas/standards-lock.schema.json      # .standards/lock.json (read only)
+
+configuration:
+  generation:
+    file: processkit.toml (project configuration, committed; cli@v2)
+    table: "[generation]"
+    schema: schemas/generation-config.schema.json (property generation)
+    absent: no file is generated and processkit validate runs no generation
+      check; processkit generate refuses with generation.not-configured
+    present_without_keys: every default applies
+    keys:
+      - name: instruction-files
+        type: list of strings, unique
+        values: [AGENTS.md, CLAUDE.md, GEMINI.md,
+                 .github/copilot-instructions.md]
+        default: ["AGENTS.md"]
+        empty_list: no instruction file gets a block; blocks are removed
+          from every file of the closed set
+        requirements: [PK-GEN-002, PK-GEN-004]
+      - name: skill-links
+        type: list of repository-relative directory paths, unique
+        default: []
+        example: [".claude/skills"]
+        rules: path_rules
+        requirements: [PK-GEN-002, PK-GEN-012]
+      - name: always-on-budget-bytes
+        type: integer
+        default: 4096
+        range: 1024..65536
+        unit: UTF-8 bytes of all blocks of one instruction file together
+        requirements: [PK-GEN-007]
+      - name: upstreams
+        type: list of declared upstream names, unique
+        default: every declared upstream ([[upstream]] name, inheritance@v2)
+        empty_list: no upstream is generated
+        undeclared_name: cli.config-invalid-value (validation, exit 1)
+        requirements: [PK-GEN-019]
+      - name: allow-internal
+        type: boolean
+        default: false
+        provisional: OPEN-repository-generation-01 (owner question Q3)
+        requirements: [PK-GEN-015]
+    out_of_schema: cli.config-invalid-value (cli@v2; validation, exit 1)
+    unknown_key: cli.config-unknown-key (cli@v2 PK-CONFIG-001)
+    example: |
+      [generation]
+      instruction-files = ["AGENTS.md", "CLAUDE.md"]
+      skill-links = [".claude/skills"]
+      always-on-budget-bytes = 4096
+      upstreams = ["company"]
+      allow-internal = false
+    requirements: [PK-GEN-001, PK-GEN-019]
+  publish:
+    file: processkit.toml of the repository that provides Skills
+    table: "[publish]"
+    schema: schemas/generation-config.schema.json (property publish)
+    keys:
+      - name: skill-prefix
+        type: string
+        pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*-$"
+        max_length: 32
+        default: none (absent)
+        example: "standard-"
+        required_when: the repository is the origin of a Skill that a
+          downstream repository generates (generation.skill-prefix-missing
+          there otherwise)
+        own_validate: when present, processkit validate in the declaring
+          repository reports generation.skill-prefix-mismatch for every
+          local Skill whose metadata.name does not start with it, whether or
+          not [generation] is present
+        read_downstream_from: that repository's processkit.toml at its
+          locked commit, from the local cache (inheritance@v2 PK-INH-064
+          reads [downstream] the same way)
+        requirements: [PK-GEN-008]
+  key_ownership_listed_in: cli@v2 PK-CONFIG-010 (configuration.layers)
+
+instruction_files:
+  closed_set: [AGENTS.md, CLAUDE.md, GEMINI.md,
+               .github/copilot-instructions.md]
+  configured: the values of [generation] instruction-files
+  unconfigured_member: a file of the closed set that instruction-files does
+    not list; its PROCESSKIT blocks are removed (placement.remove)
+  symbolic_link:
+    configured: generation.path-collision (reason not-a-regular-file); no
+      file is generated
+    unconfigured: skipped; not read, not changed, no diagnostic (for
+      example CLAUDE.md as a link to AGENTS.md)
+  directory_or_special: same as symbolic_link
+  encoding: UTF-8 without byte order mark, LF line endings; otherwise
+    storage.invalid-encoding or storage.invalid-line-ending
+    (repository-storage@v2 PK-STORE-048, validation, scope file); no file is
+    generated
+  requirements: [PK-GEN-002, PK-GEN-004, PK-GEN-005]
+
+path_rules:
+  applies_to: [every value of instruction-files, every value of
+               skill-links, every path generation writes or removes]
+  normalized: as repository-storage@v2 PK-STORE-055; a configured value must
+    already be normalized (no "." or ".." segment, no empty segment, no
+    leading or trailing "/", no "\\", no NUL)
+  forbidden:
+    - an absolute path
+    - a ".." segment
+    - the repository root itself
+    - .git or a path below .git/
+    - .processkit or a path below .processkit/
+    - .github/workflows or a path below .github/workflows/
+    - the content directory (repository-storage@v2 PK-STORE-042) or a path
+      below it
+    - "for skill-links only: .agents/skills or a path below it"
+  on_violation: generation.forbidden-path (validation, scope configuration;
+    evidence {key, value}); no file is generated
+  requirements: [PK-GEN-002]
+
+markers:
+  write:
+    begin: "<!-- BEGIN PROCESSKIT source=<source> version=<version> commit=<commit>; generated, do not edit -->"
+    end: "<!-- END PROCESSKIT source=<source> -->"
+    source: the generated upstream's name ([[upstream]] name, pattern
+      ^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$)
+    version: the upstream's ref as written in processkit.toml, with every
+      byte of its UTF-8 encoding outside A-Z, a-z, 0-9, ".", "_", "/", "+",
+      and "-" written as "%" and two uppercase hexadecimal digits
+    commit: the first 12 lowercase hexadecimal digits of the commit of the
+      lock entry named <source> (inheritance@v2 lock)
+    example: "<!-- BEGIN PROCESSKIT source=company version=v2.4.0 commit=0123456789ab; generated, do not edit -->"
+    basis: owner decision 2026-11-14 on marker metadata (source, version,
+      commit); the placement in the BEGIN line is fixed here
+  recognize:
+    line: the bytes between two line feeds, or between a line feed and the
+      start or end of the file, without the line feed
+    marker_line: a line that starts with "<!-- BEGIN PROCESSKIT" or with
+      "<!-- END PROCESSKIT"
+    begin_pattern: '^<!-- BEGIN PROCESSKIT source=([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?: [^\n]*)?; generated, do not edit -->$'
+    end_pattern: '^<!-- END PROCESSKIT source=([a-z][a-z0-9]*(?:-[a-z0-9]+)*) -->$'
+    metadata_independence: the source is the only value used to find and
+      pair blocks; a BEGIN line with other, missing, or edited metadata is
+      still the BEGIN line of its source (the block then differs, see
+      drift)
+    block: the bytes from the first byte of a BEGIN line through the line
+      feed after the paired END line, or through the end of the file when
+      the END line is the last line without a line feed
+    code_fences: not interpreted; a marker line inside a Markdown code
+      fence is a marker line
+  invalid:
+    # Lines are scanned in order with at most one open block. The first
+    # violation is reported, once per file.
+    reasons:
+      malformed: a marker line that matches neither pattern
+      nested: a BEGIN line while a block is open
+      duplicated: a BEGIN line whose source already had a closed block in
+        the same file
+      out-of-order: an END line while no block is open, when a later BEGIN
+        line of the same source exists
+      unpaired: an END line while no block is open and no later BEGIN line
+        of its source exists; an END line whose source differs from the
+        open block's; the end of the file while a block is open (line of
+        that BEGIN)
+    code: generation.marker-invalid (validation, scope file; evidence
+      {reason, line}; file is the instruction file)
+    effect: no file is generated (generate writes nothing; validate reports
+      it and runs no drift check for that file)
+    scope: every file of the closed set that is a regular file
+  requirements: [PK-GEN-003, PK-GEN-005]
+
+placement:
+  order_of_steps:
+    - "1: replace each existing block of a generated upstream in place by
+       its new block (configured files only)"
+    - "2: remove each block whose source is not a generated upstream, and
+       every block of an unconfigured file of the closed set"
+    - "3: append each missing block of a generated upstream (configured
+       files only)"
+  in_place: the block's bytes are replaced; bytes before and after it are
+    unchanged
+  remove: the block's bytes are deleted; then, if the line before the block
+    was empty, that line is deleted, else, if the line after the block is
+    empty, that line is deleted
+  append:
+    - if the text is not empty and does not end with a line feed, one line
+      feed is appended
+    - missing blocks are taken in code-point order of their source; for
+      each, one line feed (an empty line) is appended first when the text is
+      not empty, then the block
+  absent_configured_file: created; its content is the blocks in code-point
+    order of their source, separated by one empty line, ending with one
+    line feed; it is not created when no upstream is generated
+  emptied_file: a file whose content is zero bytes after step 2 is deleted
+  parent_directories: created as needed (.github/ for
+    .github/copilot-instructions.md)
+  idempotent: a second generation with equal inputs plans no change
+  requirements: [PK-GEN-004]
+
+single_line_text:
+  # Text from items rendered on one line (same rule as the briefing's
+  # renderer, mcp-context-serving@v2 briefing).
+  steps:
+    - every maximal run of characters of Unicode general category Cc, Zl,
+      or Zp is removed when it is at the start or at the end of the value,
+      and is replaced by one space (U+0020) otherwise
+    - leading and trailing characters for which Python str.isspace() is
+      true are removed
+  example: "\"a\\n\\nb \" becomes \"a b\""
+  requirements: [PK-GEN-006, PK-GEN-010, PK-GEN-011]
+
+block_format:
+  encoding: UTF-8, LF line endings
+  lines:
+    - "<BEGIN line> (markers.write)"
+    - "<!-- processkit: generated from processkit.toml and processkit.lock; check with processkit validate, update with processkit generate -->"
+    - "(an empty line, only when the rule part is not empty)"
+    - "<rule part> (only when not empty)"
+    - "(an empty line)"
+    - "Skills: <skills text>"
+    - "<END line> (markers.write)"
+  rule_part:
+    standards: the Standards of the upstream's input set (PK-GEN-014,
+      PK-GEN-015) with spec.alwaysOn true, ordered by metadata namespace,
+      then metadata.name, each in code-point order
+    rule_filter: a rule with a profiles member is kept only when the
+      selected profile set P (mcp-context-serving@v2 PK-MCP-095, P =
+      profiles union languages) is empty or the rule's profiles and P meet
+      the condition of mcp-context-serving@v2 PK-MCP-074
+    standard_without_kept_rules: left out of the rule part
+    per_standard:
+      - "### <t(spec.title)> (Standard/<metadata.namespace>/<metadata.name> <t(spec.version)>)"
+      - "- <t(rule.id)> <t(rule.level)>: <t(rule.text)>   (one line per kept rule, in document order)"
+    separator: one empty line between two Standards
+    t: single_line_text
+    one_renderer: the rule part equals, byte for byte, the lines that the
+      briefing's `## Always-on rules` section (mcp-context-serving@v2
+      briefing.format) holds for the same Standards under the same pinned
+      set P; when the upstream contributes no Standard the rule part is
+      empty (the briefing writes "(none)" for an empty section)
+  skills_text:
+    with_skills: "for each distinct [publish] skill-prefix of the origin
+      repositories of the upstream's generated Skills, in code-point order,
+      the text .agents/skills/<prefix>* joined by \", \", followed by
+      \" (full standards in each skill's references/).\""
+    without_skills: "none."
+  example: |
+    <!-- BEGIN PROCESSKIT source=company version=v2.4.0 commit=0123456789ab; generated, do not edit -->
+    <!-- processkit: generated from processkit.toml and processkit.lock; check with processkit validate, update with processkit generate -->
+
+    ### Agent communication (Standard/root/agent-communication 1.2.0)
+    - COMM-1 MUST: Answer in the language of the request.
+
+    ### Execution budget (Standard/root/agent-execution-budget 1.0.0)
+    - BUDGET-1 SHOULD: Stop and report when the budget is spent.
+
+    Skills: .agents/skills/standard-* (full standards in each skill's references/).
+    <!-- END PROCESSKIT source=company -->
+  requirements: [PK-GEN-003, PK-GEN-006]
+
+budget:
+  key: "[generation] always-on-budget-bytes"
+  counted: the UTF-8 bytes of every block of one instruction file, each
+    from the first byte of its BEGIN line through the line feed after its
+    END line; text outside the blocks does not count
+  per_file: yes; every configured instruction file is checked
+  over_budget: generation.always-on-over-budget (validation, scope file;
+    evidence {bytes, budget}); no block is shortened or summarized; no file
+    is generated
+  requirements: [PK-GEN-007]
+
+skill_prefix:
+  owned_prefixes: the [publish] skill-prefix of every repository named by
+    an entry of processkit.lock (declared and transitive), read at its
+    locked commit, that declares one
+  missing: generation.skill-prefix-missing (validation, scope upstream;
+    evidence {upstream} = the lock entry name of the origin repository) for
+    each repository that is the origin of a Skill in the input set and
+    declares no prefix
+  conflict: generation.skill-prefix-conflict (validation, scope
+    configuration; evidence {prefixes, upstreams}) when two lock entries
+    with different source values declare equal prefixes or one prefix
+    starts with the other
+  mismatch: generation.skill-prefix-mismatch (validation, scope item) for
+    each Skill in the input set whose metadata.name does not start with the
+    prefix of its origin repository, and, in the declaring repository's own
+    validate, for each local Skill whose name does not start with its
+    [publish] skill-prefix
+  effect: each is an error; no file is generated
+  requirements: [PK-GEN-008]
+
+skills:
+  selection:
+    rule: one directory .agents/skills/<metadata.name> per Skill of the
+      input set; Standards get no directory of their own (default D-06)
+    name_longer_than_64: generation.skill-name-invalid (warning, category
+      validation, scope item; evidence {length}); the Skill is left out
+      (the Agent Skills format allows at most 64 characters)
+    requirements: [PK-GEN-009]
+  layout:
+    files:
+      - path: .agents/skills/<name>/SKILL.md
+        content: skills.skill_md
+      - path: .agents/skills/<name>/<file>
+        content: every additional file of the Skill item (content-kinds@v1
+          PK-SKILL-002; every file of the skill directory except skill.json
+          and SKILL.md), at the same relative path, bytes unchanged
+      - path: .agents/skills/<name>/references/<file name>.md
+        content: standard_rendering
+    not_written: skill.json
+    permissions: created files 0666 reduced by the umask; a replaced file
+      keeps its permission bits without execute bits
+      (repository-storage@v2 PK-STORE-066); never an execute bit on a file
+      generation writes
+    never_run: processkit runs no generated file (content-kinds@v1
+      PK-SKILL-003); a shipped script, for example the spec-layout check
+      script of the standards repository's standard-spec-driven-development
+      Skill (owner decision Q1, 2026-11-14), is copied as a file only
+    requirements: [PK-GEN-010, PK-GEN-011]
+  skill_md:
+    lines:
+      - "---"
+      - "name: <metadata.name>"
+      - "description: <J(t(spec.summary))>"
+      - "---"
+      - "<!-- generated by processkit from source=<source> version=<version> commit=<commit>; do not edit -->"
+      - "<body>"
+    source_version_commit: those of the upstream the Skill is attributed to
+      (PK-GEN-014), written as in markers.write
+    J: the JSON string of the value (RFC 8259) with the string rules of
+      repository-storage@v2 serialization_written_by_processkit (non-ASCII
+      written as UTF-8; quotation mark and reverse solidus escaped); a JSON
+      string is a YAML 1.2 double-quoted scalar
+    t: single_line_text
+    body: the bytes of the Skill's SKILL.md after its front matter
+      (repository-storage@v2 PK-STORE-051 delimiters; the whole file when it
+      has none); if the body is not empty and does not end with a line
+      feed, one line feed is appended
+    marker_pattern: '^<!-- generated by processkit from source=([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?: [^\n]*)?; do not edit -->$'
+    marker_position: the first line after the closing front-matter
+      delimiter of SKILL.md
+    requirements: [PK-GEN-010]
+
+standard_rendering:
+  file_name: "<metadata.name>.md when metadata.namespace is root
+    (ontology@v1 PK-MODEL-065), else <metadata.namespace>.<metadata.name>.md"
+  written_for: every entry of the Skill's spec.dependencies that names a
+    Standard in the input set; other entries produce no file
+  lines:
+    - "<!-- generated by processkit from source=<source> version=<version> commit=<commit>; do not edit -->"
+    - "# <t(spec.title)>"
+    - ""
+    - "Standard/<metadata.namespace>/<metadata.name> <t(spec.version)>"
+    - ""
+    - "<t(spec.summary)>"
+    - ""
+    - "## Rules"
+    - ""
+    - "<one line per kept rule, rule_filter of block_format: - <t(rule.id)> <t(rule.level)>: <t(rule.text)>; the line (none) when no rule is kept>"
+    - "then for every entry of spec.sections, in order: an empty line, the line ## <t(section.title)>, an empty line, and section.body with one line feed appended when it does not end with one"
+  source_version_commit: those of the upstream the Standard is attributed
+    to (PK-GEN-014)
+  ends_with: exactly one line feed
+  collision_with_additional_file: generation.path-collision (reason
+    reference-file)
+  requirements: [PK-GEN-011]
+
+links:
+  path: "<D>/<metadata.name> for every D in [generation] skill-links"
+  type: symbolic link (repository-storage@v2 PK-STORE-063)
+  target: "\"../\" repeated once per segment of D, followed by
+    .agents/skills/<metadata.name>"
+  example: ".claude/skills/standard-git-branching -> ../../.agents/skills/standard-git-branching"
+  digest: repository-storage@v2 (over the target string)
+  link_directory_absent: created
+  requirements: [PK-GEN-012]
+
+ownership:
+  owned:
+    - every entry directly in .agents/skills/ whose name starts with an
+      owned prefix (skill_prefix.owned_prefixes), with everything below it
+    - every directory directly in .agents/skills/ whose SKILL.md is a
+      regular file with the generated-skill marker line
+      (skills.skill_md.marker_pattern at marker_position), with everything
+      below it
+    - every entry directly in a skill-links directory whose name starts
+      with an owned prefix or equals the name of such a marked directory
+  produced: the paths of skills.layout and links for the generated Skills
+  unexpected_owned_entry: removed (each file and link a delete entry;
+    directories left empty are removed, repository-storage@v2 PK-STORE-064)
+  differing_owned_entry: replaced (bytes, link target, or entry type)
+  not_owned: never read beyond the SKILL.md marker check, never changed,
+    never removed
+  special_file: storage.special-file (repository-storage@v2) for a FIFO,
+    socket, or device in an owned entry; no file is generated
+  collision:
+    code: generation.path-collision (validation, scope file; evidence
+      {reason}; file is the generated path)
+    reasons:
+      case: a generated path and another generated path or an existing
+        entry it does not own are equal after the case normalization of
+        repository-storage@v2 PK-STORE-055 but not byte-equal
+      parent-not-directory: a parent of a generated path exists and is not
+        a directory (a file or a symbolic link)
+      not-a-regular-file: a configured instruction file exists and is a
+        symbolic link, a directory, or a special file
+      reference-file: a references/ path of standard_rendering equals the
+        path of an additional file of the Skill
+    effect: no file is generated
+  requirements: [PK-GEN-013, PK-GEN-019]
+
+input_set:
+  from: the consumption set of the local principal (mcp-context-serving@v2
+    PK-MCP-096; the local principal reads every item)
+  kinds: [Standard, Skill]
+  inherited_only: status.provenance.origin.upstream is not null
+    (inheritance@v2 provenance); local items that override nothing are not
+    generated (default D-07); a local override of an inherited item is
+    generated as the served item
+  attribution: the generated upstream that provides the item after winners
+    apply (inheritance@v2 PK-INH-049, PK-INH-050); for a merged item
+    (PK-INH-047) provided by several generated upstreams, the first in
+    code-point order of upstream name; items that no generated upstream
+    provides are not in the input set
+  invalid_item: an item for which processkit validate reports a diagnostic
+    of severity error with scope item; left out with generation.item-omitted
+    (warning, category validation, scope item; evidence {code} = the code of
+    the first such diagnostic in code-point order)
+  dependencies_outside: a Skill dependency on a Standard outside the input
+    set produces no references file and no diagnostic
+  requirements: [PK-GEN-014]
+
+classification_filter:
+  provisional: OPEN-repository-generation-01 (owner question Q3)
+  source: status.provenance.visibility (inheritance@v2 PK-INH-065)
+  admitted_classes:
+    always: [public]
+    with_allow_internal_true: every other class of inheritance@v2
+      (internal in the current draft)
+  not_admitted: left out with generation.internal-omitted (warning,
+    category validation, scope item)
+  change_rule: a different class list changes only admitted_classes and the
+    key that admits non-public classes; the order of filters and the
+    diagnostics stay
+  requirements: [PK-GEN-015]
+
+operation:
+  inputs:
+    - "a read-only repository view: for a repository-relative path, the
+       entry type (absent, regular file with bytes and execute flag,
+       directory with its entry names, symbolic link with its target
+       string, other) of the closed-set instruction files, .agents/skills/
+       and below, each skill-links directory and below, the parents of every
+       generated path, processkit.toml, processkit.lock, and the content
+       directory and below"
+    - the upstream commits that processkit.lock names, from the local cache
+      (or, for pull-request-delivery@v1, as read for the target)
+  outputs:
+    - file changes in the shape of repository-storage@v2
+      schemas/file-change.schema.json, sorted by path
+    - diagnostics (cli@v2 diagnostic shape)
+    - the data of schemas/generate-result.schema.json
+  never_reads: [Git index, HEAD, refs, the clock, environment variables,
+                the host name, the network]
+  never_writes: anything; writing is the caller's (cli@v2 writing steps)
+  deterministic: byte-identical output for equal inputs, on every
+    supported platform (cli@v2 supported_targets)
+  working_copy_needed: false
+  requirements: [PK-GEN-016]
+
+commands:
+  - name: generate
+    synopsis: processkit generate [--dry-run[=none|client|server]] [--yes]
+    command_table: cli@v2 (PK-CLI-021, PK-CLI-056)
+    network: none; committed files, the lock, and the local cache only
+    missing_cache: cli.upstream-not-fetched (cli@v2; environment, exit 3)
+    not_configured: generation.not-configured (refused, scope
+      configuration, exit 4); nothing written
+    plan: cli@v2 plan with operation generate; changes per
+      repository-storage@v2
+    committed_target_check: repository-storage@v2 PK-STORE-056 for every
+      replace and delete entry (cli@v2 PK-CLI-036)
+    confirmation: when the plan has a replace or delete entry (cli@v2
+      PK-CLI-014); non-interactive without --yes is
+      cli.confirmation-required (exit 4)
+    no_write_when: any diagnostic of severity error from the generation, or
+      a validation failure of processkit.toml, the selection
+      (mcp-context-serving@v2 PK-MCP-095), or processkit.lock
+    output: -o json, yaml, or wide; name is cli.option-not-applicable
+    data: schemas/generate-result.schema.json
+    check: after a successful run, processkit generate --dry-run plans no
+      change and processkit validate reports no generation.out-of-date
+    requirements: [PK-GEN-016, PK-GEN-017]
+  - name: validate
+    synopsis: processkit validate (cli@v2; unchanged)
+    generation_check:
+      when: "[generation] present, validate run without TYPE and without -f,
+        and processkit.toml, the selection, and the lock are valid"
+      reports: every diagnostic the generation reports (PK-GEN-002 to
+        PK-GEN-015) and generation.out-of-date (drift)
+      skill_prefix_mismatch_of_local_skills: always when [publish]
+        skill-prefix is present (PK-GEN-008)
+    requirements: [PK-GEN-008, PK-GEN-018]
+  - name: migrate --from standards
+    synopsis: processkit migrate --from standards [--ref REF]
+      [--dry-run[=none|client|server]] [--yes]
+    command_table: cli@v2 (PK-CLI-021, PK-CLI-058)
+    root: the selected root (cli@v2 PK-CLI-008); processkit.toml need not
+      exist
+    confirmation: always (cli@v2 PK-CLI-034)
+    network: none
+    data: schemas/migrate-standards-result.schema.json
+    output: -o json, yaml, or wide; name is cli.option-not-applicable
+    requirements: [PK-GEN-020, PK-GEN-021, PK-GEN-022]
+
+drift:
+  code: generation.out-of-date (validation, scope file; file is the path)
+  one_diagnostic_per: entry of the plan that processkit generate would
+    compute
+  reason_from_action:
+    create: missing
+    replace: differs
+    delete: unexpected
+  instruction_file_evidence: "blocks: [{source, reason}] for every block
+    that is missing (missing), differs (differs), or would be removed
+    (unexpected), in code-point order of source"
+  not_compared: permission bits; text outside blocks; entries generation
+    does not own
+  local_edit: indistinguishable from a stale generation (default D-02)
+  requirements: [PK-GEN-018]
+
+migration:
+  detects: .standards/lock.json in the selected root
+  not_found: generation.vendoring-not-found (refused, scope invocation, exit
+    4); nothing written
+  lock_json:
+    schema: schemas/standards-lock.schema.json
+    members: [source, version, commit, files]
+    invalid: generation.vendoring-invalid (validation, scope file, exit 1)
+      when unreadable, not JSON, not that shape, or source is not an
+      upstream source accepted by inheritance@v2
+      (schemas/inheritance-config.schema.json); nothing written
+  vendored_tree:
+    deleted: every regular file below .standards/ (lock.json included);
+      directories left empty are removed (repository-storage@v2
+      PK-STORE-064)
+    not_regular: a symbolic link or special file below .standards/ is
+      generation.vendoring-invalid; nothing written
+    modified: a file whose SHA-256 differs from its lock.json files digest
+      (evidence reason modified), or a file other than lock.json that
+      files does not list (evidence reason unlisted), is
+      generation.vendoring-modified (warning, category validation, scope
+      file); it is still deleted
+  upstream:
+    name: company
+    source: lock.json source
+    ref: --ref REF when given, else lock.json version
+    track: '"minor" when ref is a release tag (inheritance@v2
+      tracking.release_tag); else not written (pin by default)'
+  new_config: |
+    schema-version = 1
+
+    [[upstream]]
+    name = "company"
+    source = "<source>"
+    ref = "<ref>"
+    track = "minor"
+
+    [generation]
+    instruction-files = ["AGENTS.md"]
+    skill-links = [".claude/skills"]
+  new_config_rules:
+    - the track line only when the ref is a release tag
+    - instruction-files lists "AGENTS.md" and every other file of the closed
+      set that holds a legacy block, in closed-set order, joined by ", "
+    - the skill-links line only when at least one generated link is deleted
+    - every string is a TOML basic string; quotation mark, reverse solidus,
+      and control characters are escaped (\", \\, \uXXXX)
+    - lines end with one line feed; one empty line between tables; no
+      [content] table (an absent content directory means no local items,
+      repository-storage@v2 PK-STORE-065)
+  existing_config:
+    rule: tables are appended; existing bytes are kept
+    append: if the file does not end with a line feed, one line feed; then
+      an empty line and the [[upstream]] table of new_config; then, when
+      the file has no generation table, an empty line and the [generation]
+      table of new_config
+    invalid_existing: the cli@v2 configuration diagnostics; nothing written
+    conflict: generation.migration-conflict (refused, scope configuration,
+      exit 4) when an [[upstream]] has the lock's source or the name
+      company; nothing written
+  gitignore: the processkit block of cli@v2 PK-CLI-037 (PK-CLI-015)
+  legacy:
+    markers:
+      begin: "<!-- BEGIN COMPANY_STANDARDS: generated by standards.py; do not edit -->"
+      end: "<!-- END COMPANY_STANDARDS -->"
+      marker_line: a line that starts with "<!-- BEGIN COMPANY_STANDARDS" or
+        "<!-- END COMPANY_STANDARDS"; it must equal begin or end exactly
+      invalid: generation.marker-invalid with the reasons of
+        markers.invalid; nothing written
+      searched_in: every regular file of the closed set
+    placeholder: |
+      <!-- BEGIN PROCESSKIT source=company; generated, do not edit -->
+      <!-- processkit: run processkit fetch, processkit lock, and processkit generate to fill this block -->
+      <!-- END PROCESSKIT source=company -->
+    replacement: the legacy block (begin line through the line feed after
+      the end line) is replaced in place by the placeholder; the next
+      processkit generate replaces the placeholder in place (it differs)
+    generated_by_standards_py:
+      skill_directory: a directory .agents/skills/standard-<n> (not a
+        symbolic link) whose only entry is the regular file SKILL.md,
+        which contains the line "<!-- generated by standards.py from
+        projectious-work/standards; do not edit -->"
+      link: a symbolic link .claude/skills/standard-<n> whose target string
+        is exactly ../../.agents/skills/standard-<n>
+      effect: deleted; skill-links = [".claude/skills"] when a link is
+        deleted
+  never: [network access, generation, a change to text outside legacy
+          blocks, a change outside processkit.toml, .gitignore, the closed
+          set, .standards/, .agents/skills/standard-*,
+          .claude/skills/standard-*]
+  core_reuse: the operation takes the repository view of operation.inputs
+    and returns file changes and diagnostics, so that
+    pull-request-delivery@v1 can run it for a bootstrap target
+  requirements: [PK-GEN-020, PK-GEN-021, PK-GEN-022]
+
+errors:
+  # Codes owned by repository-generation@v1, in the cli@v2 diagnostic
+  # shape. Severity is error unless stated; category decides the exit code.
+  owned:
+    - {code: generation.not-configured, category: refused,
+       scope: configuration, requirements: [PK-GEN-017]}
+    - {code: generation.forbidden-path, category: validation,
+       scope: configuration, evidence: "{key, value}",
+       requirements: [PK-GEN-002]}
+    - {code: generation.marker-invalid, category: validation, scope: file,
+       evidence: "{reason, line}", requirements: [PK-GEN-005, PK-GEN-021]}
+    - {code: generation.out-of-date, category: validation, scope: file,
+       evidence: "{reason, blocks?}", requirements: [PK-GEN-018]}
+    - {code: generation.always-on-over-budget, category: validation,
+       scope: file, evidence: "{bytes, budget}", requirements: [PK-GEN-007]}
+    - {code: generation.skill-prefix-missing, category: validation,
+       scope: upstream, evidence: "{upstream}", requirements: [PK-GEN-008]}
+    - {code: generation.skill-prefix-conflict, category: validation,
+       scope: configuration, evidence: "{prefixes, upstreams}",
+       requirements: [PK-GEN-008]}
+    - {code: generation.skill-prefix-mismatch, category: validation,
+       scope: item, requirements: [PK-GEN-008]}
+    - {code: generation.skill-name-invalid, severity: warning,
+       category: validation, scope: item, evidence: "{length}",
+       requirements: [PK-GEN-009]}
+    - {code: generation.path-collision, category: validation, scope: file,
+       evidence: "{reason}", requirements: [PK-GEN-011, PK-GEN-013]}
+    - {code: generation.item-omitted, severity: warning,
+       category: validation, scope: item, evidence: "{code}",
+       requirements: [PK-GEN-014]}
+    - {code: generation.internal-omitted, severity: warning,
+       category: validation, scope: item, provisional: true,
+       requirements: [PK-GEN-015]}
+    - {code: generation.vendoring-not-found, category: refused,
+       scope: invocation, requirements: [PK-GEN-020]}
+    - {code: generation.vendoring-invalid, category: validation,
+       scope: file, requirements: [PK-GEN-020]}
+    - {code: generation.vendoring-modified, severity: warning,
+       category: validation, scope: file, evidence: "{reason}",
+       requirements: [PK-GEN-020]}
+    - {code: generation.migration-conflict, category: refused,
+       scope: configuration, requirements: [PK-GEN-022]}
+  reused:
+    - {code: cli.config-invalid-value, owner: cli@v2}
+    - {code: cli.config-unknown-key, owner: cli@v2}
+    - {code: cli.upstream-not-fetched, owner: cli@v2}
+    - {code: cli.confirmation-required, owner: cli@v2}
+    - {code: cli.option-not-applicable, owner: cli@v2}
+    - {code: storage.target-not-committed, owner: repository-storage@v2}
+    - {code: storage.invalid-encoding, owner: repository-storage@v2}
+    - {code: storage.invalid-line-ending, owner: repository-storage@v2}
+    - {code: storage.special-file, owner: repository-storage@v2}
+  shape: cli@v2 schemas/diagnostic.schema.json
+
+open:
+  - id: OPEN-repository-generation-01
+    topic: item classification classes (owner question Q3)
+    state: the owner is deciding whether classification has two classes
+      (public, internal) or more (for example public, shared, internal,
+      restricted). PK-GEN-015, classification_filter, the key
+      allow-internal, and generation.internal-omitted are provisional. The
+      filter is written over "public" and "every other class", so a longer
+      class list changes only classification_filter.admitted_classes and
+      the admitting key.
+    blocks: freeze of PK-GEN-015 and of the allow-internal key in
+      schemas/generation-config.schema.json
+  - id: OPEN-repository-generation-02
+    topic: delivery trigger model (owner question Q4)
+    state: push from a registry or a hybrid in which targets declare their
+      sources is undecided. This version is independent of the answer;
+      generation is a local operation on a repository view (PK-GEN-016)
+      and migration is a local operation (PK-GEN-020 to PK-GEN-022) that
+      any deliverer can call. Nothing here names a registry.
+    blocks: nothing in this version; review core_reuse against the decision

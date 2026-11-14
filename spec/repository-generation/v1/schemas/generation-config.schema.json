@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projectious.work/processkit/v1/repository-generation/generation-config.schema.json",
+  "title": "processkit.toml generation and publish keys",
+  "description": "The [generation] and [publish] tables of processkit.toml, shown as their JSON equivalent (repository-generation@v1 PK-GEN-001, PK-GEN-002, PK-GEN-007, PK-GEN-008, PK-GEN-015, PK-GEN-019). Other tables are owned by other specifications; the file schema is closed (cli@v2 PK-CONFIG-001). Violations are reported as cli.config-invalid-value. Path rules beyond this schema are generation.forbidden-path; an undeclared upstream name is cli.config-invalid-value.",
+  "type": "object",
+  "properties": {
+    "generation": {
+      "description": "Presence enables generation; absent means no generated files and no drift check.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "instruction-files": {
+          "description": "Instruction files that receive one block per generated upstream.",
+          "type": "array",
+          "uniqueItems": true,
+          "default": ["AGENTS.md"],
+          "items": {
+            "enum": ["AGENTS.md", "CLAUDE.md", "GEMINI.md", ".github/copilot-instructions.md"]
+          }
+        },
+        "skill-links": {
+          "description": "Repository-relative directories that receive one relative symbolic link per generated skill directory.",
+          "type": "array",
+          "uniqueItems": true,
+          "default": [],
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!/)(?!.*//)(?!(?:.*/)?\\.{1,2}(?:/|$))[^\\\\\\u0000]*[^/]$"
+          }
+        },
+        "always-on-budget-bytes": {
+          "description": "UTF-8 bytes of all blocks of one instruction file together.",
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 65536,
+          "default": 4096
+        },
+        "upstreams": {
+          "description": "Declared upstream names to generate; absent means every declared upstream; [] means none.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+            "maxLength": 63
+          }
+        },
+        "allow-internal": {
+          "description": "Provisional (owner question Q3): when true, items whose effective visibility is not public are generated too.",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "publish": {
+      "description": "What this repository publishes to repositories that generate its items.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "skill-prefix": {
+          "description": "Prefix that every local Skill name starts with; required in a repository whose Skills are generated downstream.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*-$",
+          "maxLength": 32
+        }
+      }
+    }
+  }
+}

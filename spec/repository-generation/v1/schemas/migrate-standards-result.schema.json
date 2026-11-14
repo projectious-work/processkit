@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projectious.work/processkit/v1/repository-generation/migrate-standards-result.schema.json",
+  "title": "processkit migrate --from standards data",
+  "description": "The 'data' of processkit migrate --from standards -o json (repository-generation@v1 PK-GEN-020 to PK-GEN-022). Present also in a dry run; the file changes are in the envelope's plan and changes (cli@v2). The data of migrate --from v0 is v0-migration@v1 schemas/migrate-result.schema.json; the member from tells them apart.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["from", "vendored", "upstream", "configCreated", "generationTableAdded", "legacyBlocks", "deletedSkills", "deletedLinks", "modified"],
+  "properties": {
+    "from": {"const": "standards"},
+    "vendored": {
+      "description": "The values of .standards/lock.json.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "version", "commit"],
+      "properties": {
+        "source": {"type": "string", "minLength": 1},
+        "version": {"type": "string", "minLength": 1},
+        "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
+      }
+    },
+    "upstream": {
+      "description": "The [[upstream]] declaration the migration writes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "source", "ref", "track"],
+      "properties": {
+        "name": {"const": "company"},
+        "source": {"type": "string", "minLength": 1},
+        "ref": {"type": "string", "minLength": 1},
+        "track": {"description": "minor when the ref is a release tag; null when no track key is written.", "enum": ["minor", null]}
+      }
+    },
+    "configCreated": {"description": "True when processkit.toml did not exist and is created.", "type": "boolean"},
+    "generationTableAdded": {"description": "True when the [generation] table is written.", "type": "boolean"},
+    "legacyBlocks": {
+      "description": "Files of the closed set whose legacy block is replaced by the placeholder block, in closed-set order.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"enum": ["AGENTS.md", "CLAUDE.md", "GEMINI.md", ".github/copilot-instructions.md"]}
+    },
+    "deletedSkills": {
+      "description": "Names of deleted skill directories that standards.py generated, in code-point order.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^standard-[a-z0-9-]+$"}
+    },
+    "deletedLinks": {
+      "description": "Paths of deleted links that standards.py generated, in code-point order.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^\\.claude/skills/standard-[a-z0-9-]+$"}
+    },
+    "modified": {
+      "description": "Paths below .standards/ reported with generation.vendoring-modified, in code-point order.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^\\.standards/"}
+    }
+  }
+}
