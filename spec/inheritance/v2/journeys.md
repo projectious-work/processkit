@@ -537,9 +537,9 @@ Expected results:
 - 1: every `status.provenance` validates against
   `schemas/provenance.schema.json` and carries `visibility`.
   `secure-coding` is `internal` (company classifies it public, but
-  `platform` tightens it, and the identical candidate from `security` does
-  not widen it: the most restrictive candidate counts); `code-review` is
-  `internal` (company); `incident-runbook` is `internal` with
+  `platform` narrows it, and the identical candidate from `security` does
+  not widen it: the narrowest candidate counts); `code-review` is
+  `internal` (company); `incident-runbook` is `restricted` with
   `restricted` `true`; `api-design` is `internal` (platform has no
   `visibility`, so the default `internal` applies, and the project's
   override cannot widen it); `release-notes` is `public` (platform's
@@ -550,7 +550,7 @@ Expected results:
   `inheritance.visibility-widened` for `Standard/code-review`, evidence
   reason `inherited`; `code-review` is still `internal`.
 - 4: validation fails with `inheritance.visibility-widened` for
-  `Standard/api-design`, evidence reason `internal-upstream`, and with no
+  `Standard/api-design`, evidence reason `narrower-upstream`, and with no
   diagnostic for `payments-style`; `api-design` is `internal` and
   `payments-style` is `public`.
 - 5: validation succeeds (exit code 0) and reports
@@ -558,9 +558,9 @@ Expected results:
   `Standard/missing`, evidence list `internal`.
 - 6: in `company`, validation fails with
   `inheritance.visibility-widened` for `Standard/incident-runbook`,
-  evidence reason `restricted`. In `security`, validation succeeds with no
-  `inheritance.upstream-invalid`, and `incident-runbook` is `internal`
-  with `restricted` `true`.
+  evidence reason `narrower-list`. In `security`, validation succeeds with
+  no `inheritance.upstream-invalid`, and `incident-runbook` is
+  `restricted` with `restricted` `true`.
 
 Covers: PK-INH-055, PK-INH-064, PK-INH-065, PK-INH-066
 

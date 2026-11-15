@@ -33,10 +33,11 @@
       "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:/[a-z][a-z0-9]*(?:-[a-z0-9]+)*)*$"
     },
     "visibility": {
-      "description": "Effective visibility of the item (inheritance@v2 PK-INH-065). Restricted items are always internal.",
+      "description": "Effective class of the item, widest first public, internal, restricted (inheritance@v2 PK-INH-065). restricted exactly when restricted is true.",
       "enum": [
         "public",
-        "internal"
+        "internal",
+        "restricted"
       ]
     }
   },
@@ -74,7 +75,17 @@
       "then": {
         "properties": {
           "visibility": {
-            "const": "internal"
+            "const": "restricted"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "visibility": {
+            "enum": [
+              "public",
+              "internal"
+            ]
           }
         }
       }

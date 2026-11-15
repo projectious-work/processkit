@@ -8,8 +8,9 @@ one effective set of items with explicit overrides, final items and rules,
 declared winners between upstreams, and provenance on every served item,
 reviewing upstream changes, the rule that upstream access rules grant
 nothing downstream unless imported, the tracking policy of each upstream,
-and the classification of every item as `public` or `internal`. It does not
-define the item envelope and reference resolution (`ontology@v1`), the
+and the classification of every item as `public`, `internal`, or
+`restricted`. It does not
+define the item envelope and reference resolution (`ontology@v2`), the
 fields of each content kind (`content-kinds@v1`), file locations and the
 local cache (`repository-storage@v2`), command syntax, exit codes, and
 result envelopes (`cli@v2`), context assembly, caching, and the selection
@@ -298,11 +299,11 @@ recommended, "may" optional; IDs are stable and never reused.
 ## Provenance
 
 - **PK-INH-055:** processkit shall report the provenance of an item as
-  `status.provenance` (`ontology@v1` `schemas/status.schema.json`) in the
+  `status.provenance` (`ontology@v2` `schemas/status.schema.json`) in the
   shape of `schemas/provenance.schema.json`: `origin`, the location of the
   item in the repository that first provides it, `overrides`, every
   override applied on the way in the order applied, `restricted` with
-  `restrictedBy`, and `visibility`, the item's effective visibility
+  `restrictedBy`, and `visibility`, the item's effective class
   (PK-INH-065).
   A location shall name the lock entry name and `source` of the
   repository (both `null` for the serving repository), the commit, and the
@@ -411,53 +412,60 @@ never moves a `ref`; only a reviewed pull request does.
 
 ## Classification
 
-Every item is `public` or `internal`. The classification decides what
+Every item has one of three classes, from widest to narrowest: `public`,
+`internal`, and `restricted`. `restricted` is the restricted mark of
+PK-INH-031 and PK-INH-061. The class decides what
 `repository-generation@v1` and `pull-request-delivery@v1` may write into
 which repository. It is configuration of the repository that provides the
-item, not an item field, and it never changes access decisions.
+item, not an item field. A downstream repository can only narrow a class.
 
 - **PK-INH-064:** A repository shall classify each of its local items with
-  the keys `visibility`, `public`, and `internal` of the `[downstream]`
-  table of `processkit.toml` (`schemas/inheritance-config.schema.json`).
-  A local item shall be `internal` if `[downstream] restricted` or
-  `[downstream] internal` names it; otherwise it shall be `public` if
-  `visibility` is `"public"` or `[downstream] public` names it; otherwise
-  it shall be `internal`. If the key `visibility` is absent, then
-  processkit shall use `"internal"`. processkit shall read the
-  classification from the `processkit.toml` of the commit whose items it
-  resolves: the working copy for the serving repository and the locked
-  commit for an upstream.
-  <!-- owner 2026-11-14 #220 part 4; defaults D-12 -->
-- **PK-INH-065:** processkit shall compute the effective visibility of
-  every item of a repository's effective item set as follows, where
-  `internal` is more restrictive than `public`:
+  the keys `visibility`, `public`, `internal`, and `restricted` of the
+  `[downstream]` table of `processkit.toml`
+  (`schemas/inheritance-config.schema.json`). A local item shall be
+  `restricted` if `[downstream] restricted` names it; otherwise
+  `internal` if `[downstream] internal` names it; otherwise `public` if
+  `[downstream] public` names it or `visibility` is `"public"`; otherwise
+  `internal`. The key `visibility` shall accept `"public"` and
+  `"internal"`; if it is absent, then processkit shall use `"internal"`.
+  processkit shall read the classification from the `processkit.toml` of
+  the commit whose items it resolves: the working copy for the serving
+  repository and the locked commit for an upstream.
+  <!-- owner 2026-11-14 #220 part 4; owner decision Q3 2026-11-15 (three
+       classes); defaults D-12 -->
+- **PK-INH-065:** processkit shall compute the effective class of every
+  item of a repository's effective item set as follows, where `restricted`
+  is narrower than `internal` and `internal` is narrower than `public`:
   for a local item that overrides no inherited item, its classification
   (PK-INH-064); for an inherited item without a local override, the
-  effective visibility that the providing upstream computes for it by
-  these rules at its locked commit, made `internal` if the repository's
-  `[downstream] internal` names the item; for a local item that overrides
-  an inherited item, the more restrictive of the overridden item's
-  effective visibility and the overriding item's classification. Where
-  identical candidates are treated as one item (PK-INH-047), the effective
-  visibility shall be the most restrictive of the candidates'. Where a
-  winner applies (PK-INH-049), it shall be that of the winning candidate.
-  An item whose `provenance.restricted` is `true` shall be `internal`.
-  processkit shall report the effective visibility as
-  `status.provenance.visibility` (PK-INH-055). The effective visibility
-  shall not change access decisions, the effective item set, or any
+  effective class that the providing upstream computes for it by these
+  rules at its locked commit, narrowed to `internal` if the repository's
+  `[downstream] internal` names the item and that class is `public`; for
+  a local item that overrides an inherited item, the narrower of the
+  overridden item's effective class and the overriding item's
+  classification. Where identical candidates are treated as one item
+  (PK-INH-047), the effective class shall be the narrowest of the
+  candidates'. Where a winner applies (PK-INH-049), it shall be that of
+  the winning candidate. The effective class shall be `restricted` if and
+  only if `provenance.restricted` is `true`. processkit shall report the
+  effective class as `status.provenance.visibility` (PK-INH-055). The
+  order of `[[upstream]]` tables and of the entries of the `[downstream]`
+  lists shall have no effect on it. Apart from the access rules for
+  restricted items (PK-INH-031, PK-INH-061, PK-INH-062), the effective
+  class shall not change access decisions, the effective item set, or any
   served member other than `status.provenance.visibility`.
-  <!-- owner 2026-11-14 #220 part 4; defaults D-12 (tightening only along
-       the chain) -->
+  <!-- owner 2026-11-14 #220 part 4; owner decision Q3 2026-11-15;
+       defaults D-12 (narrowing only along the chain) -->
 - **PK-INH-066:** If `[downstream] public` names an inherited item without
   a local override, a local item that overrides an inherited item whose
-  effective visibility is `internal`, or a local item that
-  `[downstream] restricted` names, then `processkit validate` shall report
-  `inheritance.visibility-widened` as a validation failure, and that entry
-  shall have no effect. If a typed name in `[downstream] public` or
-  `[downstream] internal` names no item of the repository's effective item
-  set, then `processkit validate` shall report
-  `inheritance.visibility-unknown-item` as a warning. A diagnostic of
-  either code in an upstream's resolution shall not cause
+  effective class is narrower than `public`, or a local item that
+  `[downstream] internal` or `[downstream] restricted` also names, then
+  `processkit validate` shall report `inheritance.visibility-widened` as
+  a validation failure, and that entry shall have no effect. If a typed
+  name in `[downstream] public` or `[downstream] internal` names no item
+  of the repository's effective item set, then `processkit validate` shall
+  report `inheritance.visibility-unknown-item` as a warning. A diagnostic
+  of either code in an upstream's resolution shall not cause
   `inheritance.upstream-invalid` (PK-INH-048), because the entry it
   concerns has no effect.
-  <!-- owner 2026-11-14 #220 part 4 -->
+  <!-- owner 2026-11-14 #220 part 4; owner decision Q3 2026-11-15 -->

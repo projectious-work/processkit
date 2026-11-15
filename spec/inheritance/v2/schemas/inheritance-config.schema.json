@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.projectious.work/processkit/v1/inheritance/v2/inheritance-config.schema.json",
   "title": "processkit.toml inheritance keys",
-  "description": "The [[upstream]], [[winner]], and [downstream] tables of processkit.toml, shown as their JSON equivalent (inheritance@v2 PK-INH-001, PK-INH-032, PK-INH-049, PK-INH-061, PK-INH-063, PK-INH-064). Other tables are owned by other specifications; the file schema is closed (cli@v2 PK-CONFIG-001). Violations are reported as cli.config-invalid-value; a credential in a source as cli.config-forbidden-key (PK-INH-033). A track other than pin with a ref that is not a release tag is inheritance.track-ref-invalid (PK-INH-063), not a schema violation.",
+  "description": "The [[upstream]], [[winner]], and [downstream] tables of processkit.toml, shown as their JSON equivalent (inheritance@v2 PK-INH-001, PK-INH-032, PK-INH-049, PK-INH-061, PK-INH-063, PK-INH-064). Classes, widest first: public, internal, restricted (owner decision Q3 2026-11-15). Other tables are owned by other specifications; the file schema is closed (cli@v2 PK-CONFIG-001). Violations are reported as cli.config-invalid-value; a credential in a source as cli.config-forbidden-key (PK-INH-033). A track other than pin with a ref that is not a release tag is inheritance.track-ref-invalid (PK-INH-063), not a schema violation.",
   "type": "object",
   "properties": {
     "upstream": {
@@ -89,7 +89,7 @@
       "additionalProperties": false,
       "properties": {
         "visibility": {
-          "description": "Classification of every local item that no list below names otherwise (PK-INH-064).",
+          "description": "Class of every local item that no list names (PK-INH-064). restricted is given only per item, by the list restricted.",
           "enum": [
             "public",
             "internal"
@@ -97,7 +97,7 @@
           "default": "internal"
         },
         "public": {
-          "description": "Typed names of local items classified public when visibility is internal (PK-INH-064). Naming an inherited item, a local override of an internal item, or a restricted item is inheritance.visibility-widened (PK-INH-066).",
+          "description": "Typed names of local items classified public (PK-INH-064). Naming an inherited item, a local override of an item narrower than public, or an item that internal or restricted also names is inheritance.visibility-widened (PK-INH-066).",
           "type": "array",
           "uniqueItems": true,
           "default": [],
@@ -107,7 +107,7 @@
           }
         },
         "internal": {
-          "description": "Typed names of items classified internal; may name inherited items, which tightens them (PK-INH-064, PK-INH-065).",
+          "description": "Typed names of items classified internal; may name inherited items, which narrows a public one (PK-INH-064, PK-INH-065).",
           "type": "array",
           "uniqueItems": true,
           "default": [],
@@ -117,7 +117,7 @@
           }
         },
         "restricted": {
-          "description": "Typed names of local items that downstream repositories serve only under PK-INH-031. A restricted item is always internal (PK-INH-064).",
+          "description": "Typed names of local items classified restricted, the narrowest class; downstream repositories serve them only under PK-INH-031 (PK-INH-061, PK-INH-064).",
           "type": "array",
           "uniqueItems": true,
           "default": [],

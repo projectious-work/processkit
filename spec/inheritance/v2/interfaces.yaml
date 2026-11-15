@@ -11,8 +11,8 @@ version: 2
 # other specifications are referenced, not restated: the result envelope,
 # diagnostic shape, exit codes, plans, and confirmation (cli@v2); JSON
 # serialization (PK-STORE-049), the write precondition (PK-STORE-056), and
-# the local cache (repository-storage@v2); item status (ontology@v1, with
-# status.provenance in the shape of this version's
+# the local cache (repository-storage@v2); item status (ontology@v2, whose
+# status.provenance has the shape of this version's
 # schemas/provenance.schema.json); how deliver applies tracking and
 # classification (pull-request-delivery@v1).
 
@@ -112,41 +112,48 @@ configuration:
         type: string
         values: [public, internal]
         default: internal
-        meaning: classification of every local item that no list below
-          classifies otherwise (classification.local)
+        meaning: class of every local item that no list below names
+          (classification.local); restricted is given only per item, by the
+          list restricted
         requirements: [PK-INH-064]
       - name: public
         type: list of typed names
         default: []
-        meaning: local items classified public while visibility is
-          internal; no effect while visibility is public
+        meaning: local items classified public
         widening: inheritance.visibility-widened (validation) when it names
           an inherited item without a local override, a local override of
-          an internal item, or a restricted item; that entry has no effect
+          an item whose effective class is narrower than public, or a local
+          item that internal or restricted also names; that entry has no
+          effect
         unknown_item: inheritance.visibility-unknown-item (warning)
         requirements: [PK-INH-064, PK-INH-066]
       - name: internal
         type: list of typed names
         default: []
         meaning: items classified internal; may name local and inherited
-          items (tightening only)
+          items; narrows a public inherited item, no effect on a restricted
+          one
         unknown_item: inheritance.visibility-unknown-item (warning)
         requirements: [PK-INH-064, PK-INH-065, PK-INH-066]
       - name: restricted
         type: list of typed names
         default: []
-        meaning: local items of this repository that every downstream
-          repository serves only under PK-INH-031; always internal
+        meaning: local items of this repository classified restricted, the
+          narrowest class; every downstream repository serves them only
+          under PK-INH-031
+        names: local items only (as inheritance@v1)
         unknown_item: inheritance.restricted-unknown-item (warning)
         requirements: [PK-INH-031, PK-INH-061, PK-INH-064]
     typed_name: "<kind>/<name> (root Container) or <kind>/<namespace>/<name>"
+    list_order: the order of entries in each list has no effect
     example: |
       [downstream]
       visibility = "public"
       internal = ["Standard/incident-runbook-draft"]
       restricted = ["Standard/incident-runbook"]
     basis: agent-proposal (restricted); owner decision 2026-11-14 (#220)
-      (visibility, public, internal)
+      (visibility, public, internal); owner decision Q3 2026-11-15 (three
+      classes)
     requirements: [PK-INH-031, PK-INH-061, PK-INH-064, PK-INH-065,
                    PK-INH-066]
   imported_access_rules:
@@ -428,7 +435,7 @@ commands:
       the originating repository's lock entry name, source, commit, and path,
       and status.provenance.overrides lists each override with its location,
       upstream, name, version, reason, effect, and stale flag, and
-      status.provenance.visibility is public or internal
+      status.provenance.visibility is public, internal, or restricted
     requirements: [PK-INH-015, PK-INH-055, PK-INH-065, PK-PROD-009]
 
 resolution:
@@ -510,33 +517,38 @@ tracking:
   requirements: [PK-INH-063]
 
 classification:
-  values: [public, internal]   # provisional, see open OPEN-inheritance-v2-01
-  order: internal is more restrictive than public; every rule below takes
-    the most restrictive class, so it holds for a longer ordered list
+  classes: [public, internal, restricted]   # widest first
+  order: restricted is narrower than internal, internal narrower than
+    public; "narrowest" below means the last of these in that order
   local:
-    # Classification of a local item of repository R (PK-INH-064), read
-    # from R's processkit.toml at the commit whose items are resolved.
-    - "internal when [downstream] restricted or [downstream] internal
-      names it"
-    - "else public when [downstream] visibility is \"public\" or
-      [downstream] public names it"
+    # Class of a local item of repository R (PK-INH-064), read from R's
+    # processkit.toml at the commit whose items are resolved.
+    - restricted when [downstream] restricted names it
+    - else internal when [downstream] internal names it
+    - "else public when [downstream] public names it or [downstream]
+      visibility is \"public\""
     - else internal (the default visibility is internal)
   effective:
-    # Effective visibility in repository R (PK-INH-065).
-    local_item: its classification
-    inherited_item: the providing upstream's effective visibility at its
-      locked commit; internal when R's [downstream] internal names it
-    local_override: the more restrictive of the overridden item's effective
-      visibility and the overriding item's classification
-    identical_candidates: the most restrictive of the candidates
+    # Effective class in repository R (PK-INH-065).
+    local_item: its class
+    inherited_item: the providing upstream's effective class at its locked
+      commit; narrowed to internal when it is public and R's
+      [downstream] internal names it
+    local_override: the narrower of the overridden item's effective class
+      and the overriding item's class
+    identical_candidates: the narrowest of the candidates
     winner: that of the winning candidate
-    restricted: provenance.restricted true implies internal
-    tightening_only: no repository can make an item public that an
-      upstream classifies internal
+    restricted: the effective class is restricted exactly when
+      provenance.restricted is true
+    narrowing_only: no repository can make an item wider than an upstream
+      classifies it
+    order_independence: "[[upstream]] order, lock entry order, and list
+      entry order never change a class"
   reported_as: status.provenance.visibility (schemas/provenance.schema.json)
   not_an_item_field: true
-  no_access_effect: access decisions, the effective item set, and serving
-    are unchanged by the classification
+  access_effect: only the restricted class has one, the v1 rules for
+    restricted items (access.restricted_items); public and internal change
+    no access decision, and no class changes the effective item set
   used_by: [repository-generation@v1 (allow-internal),
     pull-request-delivery@v1 (confidentiality guard)]
   diagnostics:
@@ -546,11 +558,14 @@ classification:
     in_upstreams: neither code makes an upstream invalid (PK-INH-048 does
       not apply)
   check: describe in a project inheriting from company (visibility public,
-    one item internal) through platform (visibility internal, internal
-    naming one company item) reports public only for company items that
-    neither marks internal and that platform does not override
-  basis: owner decision 2026-11-14 (#220)
-  requirements: [PK-INH-055, PK-INH-064, PK-INH-065, PK-INH-066]
+    one item internal, one restricted) through platform (visibility
+    internal, internal naming one company item) reports public only for
+    company items that neither marks narrower and that platform does not
+    override, and restricted exactly where provenance.restricted is true
+  basis: owner decision 2026-11-14 (#220); owner decision Q3 2026-11-15
+    (three classes, default internal, narrowing only)
+  requirements: [PK-INH-055, PK-INH-061, PK-INH-064, PK-INH-065,
+                 PK-INH-066]
 
 fields:
   # Item fields that express inheritance. content-kinds@v1 owns them (the
@@ -631,7 +646,7 @@ override_effects:
 results:
   provenance:
     applies_to: every served item (CLI and MCP)
-    member: status.provenance (ontology@v1 schemas/status.schema.json)
+    member: status.provenance (ontology@v2 schemas/status.schema.json)
     schema: schemas/provenance.schema.json
     fields:
       origin: "{upstream, source, commit, path} of the repository that first
@@ -642,16 +657,17 @@ results:
       restricted: boolean
       restrictedBy: lock entry name of the marking repository (present only
         when restricted is true)
-      visibility: "public or internal: the effective visibility
-        (classification.effective); internal whenever restricted is true"
+      visibility: "public, internal, or restricted: the effective class
+        (classification.effective); restricted exactly when restricted is
+        true"
     repository_identity: lock entry name (upstream) plus source
     references: status.references[].origin is the target's
       provenance.origin (a location)
     upstream_identity: kept for every inherited item
     list_and_context_results: carried as mcp-context-serving@v2 defines,
       with the same object
-    status_schema: ontology@v1 schemas/status.schema.json with
-      status.provenance and status.references[].origin in the shapes of
+    status_schema: ontology@v2 schemas/status.schema.json, whose
+      status.provenance and status.references[].origin have the shapes of
       this version's schemas/provenance.schema.json
     basis: agent-proposal; owner decision 2026-11-14 (#220) (visibility)
     requirements: [PK-INH-011, PK-INH-015, PK-INH-055, PK-INH-065,
@@ -707,7 +723,7 @@ access:
       own rules and the downstream repository's own rules allow it
     stdio_and_cli: served to the local principal like every item
       (access-control@v1 PK-ACC-001); provenance.restricted is true
-    visibility: always internal (PK-INH-065)
+    visibility: always restricted (PK-INH-065)
   basis: agent-proposal
   requirements: [PK-INH-030, PK-INH-031, PK-INH-059, PK-INH-060,
                  PK-INH-061, PK-INH-062]
@@ -779,8 +795,8 @@ errors:
        requirements: [PK-INH-063]}
     - {code: inheritance.visibility-widened, category: validation,
        scope: configuration, next_action: fix-configuration,
-       evidence: "{item, reason: inherited | internal-upstream |
-       restricted}", reported_by: [validate], requirements: [PK-INH-066]}
+       evidence: "{item, reason: inherited | narrower-upstream |
+       narrower-list}", reported_by: [validate], requirements: [PK-INH-066]}
     - {code: inheritance.visibility-unknown-item, severity: warning,
        scope: configuration, evidence: "{item, list: public | internal}",
        reported_by: [validate], requirements: [PK-INH-066]}
@@ -821,20 +837,6 @@ git_boundary:
   requirements: [PK-PROD-026, PK-INH-003, PK-INH-021, PK-INH-036]
 
 open:
-  - id: OPEN-inheritance-v2-01
-    topic: set of classification values
-    state: the owner is reconsidering whether classification has more than
-      two classes (for example public, an organization-internal class, and
-      a class for private client repositories). The values public and
-      internal, their order, and the [downstream] keys visibility, public,
-      and internal are provisional until that decision. The rules of
-      classification.local and classification.effective are written over
-      an ordered set of classes (most restrictive wins) so that more values
-      change only the value list, the keys that name items per class, and
-      the schemas.
-    blocks: freeze of PK-INH-064, PK-INH-065, PK-INH-066, the member
-      visibility of PK-INH-055, and schemas/inheritance-config.schema.json
-      and schemas/provenance.schema.json
   - id: OPEN-inheritance-v2-02
     topic: delivery trigger model
     state: the owner is reconsidering whether delivery is pushed from a

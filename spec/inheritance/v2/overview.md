@@ -18,9 +18,10 @@ standards reach repositories by reviewed pull requests by default, with
 MCP as an additional route. Inheritance stays the accumulator and is
 otherwise unchanged. It gains what delivery needs from it: a tracking
 policy per upstream (`track`), so a repository says which releases it
-accepts; a classification of every item as `public` or `internal`, so
-internal content never reaches a public repository; the effective
-visibility in provenance; and the admission of `processkit deliver` as
+accepts; a classification of every item as `public`, `internal`, or
+`restricted` (owner decision Q3, 2026-11-15), so content never reaches a
+repository wider than its class allows; the effective class in
+provenance; and the admission of `processkit deliver` as
 the second command that reads upstreams, for its target repositories
 only, with its own credentials.
 
@@ -53,7 +54,7 @@ This slug does not cover:
 
 - the item envelope, typed references (including resolving references to
   inherited items through the lock, PK-MODEL-022), and upstream ontology
-  extensions — `ontology@v1`;
+  extensions, and the status schema — `ontology@v2`;
 - the fields and schemas of each kind, including the Standard schema that
   defines `final` and `overrides` — `content-kinds@v1`;
 - the location of `processkit.lock`, the `.processkit/` cache, atomic writes,
@@ -92,6 +93,10 @@ This slug does not cover:
   violation of confidentiality fails closed. The design is
   `dev-notes/cycles/PK1-P11/spec-architecture.md` (sections 2.2, 3.4,
   4.3; defaults D-12 and D-14).
+- **Owner decision Q3, 2026-11-15** Three classes, widest first:
+  `public`, `internal`, `restricted`; `restricted` is the existing
+  restricted mark; default `internal`; downstream repositories only
+  narrow.
 
 ## Design notes for version 2
 
@@ -100,35 +105,38 @@ This slug does not cover:
   a release-tag `ref` and `pin` otherwise keeps every v1 configuration
   valid. Only `processkit deliver` reads it; `fetch` and `lock` ignore it,
   so the lock format is unchanged.
-- **Classification is configuration, not an item field.** The providing
-  repository classifies its local items in `[downstream]`, next to
-  `restricted`. The default `internal` fails closed: a repository that
+- **Three classes, configuration, not an item field.** By owner decision
+  Q3 (2026-11-15) the classes are, widest first, `public`, `internal`,
+  and `restricted`. `restricted` is the restricted mark of v1, now the
+  narrowest class, with its access rules unchanged; it is still given per
+  local item only. The providing repository classifies its local items in
+  `[downstream]`. The default `internal` fails closed: a repository that
   says nothing, including every v1 repository, publishes nothing as
-  public. Downstream repositories can only tighten (`internal`), never
-  widen; an override cannot widen what it overrides. A restricted item is
-  always internal, because restriction is stronger than confidentiality.
-- **Effective visibility in provenance.** `status.provenance.visibility`
-  lets `describe`, MCP, generation, and delivery read one computed value.
-  `ontology@v1` `status.schema.json` refers to the provenance schema of
-  `inheritance@v1`; results of this version carry `status.provenance` in
-  the shape of this version's schema (`interfaces.yaml`,
-  `results.provenance.status_schema`).
+  public. Downstream repositories can only narrow (`internal`), never
+  widen; an override cannot widen what it overrides.
+- **Effective class in provenance.** `status.provenance.visibility` lets
+  `describe`, MCP, generation, and delivery read one computed value. It is
+  `restricted` exactly when `status.provenance.restricted` is true.
+  `ontology@v2` carries this provenance shape in its status schema
+  (`interfaces.yaml`, `results.provenance.status_schema`).
+- **No order.** As in v1, the order of `[[upstream]]` tables, lock
+  entries, and list entries has no effect on any result, the class
+  included.
 - **Upstream diagnostics.** A widening entry in an upstream has no effect,
   so it does not make the upstream invalid downstream (PK-INH-066 against
   PK-INH-048).
 
 ## Open owner points
 
-Two points are open with the owner and recorded in `interfaces.yaml`
-(`open`); this version stays a draft until they are answered:
+One point is open with the owner and recorded in `interfaces.yaml`
+(`open`); this version stays a draft until it is answered. (The former
+OPEN-inheritance-v2-01, the set of classes, is closed by owner decision Q3
+of 2026-11-15.)
 
-- OPEN-inheritance-v2-01: the classification may get more than two
-  classes. The rules are written over an ordered set of classes, so more
-  classes change the value list, the keys, and the schemas, not the
-  structure.
 - OPEN-inheritance-v2-02: delivery may be triggered from a target registry
   or by a central runner that discovers targets from their
-  `processkit.toml`. `track` stays in either model.
+  `processkit.toml`. `track` stays in either model, and nothing in this
+  version assumes either.
 
 ## Provenance
 
