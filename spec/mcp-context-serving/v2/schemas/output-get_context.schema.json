@@ -65,7 +65,7 @@
   "$defs": {
     "diagnostic": {
       "title": "processkit diagnostic",
-      "description": "One diagnostic in the shape of cli@v2 schemas/diagnostic.schema.json (embedded so the schema is self-contained; mcp-context-serving@v2 PK-MCP-085).",
+      "description": "One diagnostic in the shape of cli@v2 schemas/diagnostic.schema.json (embedded so the schema is self-contained; mcp-context-serving@v2 PK-MCP-085). One diagnostic as carried in the result envelope (cli@v2 PK-OUT-007). The same shape is used by every processkit command. The owning specification of a code assigns its category.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -100,7 +100,7 @@
           ]
         },
         "scope": {
-          "description": "What the diagnostic is about.",
+          "description": "What the diagnostic is about. target: a remote delivery target (pull-request-delivery@v1); added in cli@v2.",
           "enum": [
             "invocation",
             "configuration",
@@ -108,7 +108,8 @@
             "file",
             "item",
             "upstream",
-            "server"
+            "server",
+            "target"
           ]
         },
         "message": {
@@ -139,12 +140,13 @@
           "minLength": 1
         },
         "nextAction": {
-          "description": "Machine-readable next action from a closed set.",
+          "description": "Machine-readable next action from a closed set. run-generate (run processkit generate) is added in cli@v2.",
           "enum": [
             "fix-invocation",
             "fix-content",
             "fix-configuration",
             "run-fetch",
+            "run-generate",
             "commit-or-stash",
             "confirm",
             "rerun",
@@ -390,7 +392,7 @@
     },
     "status": {
       "title": "processkit derived item status",
-      "description": "Item status in the shape of ontology@v1 schemas/status.schema.json, with provenance and references[].origin in the shapes of inheritance@v2 (embedded). $defs/listStatus is the status of list and get_context entries.",
+      "description": "Item status in the shape of ontology@v2 schemas/status.schema.json, whose provenance and references[].origin have the shapes of inheritance@v2 (both embedded). $defs/listStatus is the status of list and get_context entries.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -448,7 +450,7 @@
           }
         },
         "provenance": {
-          "description": "Provenance of the item (inheritance@v2 PK-INH-015, PK-INH-055).",
+          "description": "Provenance of the item (inheritance@v2 PK-INH-015, PK-INH-055), including visibility.",
           "$ref": "#/$defs/provenance"
         },
         "references": {
@@ -563,10 +565,11 @@
           "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:/[a-z][a-z0-9]*(?:-[a-z0-9]+)*)*$"
         },
         "visibility": {
-          "description": "Effective visibility of the item (inheritance@v2 PK-INH-065). Restricted items are always internal.",
+          "description": "Effective class of the item, widest first public, internal, restricted (inheritance@v2 PK-INH-065). restricted exactly when restricted is true.",
           "enum": [
             "public",
-            "internal"
+            "internal",
+            "restricted"
           ]
         }
       },
@@ -604,7 +607,17 @@
           "then": {
             "properties": {
               "visibility": {
-                "const": "internal"
+                "const": "restricted"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "visibility": {
+                "enum": [
+                  "public",
+                  "internal"
+                ]
               }
             }
           }

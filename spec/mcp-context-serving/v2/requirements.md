@@ -255,12 +255,12 @@ call. Pinning limits relevance; it is not a confidentiality control.
 - **PK-MCP-060:** Every entry of a `get_context` or `list` result shall
   carry the item's identity, its trust class (PK-MCP-087), the served item
   at the entry's level with the `disclosure` members of content-kinds@v1,
-  and `status` in the shape of ontology@v1 `schemas/status.schema.json`
-  `$defs/listStatus`, with `status.provenance` in the shape of
+  and `status` in the shape of ontology@v2 `schemas/status.schema.json`
+  `$defs/listStatus`, whose `status.provenance` has the shape of
   inheritance@v2 `schemas/provenance.schema.json`. Entries shall not carry
   the full `status` of single-item results.
-  <!-- agent proposal: OPEN-mcp-context-serving-01; changed in v2:
-       provenance of inheritance@v2 (member visibility) -->
+  <!-- agent proposal: OPEN-mcp-context-serving-01; changed in v2: status
+       of ontology@v2, provenance of inheritance@v2 (member visibility) -->
 - **PK-MCP-061:** The `level` argument of `get_context` shall accept 0 and 1
   and shall default to 0. The `level` argument of `get` shall accept 0, 1,
   and 2 and shall default to 1, or to 2 when `section` is given. If `get` is
@@ -440,8 +440,14 @@ call. Pinning limits relevance; it is not a confidentiality control.
   budget, then the MCP server shall use the summarized form. If the
   summarized form exceeds the budget, then the MCP server shall use the
   fallback form and shall log the warning
-  `mcp-context-serving.briefing-over-budget`.
-  <!-- agent proposal: OPEN-mcp-context-serving-04 -->
+  `mcp-context-serving.briefing-over-budget`. The MCP server shall render
+  every value that the briefing takes from an item or from configuration
+  on one line by the rule of `interfaces.yaml`
+  (`briefing.format.single_line_text`). Other specifications that render
+  the same lines, such as `repository-generation@v1`, cite this rule.
+  <!-- agent proposal: OPEN-mcp-context-serving-04; changed in v2: one-line
+       text rule stated here as its home (#220, one renderer for MCP and
+       generation) -->
 
 ## Runtime limits and errors
 

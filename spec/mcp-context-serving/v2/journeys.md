@@ -196,6 +196,10 @@ Steps:
 3. Set the budget to 4096 and give `always-on` rules of 5000 bytes in
    total; reconnect.
 4. Set `briefing.budget-bytes = 1000` and run `processkit config view`.
+5. Restore the budget of step 2, set the text of the first rule of
+   `always-on` to `"\tKeep\r\n\nlogs\u2028short. "` (JSON escapes) and
+   the `spec.title` of `release-rules` to `"Release\nrules"`, commit, and
+   reconnect.
 
 Expected results:
 
@@ -207,6 +211,11 @@ Expected results:
 - Step 3 gives the fallback form and logs
   `mcp-context-serving.briefing-over-budget`.
 - Step 4 fails with `cli.config-invalid-value`.
+- Step 5: the rule line reads `- <rule.id> <rule.level>: Keep logs
+  short.` on one line (`briefing.format.single_line_text`: inner runs of
+  control and line separator characters become one space, outer ones and
+  outer white space are removed), and the index line of `release-rules`
+  starts with `- Standard/root/release-rules: Release rules - `.
 
 Covers: PK-MCP-010, PK-MCP-011, PK-MCP-012, PK-MCP-069, PK-MCP-070.
 

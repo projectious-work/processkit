@@ -98,7 +98,7 @@
   "$defs": {
     "status": {
       "title": "processkit derived item status",
-      "description": "Item status in the shape of ontology@v1 schemas/status.schema.json, with provenance and references[].origin in the shapes of inheritance@v2 (embedded). $defs/listStatus is the status of list and get_context entries.",
+      "description": "Item status in the shape of ontology@v2 schemas/status.schema.json, whose provenance and references[].origin have the shapes of inheritance@v2 (both embedded). $defs/listStatus is the status of list and get_context entries.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -156,7 +156,7 @@
           }
         },
         "provenance": {
-          "description": "Provenance of the item (inheritance@v2 PK-INH-015, PK-INH-055).",
+          "description": "Provenance of the item (inheritance@v2 PK-INH-015, PK-INH-055), including visibility.",
           "$ref": "#/$defs/provenance"
         },
         "references": {
@@ -271,10 +271,11 @@
           "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:/[a-z][a-z0-9]*(?:-[a-z0-9]+)*)*$"
         },
         "visibility": {
-          "description": "Effective visibility of the item (inheritance@v2 PK-INH-065). Restricted items are always internal.",
+          "description": "Effective class of the item, widest first public, internal, restricted (inheritance@v2 PK-INH-065). restricted exactly when restricted is true.",
           "enum": [
             "public",
-            "internal"
+            "internal",
+            "restricted"
           ]
         }
       },
@@ -312,7 +313,17 @@
           "then": {
             "properties": {
               "visibility": {
-                "const": "internal"
+                "const": "restricted"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "visibility": {
+                "enum": [
+                  "public",
+                  "internal"
+                ]
               }
             }
           }

@@ -59,7 +59,8 @@ This slug does not cover:
 - generated instruction-file blocks and skills, which use the consumption
   set of this specification — `repository-generation@v1`;
 - the ontology registry served by the `ontology` tool, and `status` —
-  `ontology@v1`;
+  `ontology@v2` (its status schema carries the provenance of
+  `inheritance@v2`);
 - the shared server's paths `/mcp` and `/healthz`, the access set and its
   digest, per-principal limits, and which verb each operation needs —
   `access-control@v1`;
@@ -107,8 +108,8 @@ This slug does not cover:
   such as the `mcp` Python SDK 2.3.0, rejected every result. Version 2
   publishes one input and one output schema per tool, each with every
   definition embedded and every `$ref` a same-document pointer. The data
-  schemas embed the provenance of `inheritance@v2` and the diagnostic
-  shape of `cli@v2`. The generic `tool-result` and `tool-inputs` schemas
+  schemas embed the status of `ontology@v2` with the provenance of
+  `inheritance@v2`, and the diagnostic shape of `cli@v2`. The generic `tool-result` and `tool-inputs` schemas
   of v1 are replaced by the per-tool files, so one shape has one
   definition per tool.
 - **Selection is a consumption filter.** It pins the stdio server and the

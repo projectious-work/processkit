@@ -203,6 +203,20 @@ briefing:
     counts: computed over the same items only (access-control@v1 filtering)
   format:
     encoding: UTF-8, LF line endings, one LF at the end
+    single_line_text:
+      # Applied to every placeholder value below (<spec.title>, <kind>,
+      # <namespace>, <name>, <spec.version>, <rule.id>, <rule.level>,
+      # <rule.text>, <spec.summary>, <key>, <value>, <p1>...) before it is
+      # placed in a line. Home of the rule; repository-generation@v1 cites
+      # it (PK-MCP-070).
+      steps:
+        - every maximal run of characters of Unicode general category Cc,
+          Zl, or Zp is removed when it is at the start or at the end of the
+          value, and is replaced by one space (U+0020) otherwise
+        - leading and trailing characters for which Python str.isspace() is
+          true are removed
+      example: "\"a\\n\\nb \" becomes \"a b\""
+      requirements: [PK-MCP-070]
     full: |
       # processkit briefing
 
@@ -298,8 +312,8 @@ tools:
          default: "1; 2 when section is given"}
       - {name: section, required: false, key: content-kinds@v1 sections}
     data: the served item at the level (content-kinds@v1 levels, members
-      `disclosure.*`) with full `status` (ontology@v1 status.schema.json,
-      status.provenance per inheritance@v2); output-get.schema.json
+      `disclosure.*`) with full `status` (ontology@v2 status.schema.json,
+      whose provenance is that of inheritance@v2); output-get.schema.json
       constrains status fully and the other item members to kind and
       metadata
     selection: an item outside the consumption set is still served
@@ -384,12 +398,12 @@ entries:
     trust: instruction | reference (PK-MCP-087)
     item: content-kinds@v1 levels members at the level, including
       disclosure.*, without status
-    status: ontology@v1 schemas/status.schema.json $defs/listStatus
+    status: ontology@v2 schemas/status.schema.json $defs/listStatus
       (validation.outcome, digest, source, provenance, uncommitted);
       provenance per inheritance@v2 schemas/provenance.schema.json
       (including visibility)
     basis: get_context only
-  status_rule: full status only in get and explain (ontology@v1 PK-MODEL-062)
+  status_rule: full status only in get and explain (ontology@v2 PK-MODEL-062)
   basis: agent-proposal
   requirements: [PK-MCP-060, PK-MCP-087]
 
@@ -549,6 +563,8 @@ selection:
       check of processkit validate)
   not_applied_by: [processkit mcp serve --http (PK-MCP-100), processkit
     fetch, processkit lock, processkit config view]
+  order: the order of profiles, of languages, and of [[selection.exclude]]
+    tables has no effect on any result (P and the digest are sorted)
   read_per_generation: the selection is read from processkit.toml of the
     generation of each request; a change applies from the next request
   applied_exclusions: every [[selection.exclude]] table except one naming a

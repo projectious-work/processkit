@@ -65,7 +65,7 @@
   "$defs": {
     "diagnostic": {
       "title": "processkit diagnostic",
-      "description": "One diagnostic in the shape of cli@v2 schemas/diagnostic.schema.json (embedded so the schema is self-contained; mcp-context-serving@v2 PK-MCP-085).",
+      "description": "One diagnostic in the shape of cli@v2 schemas/diagnostic.schema.json (embedded so the schema is self-contained; mcp-context-serving@v2 PK-MCP-085). One diagnostic as carried in the result envelope (cli@v2 PK-OUT-007). The same shape is used by every processkit command. The owning specification of a code assigns its category.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -100,7 +100,7 @@
           ]
         },
         "scope": {
-          "description": "What the diagnostic is about.",
+          "description": "What the diagnostic is about. target: a remote delivery target (pull-request-delivery@v1); added in cli@v2.",
           "enum": [
             "invocation",
             "configuration",
@@ -108,7 +108,8 @@
             "file",
             "item",
             "upstream",
-            "server"
+            "server",
+            "target"
           ]
         },
         "message": {
@@ -139,12 +140,13 @@
           "minLength": 1
         },
         "nextAction": {
-          "description": "Machine-readable next action from a closed set.",
+          "description": "Machine-readable next action from a closed set. run-generate (run processkit generate) is added in cli@v2.",
           "enum": [
             "fix-invocation",
             "fix-content",
             "fix-configuration",
             "run-fetch",
+            "run-generate",
             "commit-or-stash",
             "confirm",
             "rerun",

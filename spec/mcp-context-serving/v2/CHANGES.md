@@ -33,10 +33,13 @@ Changed:
 
 - PK-MCP-058: each result validates against its tool's output schema
   (OD-19).
-- PK-MCP-060: entry `status.provenance` in the shape of `inheritance@v2`
-  (adds `visibility`).
+- PK-MCP-060: entry `status` in the shape of `ontology@v2`, whose
+  provenance is that of `inheritance@v2` (adds `visibility`).
 - PK-MCP-065: `explain` `applicability` adds `withinSelection` and
   `exclusionReason`.
+- PK-MCP-070: every value the briefing takes from an item is rendered on
+  one line by `briefing.format.single_line_text`, the home of the rule
+  that `repository-generation@v1` cites.
 - PK-MCP-073: an item that an applied exclusion names is reported with the
   reason `selection` instead of `profile` or `pinned-profile`; with
   `excluded` true, `list` also pages selection-excluded entries.
@@ -64,6 +67,7 @@ Retired:
   v2, `tool_schemas`, `validating_clients`); `briefing`, `tools`,
   `tool_results`, `entries`, `resources`, `prompts`, `matching`,
   `pinning`, `normalization`, `cache_key`, `pagination`,
+  `briefing.format.single_line_text`,
   `configuration`, `health` (project-configuration check on stdio),
   `diagnostics`, `errors` (four new codes), `prohibitions`,
   `performance` (open-loop `method.concurrency`, objective text); new
@@ -78,7 +82,8 @@ Retired:
 - `schemas/context-result.schema.json`, `schemas/list-result.schema.json`,
   `schemas/explain-result.schema.json`: self-contained; `excluded.selection`
   and reason `selection`; `withinSelection` and `exclusionReason`;
-  embedded status with `inheritance@v2` provenance; new `$id` under
+  embedded `ontology@v2` status with `inheritance@v2` provenance and the
+  `cli@v2` diagnostic; new `$id` under
   `https://schemas.projectious.work/processkit/v1/mcp-context-serving/v2/`.
 - `schemas/project-config.schema.json`: `[selection]` table; new `$id`
   under the same prefix.
