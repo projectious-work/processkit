@@ -7,7 +7,7 @@ is layered and reported, and the platforms it supports. The CLI serves
 humans, authoring agents that use shell tools, and automation, through the
 same application core as the MCP server. The semantics of what individual
 commands validate, resolve, assemble, generate, deliver, or authorize belong
-to the slugs that own that behavior (`ontology@v1`, `repository-storage@v2`,
+to the slugs that own that behavior (`ontology@v2`, `repository-storage@v2`,
 `content-kinds@v1`, `inheritance@v2`, `mcp-context-serving@v2`,
 `access-control@v1`, `security@v2`, `v0-migration@v1`,
 `repository-generation@v1`, `pull-request-delivery@v1`).
@@ -163,7 +163,7 @@ beyond this table are listed with the command in `interfaces.yaml`
 - **PK-CLI-049:** The processkit CLI shall accept a TYPE case-insensitively
   as the kind's name, its plural, or its short name, as listed in
   `interfaces.yaml` (`type_names`) for the kinds of this release and as
-  declared by an OntologyExtension (`plural`, `shortName`, `ontology@v1`)
+  declared by an OntologyExtension (`plural`, `shortName`, `ontology@v2`)
   for extension kinds. NAME shall be case-sensitive. If TYPE names no
   kind, then the processkit CLI shall fail with `content-kinds.unknown-kind`
   as a usage error. `processkit explain TYPE` shall also accept every concept
@@ -172,7 +172,8 @@ beyond this table are listed with the command in `interfaces.yaml`
   a concept shall fail with `ontology.unknown-concept`, as the MCP `ontology`
   tool does. When a resource command is run without NAME, it shall
   address every resource of the type in the selected scope (PK-CLI-051).
-  <!-- agent proposal: owner decision 2026-11-11 (#212), CLI style B -->
+  <!-- agent proposal: owner decision 2026-11-11 (#212), CLI style B;
+       changed in v2: citation of ontology@v2 -->
 - **PK-CLI-050:** The processkit CLI shall accept `-o`/`--output` with
   the values `json`, `yaml`, `name`, and `wide`. `json` shall write exactly
   one result envelope (PK-OUT-001). `yaml` shall write the same envelope as
@@ -187,13 +188,14 @@ beyond this table are listed with the command in `interfaces.yaml`
   <!-- agent proposal: owner decision 2026-11-11 (#212), CLI style B -->
 - **PK-CLI-051:** When a resource command is run without `-n`/`--namespace`,
   the processkit CLI shall use the namespace of the root Container
-  (`ontology@v1`). When `processkit get TYPE` is run with
+  (`ontology@v2`). When `processkit get TYPE` is run with
   `-A`/`--all-namespaces`, the processkit CLI shall address every
   namespace and shall omit `namespace` from the MCP call. `-A` shall be
   accepted only by `get TYPE` without NAME, and elsewhere shall fail with
   `cli.option-not-applicable`; `-A` together with `-n` shall fail with
   `cli.conflicting-options`.
-  <!-- agent proposal: owner decision 2026-11-11 (#212), CLI style B -->
+  <!-- agent proposal: owner decision 2026-11-11 (#212), CLI style B;
+       changed in v2: citation of ontology@v2 -->
 - **PK-CLI-052:** Every writing command shall accept
   `--dry-run=none|client|server`; `--dry-run` without a value shall mean
   `client`, and `none`, the default, shall run the command. A value shall

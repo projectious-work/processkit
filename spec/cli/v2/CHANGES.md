@@ -41,8 +41,9 @@ Changed:
 - PK-CLI-052: `--dry-run` meanings for `deliver` (provisional).
 - PK-OUT-006: envelope `apiVersion` `cli.processkit.projectious.work/v2`;
   `partial` outcome rule for `deliver` (provisional).
-- PK-CLI-036, PK-CLI-038, PK-CLI-044, PK-CLI-053: citations only
-  (`repository-storage@v2`, `inheritance@v2`); behaviour unchanged.
+- PK-CLI-036, PK-CLI-038, PK-CLI-044, PK-CLI-049, PK-CLI-051,
+  PK-CLI-053: citations only (`repository-storage@v2`, `inheritance@v2`,
+  `ontology@v2`); behaviour unchanged.
 
 Retired: none.
 
@@ -83,7 +84,7 @@ Retired: none.
   `https://schemas.projectious.work/processkit/v1/cli/v2/plan.schema.json`.
 - `schemas/version.schema.json`: `resultContractVersion` const
   `cli.processkit.projectious.work/v2`; descriptions name the v2 contract
-  versions; new `$id`
+  versions and `ontology@v2`; new `$id`
   `https://schemas.projectious.work/processkit/v1/cli/v2/version.schema.json`.
 
 Every other file is byte-identical to `cli@v1`.

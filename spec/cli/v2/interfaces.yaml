@@ -37,9 +37,9 @@ command_style:
 
 type_names:
   # TYPE accepts any of these, compared case-insensitively. Extension kinds
-  # declare plural and shortName in their OntologyExtension (ontology@v1).
+  # declare plural and shortName in their OntologyExtension (ontology@v2).
   # A name, plural, or short name that collides with another entry or with
-  # `context` is rejected by ontology@v1 validation.
+  # `context` is rejected by ontology@v2 validation.
   kinds:
     - {kind: Standard, plural: standards, short: std}
     - {kind: ProcessSpecification, plural: processspecifications,
@@ -135,7 +135,7 @@ scope_options:
     - name: -n, --namespace
       value: N
       applies_to: [get, describe, create, validate, format, auth can-i]
-      default: the root Container (namespace root, ontology@v1)
+      default: the root Container (namespace root, ontology@v2)
       requirements: [PK-CLI-051]
     - name: -A, --all-namespaces
       applies_to: get TYPE without NAME; elsewhere cli.option-not-applicable
@@ -144,7 +144,7 @@ scope_options:
       requirements: [PK-CLI-051]
     - name: -l, --selector
       value: S
-      grammar: ontology@v1 selectors
+      grammar: ontology@v2 selectors
       applies_to: get TYPE without NAME
       requirements: [PK-CLI-049]
     - name: -f, --filename
@@ -459,7 +459,7 @@ commands:
     writes: nothing
     mcp_equivalent: ontology()
     text_columns: concept name, plural, short name, definition or instance
-    semantics_owner: ontology@v1
+    semantics_owner: ontology@v2
     requirements: [PK-PROD-005, PK-CLI-001, PK-CLI-002, PK-CLI-040]
   - name: explain
     synopsis: processkit explain TYPE
@@ -468,7 +468,7 @@ commands:
            name (type_names)}
     writes: nothing
     mcp_equivalent: ontology(concept)
-    semantics_owner: ontology@v1
+    semantics_owner: ontology@v2
     requirements: [PK-PROD-005, PK-CLI-001, PK-CLI-002, PK-CLI-040,
                    PK-CLI-049]
   - name: auth
@@ -544,7 +544,7 @@ commands:
                       ontologyVersion, mcpToolContractVersion,
                       resultContractVersion, lockFormatVersion]
     values_owned_by:
-      ontologyVersion: ontology@v1
+      ontologyVersion: ontology@v2
       contentApiVersions: repository-storage@v2, content-kinds@v1
       mcpToolContractVersion: mcp-context-serving@v2
         (mcp.processkit.projectious.work/v2)
@@ -881,7 +881,7 @@ configuration:
              item, reason", owner: mcp-context-serving@v2,
            requirements: [PK-MCP-095]}
         - {keys: "[generation] instruction-files, skill-links,
-             always-on-budget-bytes, upstreams, allow-internal (provisional);
+             always-on-budget-bytes, upstreams, allow-internal;
              [publish] skill-prefix", owner: repository-generation@v1,
            requirements: [PK-GEN-001, PK-GEN-008]}
       forbidden: [authenticators, credentials, listen addresses, executables,

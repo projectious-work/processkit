@@ -41,7 +41,7 @@ and reporting, and the supported platforms.
 This slug does not cover:
 
 - the item envelope, relations, selectors, and the ontology registry —
-  `ontology@v1`;
+  `ontology@v2`;
 - repository layout, file formats, atomic writes, symbolic-link writes, the
   overwrite rule (PK-STORE-022), and the Git boundary —
   `repository-storage@v2`;
@@ -125,7 +125,7 @@ v2.2.0): verb–resource grammar as in kubectl, `processkit <verb> TYPE
 the full mapping from the #197 commands.
 
 processkit manages many resource types of one API (the kinds of
-`ontology@v1` and `content-kinds@v1`) with a shared set of read operations
+`ontology@v2` and `content-kinds@v1`) with a shared set of read operations
 and declarative, Git-tracked state, the case style B is made for. The #197
 commands changed name; the owner accepted that.
 

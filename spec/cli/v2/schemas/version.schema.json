@@ -18,7 +18,7 @@
       "pattern": "^[0-9a-f]{40}$"
     },
     "ontologyVersion": {
-      "description": "Version of the published ontology registry (ontology@v1).",
+      "description": "Version of the published ontology registry (ontology@v2).",
       "type": "string",
       "minLength": 1
     },
