@@ -163,7 +163,7 @@ kind_locations:
     format: json
     basis: agent-proposal
     requirements: [PK-STORE-002, PK-STORE-045]
-  - kinds: [extension definitions (ontology@v1 PK-MODEL-040)]
+  - kinds: [extension definitions (ontology@v2 PK-MODEL-040)]
     path: ontology/extensions/<name>.json
     format: json
     basis: agent-proposal
@@ -195,7 +195,7 @@ location_rules:
     served)
   instance_kinds: a file whose kind is an instance concept (for example
     WorkItem or LogEntry) is reported with the instance-concept diagnostic
-    of ontology@v1 (PK-MODEL-003, code `ontology.instance-kind`); it is
+    of ontology@v2 (PK-MODEL-003, code `ontology.instance-kind`); it is
     never served, and processkit
     reports no storage.location-mismatch for it in addition
   basis: agent-proposal
@@ -352,7 +352,7 @@ fields:
       (v0-migration@v1 recognition rules)
     supported_list_source: processkit version (cli@v2 PK-OUT-005, PK-OUT-010)
     effect: validation uses the schema of the declared apiVersion
-    missing: the missing-envelope-field diagnostic of ontology@v1
+    missing: the missing-envelope-field diagnostic of ontology@v2
       (PK-MODEL-010)
     unsupported: storage.unsupported-api-version (category validation;
       item not served)
@@ -560,7 +560,7 @@ served_results:
     - the revision field of MCP results (mcp-context-serving@v2
       PK-MCP-033)
   per_item:
-    field: status.uncommitted (boolean; status shape owned by ontology@v1,
+    field: status.uncommitted (boolean; status shape owned by ontology@v2,
       OPEN-ontology-05)
     true_when: any source file of the item (for a Skill, any file in its
       directory) is untracked, or has a staged or unstaged change relative

@@ -251,7 +251,7 @@ Expected results:
 - The second fails with `storage.unsupported-api-version` and is not
   listed.
 - The third fails with the missing-envelope-field diagnostic of
-  `ontology@v1` and is not listed.
+  `ontology@v2` and is not listed.
 
 Covers: PK-STORE-031, PK-STORE-061
 
@@ -336,7 +336,7 @@ Expected results:
 
 - The ProcessSpecification validates and is served.
 - Each instance file fails with the instance-concept diagnostic of
-  `ontology@v1` and with no `storage.location-mismatch`; neither is served.
+  `ontology@v2` and with no `storage.location-mismatch`; neither is served.
 - No event log, LogEntry record, work-item instance, session transcript, or
   agent memory exists in the repository or in `.processkit/` after the
   journey.

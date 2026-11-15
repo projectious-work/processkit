@@ -48,10 +48,10 @@ Retired: none.
   `directory_removal`, `generated_file_permissions`); `git` (`scope`,
   provisional `remote_writes`); `errors` (`storage.symlink-escape` also
   for PK-STORE-063); `open` (`OPEN-repository-storage-v2-01`); citations of
-  the v2 versions.
+  the v2 versions, `ontology@v2` included.
 - `journeys.md`: journeys 15 (symbolic links and directory removal) and 16
   (absent content directory) are new; component-test notes for
-  PK-STORE-063 and PK-STORE-066; citations of `cli@v2`.
+  PK-STORE-063 and PK-STORE-066; citations of `cli@v2` and `ontology@v2`.
 - `overview.md`: version 2 summary, boundaries citing the v2 versions and
   the two new slugs, governing decision of 2026-11-14, version 2 design
   notes, open questions.

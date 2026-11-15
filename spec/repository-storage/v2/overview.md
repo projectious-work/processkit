@@ -34,7 +34,7 @@ transcripts, or memories.
 This slug does not cover:
 
 - the item envelope, `metadata`, relations, and the ontology registry —
-  `ontology@v1`;
+  `ontology@v2`;
 - the schemas, templates, levels, and fields of each content kind —
   `content-kinds@v1`;
 - command syntax, exit codes, `-o json` envelopes, and `--dry-run` —
