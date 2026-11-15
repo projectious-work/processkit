@@ -14,9 +14,10 @@ Two lines are developed (see [MAINTENANCE.md](MAINTENANCE.md)):
 
 Discuss a larger change in an issue before you write it. The behavior
 of v1 is fixed by nine frozen specifications, so a behavior change
-needs a specification change first (see "What you must not edit"). A
-feature freeze for v1 is proposed and not declared; declaring it is
-the product owner's decision
+needs a specification change first (see "What you must not edit"). The
+product owner declared a feature freeze for v1 on 2026-11-14: it admits
+only standards delivery (#220) and the MCP output schema fix (OD-19),
+each as a new specification version
 (`dev-notes/PK1-P8-beta-conformance.md`, "Feature freeze").
 
 ## Quick path
