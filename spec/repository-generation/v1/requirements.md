@@ -20,8 +20,9 @@ upstream" means a declared upstream that `[generation] upstreams` selects
 (PK-GEN-019). Diagnostic codes, categories, scopes, and evidence members are
 those of `interfaces.yaml` (`errors`).
 
-Parts that depend on an open owner question are marked *provisional* and
-listed in `interfaces.yaml` (`open`).
+No requirement of this version depends on an open owner question; the
+one open point (the delivery trigger model) is recorded in
+`interfaces.yaml` (`open`).
 
 ## Product scope
 
@@ -110,7 +111,8 @@ listed in `interfaces.yaml` (`open`).
   rules`) produces for the always-on Standards of the upstream's input set
   (PK-GEN-014, PK-GEN-015), with the rule filter of the selected profile
   set P (`mcp-context-serving@v2` PK-MCP-074, PK-MCP-097) and the
-  single-line text rule of `interfaces.yaml` (`single_line_text`).
+  one-line text rule of `mcp-context-serving@v2` (PK-MCP-070,
+  `briefing.format.single_line_text`).
   processkit shall use one renderer for both, so that for the same
   Standards and the same P the lines are byte-identical.
   <!-- owner 2026-11-14 #220 part 1 -->
@@ -200,7 +202,8 @@ listed in `interfaces.yaml` (`open`).
 - **PK-GEN-014:** processkit shall form the input set of generation from
   the consumption set of the local principal (`mcp-context-serving@v2`
   PK-MCP-096) and shall take from it only the Standards and Skills whose
-  `status.provenance.origin.upstream` is not null (inherited items) and
+  `status.provenance.origin.upstream` (`ontology@v2` status,
+  `inheritance@v2` PK-INH-055) is not null (inherited items) and
   that a generated upstream provides after winners apply (`inheritance@v2`
   PK-INH-049, PK-INH-050). Local items that override no inherited item
   shall not be generated. processkit shall attribute each item to the
@@ -212,23 +215,30 @@ listed in `interfaces.yaml` (`open`).
   `generation.item-omitted` as a warning with that diagnostic's code in
   `evidence.code`.
   <!-- owner 2026-11-14 #220 parts 1 and 2; defaults D-07, D-08 -->
-- **PK-GEN-015:** *Provisional (owner question Q3).* processkit shall take
-  into the input set an item whose effective visibility
-  (`inheritance@v2` PK-INH-065, `status.provenance.visibility`) is
-  `public`, and an item of any other class only when `[generation]
-  allow-internal` is `true`. processkit shall leave out every other item
-  and shall report `generation.internal-omitted` as a warning for it.
-  <!-- owner 2026-11-14 #220 part 4; default D-13; class list open (Q3) -->
+- **PK-GEN-015:** processkit shall take into the input set an item whose
+  effective class (`inheritance@v2` PK-INH-065,
+  `status.provenance.visibility` in the status of `ontology@v2`) is
+  `public`, and an item whose effective class is `internal` only when
+  `[generation] allow-internal` is `true`; otherwise it shall leave the
+  `internal` item out and shall report `generation.internal-omitted` as a
+  warning. processkit shall never take an item whose effective class is
+  `restricted` into the input set, whatever `allow-internal` says, and
+  shall report `generation.restricted-omitted` as a warning for it, so
+  that a restricted item never leaves its repository as committed content.
+  <!-- owner 2026-11-14 #220 part 4; owner decision Q3 2026-11-15 (classes
+       public, internal, restricted); default D-13 -->
 - **PK-GEN-016:** processkit shall compute generation as one operation whose
   output (the planned file changes and the diagnostics) depends only on the
   inputs of `interfaces.yaml` (`operation.inputs`): a read-only view of the
   repository's files, its `processkit.toml` and `processkit.lock`, and the
-  cached upstream commits that the lock names. The operation shall not
-  read Git state, the clock, the environment, the host, or the network,
-  and shall not write. For equal inputs it shall produce byte-identical
-  output on every supported platform. The view shall not need a Git
-  working copy, so that `pull-request-delivery@v1` can run the operation on
-  a target repository's tree.
+  cached upstream commits that the lock names. The order of the
+  `[[upstream]]` tables, of the lock entries, and of the values of
+  `[generation] upstreams` shall have no effect on the output. The
+  operation shall not read Git state, the clock, the environment, the
+  host, or the network, and shall not write. For equal inputs it shall
+  produce byte-identical output on every supported platform. The view
+  shall not need a Git working copy, so that `pull-request-delivery@v1`
+  can run the operation on a target repository's tree.
   <!-- owner 2026-11-14 #220 parts 1 and 3 -->
 
 ## Commands

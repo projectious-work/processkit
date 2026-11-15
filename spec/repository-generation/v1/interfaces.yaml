@@ -8,8 +8,8 @@ version: 1
 # (inheritance@v2), plans, confirmation, the envelope, and the diagnostic
 # shape (cli@v2), and the write rules and the file-change shape
 # (repository-storage@v2). Diagnostic categories decide exit codes as
-# cli@v2 PK-CLI-027 and PK-CLI-028 state. Entries marked `provisional`
-# depend on an open owner question (see `open`).
+# cli@v2 PK-CLI-027 and PK-CLI-028 state. No entry depends on an open
+# owner question (see `open`).
 
 product:
   default_route: committed instruction-file blocks and Agent Skills
@@ -65,7 +65,8 @@ configuration:
       - name: allow-internal
         type: boolean
         default: false
-        provisional: OPEN-repository-generation-01 (owner question Q3)
+        meaning: true admits items of effective class internal; restricted
+          items are never generated (classification_filter)
         requirements: [PK-GEN-015]
     out_of_schema: cli.config-invalid-value (cli@v2; validation, exit 1)
     unknown_key: cli.config-unknown-key (cli@v2 PK-CONFIG-001)
@@ -104,7 +105,8 @@ configuration:
 instruction_files:
   closed_set: [AGENTS.md, CLAUDE.md, GEMINI.md,
                .github/copilot-instructions.md]
-  configured: the values of [generation] instruction-files
+  configured: the values of [generation] instruction-files; the order of
+    the values has no effect
   unconfigured_member: a file of the closed set that instruction-files does
     not list; its PROCESSKIT blocks are removed (placement.remove)
   symbolic_link:
@@ -219,16 +221,13 @@ placement:
   requirements: [PK-GEN-004]
 
 single_line_text:
-  # Text from items rendered on one line (same rule as the briefing's
-  # renderer, mcp-context-serving@v2 briefing).
-  steps:
-    - every maximal run of characters of Unicode general category Cc, Zl,
-      or Zp is removed when it is at the start or at the end of the value,
-      and is replaced by one space (U+0020) otherwise
-    - leading and trailing characters for which Python str.isspace() is
-      true are removed
-  example: "\"a\\n\\nb \" becomes \"a b\""
-  requirements: [PK-GEN-006, PK-GEN-010, PK-GEN-011]
+  # The one-line text rule has its home in mcp-context-serving@v2; it is
+  # cited, not restated here.
+  owner: mcp-context-serving@v2
+  key: briefing.format.single_line_text
+  applied_to: every value taken from an item in block_format,
+    skills.skill_md, and standard_rendering
+  requirements: [PK-MCP-070, PK-GEN-006, PK-GEN-010, PK-GEN-011]
 
 block_format:
   encoding: UTF-8, LF line endings
@@ -253,7 +252,8 @@ block_format:
       - "### <t(spec.title)> (Standard/<metadata.namespace>/<metadata.name> <t(spec.version)>)"
       - "- <t(rule.id)> <t(rule.level)>: <t(rule.text)>   (one line per kept rule, in document order)"
     separator: one empty line between two Standards
-    t: single_line_text
+    t: single_line_text (mcp-context-serving@v2
+      briefing.format.single_line_text)
     one_renderer: the rule part equals, byte for byte, the lines that the
       briefing's `## Always-on rules` section (mcp-context-serving@v2
       briefing.format) holds for the same Standards under the same pinned
@@ -364,7 +364,7 @@ skills:
 
 standard_rendering:
   file_name: "<metadata.name>.md when metadata.namespace is root
-    (ontology@v1 PK-MODEL-065), else <metadata.namespace>.<metadata.name>.md"
+    (ontology@v2 PK-MODEL-065), else <metadata.namespace>.<metadata.name>.md"
   written_for: every entry of the Skill's spec.dependencies that names a
     Standard in the input set; other entries produce no file
   lines:
@@ -435,7 +435,7 @@ input_set:
     PK-MCP-096; the local principal reads every item)
   kinds: [Standard, Skill]
   inherited_only: status.provenance.origin.upstream is not null
-    (inheritance@v2 provenance); local items that override nothing are not
+    (ontology@v2 status, inheritance@v2 provenance); local items that override nothing are not
     generated (default D-07); a local override of an inherited item is
     generated as the served item
   attribution: the generated upstream that provides the item after winners
@@ -452,17 +452,21 @@ input_set:
   requirements: [PK-GEN-014]
 
 classification_filter:
-  provisional: OPEN-repository-generation-01 (owner question Q3)
-  source: status.provenance.visibility (inheritance@v2 PK-INH-065)
-  admitted_classes:
-    always: [public]
-    with_allow_internal_true: every other class of inheritance@v2
-      (internal in the current draft)
-  not_admitted: left out with generation.internal-omitted (warning,
-    category validation, scope item)
-  change_rule: a different class list changes only admitted_classes and the
-    key that admits non-public classes; the order of filters and the
-    diagnostics stay
+  source: status.provenance.visibility (ontology@v2 status, inheritance@v2
+    PK-INH-055, PK-INH-065), the item's effective class
+  classes: [public, internal, restricted]   # inheritance@v2, narrowest last
+  admitted:
+    public: always
+    internal: only when [generation] allow-internal is true; otherwise left
+      out with generation.internal-omitted (warning, category validation,
+      scope item; evidence.class internal)
+    restricted: never, whatever allow-internal says; left out with
+      generation.restricted-omitted (warning, category validation, scope
+      item; evidence.class restricted); a restricted item never leaves
+      its repository as committed content
+  effect_on_dependencies: a Skill dependency on a left-out Standard
+    produces no references file (input_set.dependencies_outside)
+  basis: owner decision Q3 2026-11-15
   requirements: [PK-GEN-015]
 
 operation:
@@ -676,7 +680,10 @@ errors:
        category: validation, scope: item, evidence: "{code}",
        requirements: [PK-GEN-014]}
     - {code: generation.internal-omitted, severity: warning,
-       category: validation, scope: item, provisional: true,
+       category: validation, scope: item, evidence: "{class}",
+       requirements: [PK-GEN-015]}
+    - {code: generation.restricted-omitted, severity: warning,
+       category: validation, scope: item, evidence: "{class}",
        requirements: [PK-GEN-015]}
     - {code: generation.vendoring-not-found, category: refused,
        scope: invocation, requirements: [PK-GEN-020]}
@@ -700,17 +707,6 @@ errors:
   shape: cli@v2 schemas/diagnostic.schema.json
 
 open:
-  - id: OPEN-repository-generation-01
-    topic: item classification classes (owner question Q3)
-    state: the owner is deciding whether classification has two classes
-      (public, internal) or more (for example public, shared, internal,
-      restricted). PK-GEN-015, classification_filter, the key
-      allow-internal, and generation.internal-omitted are provisional. The
-      filter is written over "public" and "every other class", so a longer
-      class list changes only classification_filter.admitted_classes and
-      the admitting key.
-    blocks: freeze of PK-GEN-015 and of the allow-internal key in
-      schemas/generation-config.schema.json
   - id: OPEN-repository-generation-02
     topic: delivery trigger model (owner question Q4)
     state: push from a registry or a hybrid in which targets declare their

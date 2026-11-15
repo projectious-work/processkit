@@ -24,6 +24,7 @@ skill-prefix = "standard-"
 [downstream]
 visibility = "public"
 internal = ["Standard/internal-notes", "Skill/standard-internal"]
+restricted = ["Skill/standard-restricted"]
 ```
 
 and these items in the root namespace, each with `applicability.profiles`
@@ -45,6 +46,7 @@ and these items in the root namespace, each with `applicability.profiles`
   `scripts/check.py` starting with `#!/usr/bin/env python3`.
 - Skill `standard-release`: no dependencies.
 - Skill `standard-internal`: no dependencies (classified internal).
+- Skill `standard-restricted`: no dependencies (classified restricted).
 
 Tag `v2.3.0`. Then change `agent-communication` rule `COMM-1` text to
 "Answer in the language of the request, briefly.", version `1.3.0`;
@@ -104,10 +106,12 @@ Expected results:
   bit. `references/git-branching.md` follows `standard_rendering` with the
   sections `## Branch names` and `## Merging`. No `skill.json` is written.
 - Each link's target string is `../../.agents/skills/<name>`.
-- No `internal-notes` rule and no `standard-internal` directory appear;
-  `data.omitted` lists `Skill/root/standard-internal` and
-  `Standard/root/internal-notes` with `generation.internal-omitted`, and the
-  diagnostics carry the same two warnings.
+- No `internal-notes` rule and no `standard-internal` or
+  `standard-restricted` directory appear; `data.omitted` lists
+  `Skill/root/standard-internal` and `Standard/root/internal-notes` with
+  `generation.internal-omitted` and `Skill/root/standard-restricted` with
+  `generation.restricted-omitted`, and the diagnostics carry the same three
+  warnings with `evidence.class` `internal`, `internal`, and `restricted`.
 - Step 3: exit 0; no `generation.*` error.
 - Step 4: `plan.changes` is empty.
 - No Git state changed by steps 1 to 4 except through the commit step.
@@ -259,7 +263,7 @@ Expected results:
 
 Covers: PK-GEN-008
 
-## 7. Internal items (provisional, owner question Q3)
+## 7. Internal and restricted items
 
 Preconditions: `app` after journey 1, committed.
 
@@ -274,7 +278,10 @@ Expected results:
 
 - Step 1: the block holds `### Internal notes (Standard/root/internal-notes
   1.0.0)` with `INT-1`; `.agents/skills/standard-internal` exists; no
-  `generation.internal-omitted`.
+  `generation.internal-omitted`. `.agents/skills/standard-restricted` and
+  its link do not exist, and `generation.restricted-omitted` is still
+  reported for `Skill/root/standard-restricted`; no generated file contains
+  the name `standard-restricted`.
 - Step 2: `validate` reports `generation.out-of-date` (`unexpected`) for the
   `standard-internal` files and link and (`differs`) for `AGENTS.md`, and
   `generation.internal-omitted` for both items; `generate` removes them.
@@ -299,8 +306,10 @@ Expected results:
   part of the `company` block in `AGENTS.md` (Standards `agent-communication`
   with `COMM-1` only, because `COMM-2` is narrowed to `cli`, and
   `internal-notes`).
-- The names of the Skills in `data.items` equal the directory names below
-  `.agents/skills/` that generation created.
+- The names of the Skills in `data.items` other than the restricted
+  `standard-restricted` equal the directory names below `.agents/skills/`
+  that generation created (restricted items are served to the local
+  principal but never generated).
 
 Covers: PK-GEN-006, PK-GEN-009, PK-GEN-014
 
@@ -489,8 +498,9 @@ Covers: PK-GEN-001, PK-GEN-014, PK-GEN-016, PK-GEN-017
   removal of the only block (the file is deleted).
 - PK-GEN-005 (every `markers.invalid` reason): `nested`, `out-of-order`,
   and an END line with another source, each with the expected `line`.
-- PK-GEN-006 (`single_line_text`): control characters, U+2028, and U+2029
-  inside titles and rule texts, compared with the briefing renderer.
+- PK-GEN-006 (one-line text rule of `mcp-context-serving@v2` PK-MCP-070):
+  control characters, U+2028, and U+2029 inside titles and rule texts,
+  compared with the briefing renderer.
 - PK-GEN-009 (`generation.skill-name-invalid`): a Skill whose name has 65
   characters is left out.
 - PK-GEN-011 (file names and collisions): a Standard in a non-root

@@ -48,7 +48,7 @@
           }
         },
         "allow-internal": {
-          "description": "Provisional (owner question Q3): when true, items whose effective visibility is not public are generated too.",
+          "description": "When true, items whose effective class is internal are generated too; restricted items are never generated (repository-generation@v1 PK-GEN-015).",
           "type": "boolean",
           "default": false
         }

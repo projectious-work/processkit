@@ -60,6 +60,8 @@ made for it (default D-27).
   its source, version (ref), and commit. This version puts them in the
   BEGIN marker line and keeps the END line short; finding a block depends
   only on the source, so edited or missing metadata never breaks pairing.
+- Owner decision 2026-11-15 on Q3: item classes `public`, `internal`,
+  `restricted`; restricted items are never generated.
 - Owner decision 2026-11-14 on Q1: the standards repository ships the
   spec-layout check as a script of its generated skill
   `standard-spec-driven-development`; processkit copies it like any other
@@ -74,9 +76,8 @@ made for it (default D-27).
   profile filter. An agent that reads `AGENTS.md` and an agent that
   connects over MCP see the same rule lines (journey 8). The briefing
   writes `(none)` for an empty section; a block simply has no rule part.
-  The single-line text rule (`interfaces.yaml` `single_line_text`) is the
-  one the briefing renderer applies; `mcp-context-serving@v2` does not
-  state it in its interface catalog, so it is stated here.
+  The one-line text rule has its home in `mcp-context-serving@v2`
+  (PK-MCP-070, `briefing.format.single_line_text`); this version cites it.
 - **Header line.** The design draft's header line repeated the upstream,
   ref, and commit. Since the owner's metadata now sits in the BEGIN line,
   the header line instead says how to check and update the block.
@@ -104,10 +105,13 @@ made for it (default D-27).
   only when the new upstream declares the prefix `standard-`, which the
   migration cannot know before `fetch`, so the migration removes them
   instead.
-- **Classification is provisional.** Whether an item may be generated
-  depends on its effective visibility. The owner has not decided the class
-  list (Q3); the filter admits `public` and, with `allow-internal`, every
-  other class.
+- **Classification (owner decision Q3, 2026-11-15).** Whether an item may
+  be generated depends on its effective class (`inheritance@v2`):
+  `public` always, `internal` only with `allow-internal = true`, and
+  `restricted` never, because a restricted item must not leave its
+  repository as committed content. The two omissions have their own
+  warnings (`generation.internal-omitted`, `generation.restricted-omitted`)
+  because their fixes differ: the first can be allowed, the second cannot.
 - **Trigger model independent.** Generation and migration are local
   operations on a repository view. Whatever the owner decides on Q4 (push
   from a registry or discovery of targets), the deliverer calls the same
@@ -125,7 +129,5 @@ the next `generate` removes every block and every owned skill directory.
 
 Mirrors `open` in `interfaces.yaml`:
 
-- OPEN-repository-generation-01: the class list of item classification
-  (owner question Q3); `allow-internal` and PK-GEN-015 are provisional.
 - OPEN-repository-generation-02: the delivery trigger model (owner question
   Q4); nothing in this version depends on it.

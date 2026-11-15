@@ -51,7 +51,7 @@
       }
     },
     "instructionFiles": {
-      "description": "Every configured instruction file, in the order of [generation] instruction-files.",
+      "description": "Every configured instruction file, in the order AGENTS.md, CLAUDE.md, GEMINI.md, .github/copilot-instructions.md.",
       "type": "array",
       "items": {
         "type": "object",
@@ -65,7 +65,7 @@
       }
     },
     "omitted": {
-      "description": "Items left out of the input set, in code-point order of item, with the warning code (generation.item-omitted, generation.internal-omitted, or generation.skill-name-invalid).",
+      "description": "Items left out of the input set, in code-point order of item, with the warning code (generation.item-omitted, generation.internal-omitted, generation.restricted-omitted, or generation.skill-name-invalid).",
       "type": "array",
       "items": {
         "type": "object",
@@ -73,7 +73,7 @@
         "required": ["item", "code"],
         "properties": {
           "item": {"$ref": "#/$defs/typedName"},
-          "code": {"enum": ["generation.item-omitted", "generation.internal-omitted", "generation.skill-name-invalid"]}
+          "code": {"enum": ["generation.item-omitted", "generation.internal-omitted", "generation.restricted-omitted", "generation.skill-name-invalid"]}
         }
       }
     }
