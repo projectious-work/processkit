@@ -9,7 +9,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 Candidate for `v1.0.0-beta.1`, the first beta of the v1 Python package.
 It is not released: no date, no tag, no published artifact, and nothing
-is signed. The package version is `1.0.0b1.dev0` until the release
+is signed. The beta waits for standards delivery by pull request
+(#220), by the product owner's decision. The package version is `1.0.0b1.dev0` until the release
 commit. v0.x on `lts/v0` remains the supported line. Draft release
 notes with the compatibility statement, the known limitations, and the
 tested platforms: `release-notes/v1.0.0-beta.1.md`. The entries
@@ -175,8 +176,8 @@ line, which was another product.
   or `processkit.lock` that links to a file outside the repository is
   reported as `storage.symlink-escape` (exit 1) instead of being read,
   and `init` with a `.gitignore` that links outside refuses with the
-  same code and writes nothing. Checks before a read still go by path
-  (OD-99, open).
+  same code and writes nothing. Checks before a read still go by path;
+  the product owner accepted that window for the beta (OD-99).
 - An `apply -f` input below the repository root is read by the same
   walk from the root. An input there that links to a file outside the
   repository is `storage.symlink-escape` and is not read: exit 1 when
@@ -225,14 +226,22 @@ line, which was another product.
 
 ### Security
 
-- Shared server (pre-release, never published): corrections after two
+- Shared server (pre-release, never published): corrections after three
   security verification rounds. Revocation is checked for the whole
   certificate chain; a revocation file with a delta list or with two
   lists of one CA refuses the start; a remote principal is served from
   a view of the items it may read, so that validation outcomes, kinds,
   and `revision.uncommitted` no longer depend on items it cannot read;
-  the view cache is bounded (64 views, 200 000 items). The corrections
-  of the second round are not independently verified again.
+  the view cache is bounded (64 views, 200 000 items). The third round
+  confirmed these corrections and found minor findings only; their
+  corrections are not independently verified: issuer names of
+  revocation lists are compared as the TLS library compares them, so
+  two lists of one CA in another encoding or case refuse the start; a
+  credential with more than 1024 groups is refused with the logged
+  cause `too-many-groups`; a CA bundle without a self-signed
+  certificate refuses the start. The product owner accepted the group
+  bound and the bundle refusal as the behaviour of the beta (OD-101,
+  OD-102).
 - Open and unchanged: a `trusted-proxy` rejection falls through to the
   next authenticator, and `system:` principal names are not reserved.
   Both follow numbered requirements of `access-control@v1` and await an

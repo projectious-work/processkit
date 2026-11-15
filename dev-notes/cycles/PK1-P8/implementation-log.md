@@ -854,11 +854,12 @@ tests/fakes`, and `uv lock --check`: clean.
 
 **State: corrected, closure not independently verified.**
 
-Source: `verification-3-p5.md` (PK1-P5 verification round 3), findings
-X-01 to X-04, all minor, and the corrections chosen by the integration
-owner. Branch `fix/pk1-p8-r3-p5`, started at `d081a44e`. Each finding is
-one commit with its tests; every new test was run against the code
-before the change and failed there.
+Source: `verification-3-p5.md` (PK1-P5 verification round 3; in the
+repository `../PK1-P5/verification-3.md`), findings X-01 to X-04, all
+minor, and the corrections chosen by the integration owner. Branch
+`fix/pk1-p8-r3-p5`, started at `d081a44e`. Each finding is one commit
+with its tests; every new test was run against the code before the
+change and failed there.
 
 | Finding | Commit | Result |
 |---|---|---|
@@ -1032,8 +1033,9 @@ environment.
 
 Status: **corrected, closure not independently verified.**
 
-Source: `verification-3-p8.md`, V3-01 to V3-07, and "Return to
-implementation track". Branch `fix/pk1-p8-r3-p8`, started at
+Source: `verification-3-p8.md` (in the repository `verification-3.md`),
+V3-01 to V3-07, and "Return to implementation track". Branch
+`fix/pk1-p8-r3-p8`, started at
 `3ff5ac74`. Section 12 (PK1-P5 corrections) is written on another
 branch; this section does not touch `server/`, authentication, or
 TLS. Each finding is one commit with its tests; each new test was run

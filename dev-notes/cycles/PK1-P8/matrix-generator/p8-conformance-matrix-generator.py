@@ -5,7 +5,10 @@ directory and the specifications and traceability matrices from the
 worktree that contains it.
 
     python3 dev-notes/cycles/PK1-P8/matrix-generator/\
-p8-conformance-matrix-generator.py
+p8-conformance-matrix-generator.py [--check]
+
+With `--check` it writes nothing and exits 1 when the committed matrix
+differs from the generated text.
 
 Statuses come from the verification records. A row without an entry in
 the override table has the status of the last verifier statement of the
@@ -13,11 +16,14 @@ phase that delivers it ("satisfied" in the per-phase traceability
 matrices and verification reports). The override table is the hand-made
 part; every entry cites its record. The entries follow the section
 "Matrix corrections" of PK1-P8 `verification-1.md` (38 status changes,
-23 evidence corrections, 75 PK1-P5 evidence pointers) and of PK1-P8
-`verification-2.md` (six rows). Two rows changed after round 2:
-PK-STORE-013 and PK-CLI-029, whose findings V2-01 and V2-02 the
-implementation track corrected after the last verification round of
-PK1-P8 ("corrected, closure not independently verified").
+23 evidence corrections, 75 PK1-P5 evidence pointers), of PK1-P8
+`verification-2.md` (six rows), and the row classifications of
+verification round 3 (PK1-P5 `verification-3.md`, "Counts"; PK1-P8
+`verification-3.md`, "Matrix rows whose status should change"). Rows
+whose code changed after round 3 because round 3 classified them not
+satisfied are "corrected, closure not independently verified"; no
+verification round is left. Owner decisions of `baseline.md` section 5
+(2026-11-14 and 2026-11-15) are cited where they resolve a row.
 """
 
 import collections
@@ -29,21 +35,30 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 os.chdir(ROOT)
 OUT = "dev-notes/cycles/PK1-P8/conformance-matrix.md"
+CHECK = sys.argv[1:] == ["--check"]
+assert sys.argv[1:] in ([], ["--check"]), sys.argv[1:]
 
-# The commits that PK1-P8 verification rounds 1 and 2 judged. The
-# statuses of the verifier are statements about these commits.
+# The commits that PK1-P8 verification rounds 1, 2, and 3 judged. The
+# statuses of the verifier are statements about these commits. Round 3
+# (PK1-P5 and PK1-P8 parts) ran at 0aa6f25c, whose code is that of
+# 9b453f70.
 VERIFIED = "c147aa87"
 VERIFIED2 = "ef6b43a4"
+VERIFIED3 = "0aa6f25c"
 # The commit whose product code the matrix describes: the merge of the
-# corrections after verification round 2 (V2-01 to V2-03, OD-100).
-# Later commits of the branch change records and documentation only.
-DESCRIBED = "9b453f70"
+# corrections after verification round 3 (X-01 to X-04, merged with
+# a89f03f7; V3-01 to V3-07, merged with c85ae610). Later commits of the
+# branch change records only.
+DESCRIBED = "c85ae610"
 # Who closes a row whose correction after the last verification round
-# of PK1-P8 no verifier has checked.
-NOROUND = ("owner: accept the correction without an independent "
-           "verification, or authorize one (no verification round is "
-           "left in PK1-P8); PK1-P9 re-verifies the candidates")
+# no verifier has checked.
+NOROUND = ("PK1-P9: the release candidates are verified again; no "
+           "further verification round of PK1-P8 is authorized")
 P8V2 = "P8 verification-2"
+P8V3 = "P8 verification-3"
+P5V3 = "P5 verification-3"
+OWN14 = "owner decision of 2026-11-14, baseline section 5"
+OWN15 = "owner decision of 2026-11-15, baseline section 5"
 TOTAL = 496
 
 
@@ -96,14 +111,13 @@ SI = "satisfied under an interim reading"
 CO = "corrected, closure not independently verified"
 PS = "partially satisfied"
 BO = "blocked by an owner decision"
-DH = "deferred to host or P10"
+DH = "deferred to host, P9, or P10"
 SX = "specification inconsistency"
 NA = "not applicable"
 STAT = [S, SI, CO, PS, BO, DH, SX, NA]
 SHORT = ["sat.", "interim", "corrected", "partial", "blocked",
          "deferred", "inconsist.", "n/a"]
 
-Q76 = "PK1-P5 closure not independently verified (OD-76)"
 P8V = "P8 verification-1"
 
 V = {
@@ -111,7 +125,7 @@ V = {
     "2": "P2 verification-2, verification-closure",
     "3": "P3 verification-2",
     "4": "P4 verification-2",
-    "5": "P5 verification-2; P5 plan amendments, closure state",
+    "5": "P5 verification-3",
     "7": "P7 verification-2",
 }
 
@@ -120,8 +134,7 @@ OWNER_READING = "owner: accepts the reading or schedules the `@v2` change"
 CLOSER = {
     S: "—",
     SI: OWNER_READING,
-    CO: "owner: a third verification round of PK1-P5, or written "
-        "acceptance (OD-76)",
+    CO: NOROUND,
     BO: "owner",
     SX: "owner: the proposed `@v2` change (baseline section 5)",
     NA: "—",
@@ -151,83 +164,135 @@ put(SX, "D-06 (OD-07)", "rule skipped for amending Standards; "
 put(SX, "revision scope (OD-03)", "item-set-wide flag against "
     "`revision.schema.json`; P2 verification-2", "PK-STORE-062")
 put(SX, "V-03 (OD-19)", "frozen `outputSchema` cannot be resolved by a "
-    "validating client; blocks release journey 5; P3 verification-2",
-    "PK-PROD-004")
+    "validating client; blocks release journey 5; P3 verification-2. "
+    "OD-19 decided (" + OWN14 + "): `mcp-context-serving@v2` gives tools "
+    "a self-contained output schema; release journey 5 waits for that "
+    "version", "PK-PROD-004",
+    closer="implementation track: `mcp-context-serving@v2` frozen and "
+    "implemented (OD-19; roadmap proposal PK1-P13)")
 put(SX, "V-05 (OD-20)", "fallback briefing can exceed the budget; "
     "P3 verification-2", "PK-MCP-011")
 put(SX, "number preservation (OD-47)", "RFC 8785 cannot hold every "
     "number; P7 verification-2", "PK-MIG-016")
 put(SX, "V-08 (OD-55)", "a proxy rejection falls through the chain; the "
-    "contract behaviour is restored (`36b73c8b`)", "PK-ACC-039")
+    "contract behaviour is restored (`36b73c8b`); unchanged in " + P5V3,
+    "PK-ACC-039")
 
 # --- blocked by an owner decision (plan amendment F5) ---------------
 put(BO, "OD-60", "second half of P2 R-03: `apply` binds a `-f` source "
     "outside the repository by its absolute path; FU-02 is not "
     "contract-neutral (P8 implementation log section 3)", "PK-CLI-012",
     closer="owner: OD-60 (a correction, or `cli@v2`)")
-put(BO, "A8-03", "reference host missing; development host: met "
-    "(`performance.md` section 1)", "PK-PERF-001",
-    closer="owner: A8-03 (reference host)")
-put(BO, "A8-03", "reference host missing; development host: met in the "
-    "steady state, not met for two seconds after a change of the "
-    "working copy (`performance.md` sections 1 and 5.7; OD-93)",
-    "PK-PERF-002", closer="owner: A8-03, OD-93")
-put(BO, "A8-03 and OD-71", "reference host missing and load model "
-    "undecided; development host: cached objective not met under the "
-    "literal closed loop (p95 469 ms), met under a request-rate reading "
-    "(`performance.md` section 1; raw `http-literal-up2.json`)",
-    "PK-PERF-003", closer="owner: A8-03 (reference host), OD-71 (load "
-    "model)")
-put(BO, "A8-03", "nothing measured on the reference host or recorded "
-    "in release evidence (`performance.md`)", "PK-PERF-004",
-    closer="owner: A8-03 (reference host)")
-put(BO, "A8-02", "nothing is signed; build record "
-    "`signatures.present: false`", "PK-SEC-010", "PK-SEC-030",
-    closer="owner: A8-02 (signing identity, or a recorded exception)")
+put(BO, "OD-93", "reference host: PK1-P9 (A8-03, " + OWN14 + "); "
+    "development host: met in the steady state, not met for two seconds "
+    "after a change of the working copy (`performance.md` sections 1 "
+    "and 5.7; OD-93)", "PK-PERF-002",
+    closer="owner: OD-93; host: the measurement on the reference host "
+    "(PK1-P9, A8-03)")
+put(BO, "OD-40, OD-78, OD-90", "W-01 (round 2, blocking) closed in " +
+    P5V3 + " by reproduction (the original attack and ten variants); "
+    "no new disclosure found. The row depends on the residuals that the "
+    "owner has not accepted: N-17 and N-34 (OD-40), OD-78, OD-90",
+    "PK-PROD-011", "PK-ACC-023",
+    closer="owner: OD-40, OD-78, OD-90 (accept the residuals, or "
+    "`access-control@v2`)")
 put(BO, "OD-69 (A8-09)", "no migration statement for the step from the "
     "v1 alpha line is decided; the draft notes mark it open (\"Relative "
     "to the v1 alpha line\")", "PK-COMPAT-002",
     closer="owner: OD-69")
 
-# --- corrected, not independently re-verified (PK1-P5) --------------
-put(CO, "W-01", "V-02 to V-04 corrected, then W-01 of round 2 "
-    "corrected; the integration owner re-ran the verifier's script "
-    "only", "PK-PROD-011", "PK-ACC-023")
-put(CO, "W-03", "V-01 fixed in round 2; the revocation bypass through "
-    "delta lists (W-03) corrected after it", "PK-ACC-038")
+# --- deferred by an owner decision ----------------------------------
+put(DH, "PK1-P9 on the reference host (A8-03)", "A8-03 decided (" +
+    OWN14 + "): the reference host stays the one in "
+    "`performance.method`, its measurement is PK1-P9 work; development "
+    "host: met (`performance.md` section 1)", "PK-PERF-001",
+    closer="host: PK1-P9, the measurement on the reference host")
+put(DH, "PK1-P9 on the reference host (A8-03)", "A8-03 decided (" +
+    OWN14 + "); nothing measured on the reference host or recorded in "
+    "release evidence (`performance.md`)", "PK-PERF-004",
+    closer="host: PK1-P9, the measurement on the reference host and its "
+    "release evidence")
+put(DH, "P10 (signing, A8-02)", "A8-02 decided (" + OWN14 + "): releases "
+    "are signed as `security@v1` requires (Sigstore keyless, release "
+    "workflow identity), no exception for an unsigned beta; signing is "
+    "PK1-P10 work on the host. Nothing is signed yet; build record "
+    "`signatures.present: false`; deferred with recorded authority in " +
+    P5V3, "PK-SEC-010", "PK-SEC-030",
+    closer="host: PK1-P10, the release workflow identity and the "
+    "signatures (A8-02)")
 
-# --- corrected after PK1-P8 verification round 2, not verified ------
-put(CO, "V2-01", "writes and the `fetch` scratch directory satisfied: "
-    "V1-01 and V1-07 verified on Linux in " + P8V2 + ". Reads: " + P8V2 +
-    " classifies the row partially satisfied, because a read followed "
-    "a link swapped in after its check (V2-01, major; OD-99). Corrected "
-    "after that round (`8a6ef554`; implementation log section 11): every "
-    "repository read walks from the root by descriptor with `O_NOFOLLOW`. "
-    "Remaining window as the log states it: checks by path (`lstat`, "
-    "`stat`, `real_path`) and the serving stamps still go by path and "
-    "can give other metadata or another diagnostic, never content; a "
-    "link inside its boundary can be redirected to another file inside "
-    "it; the root is opened by path; Git reads the working tree itself. "
-    "The macOS window of `fetch` is open (OD-96)", "PK-STORE-013",
-    closer=NOROUND + "; owner: OD-99 (accept the remaining window or "
-    "require descriptor-based metadata checks); host: OD-96")
-put(CO, "V2-02", "real-signal tests `tests/unit/cli/test_real_signals.py` "
-    "(`52cbcb87`); " + P8V2 + " classifies the row partially satisfied: "
-    "`fetch` interrupted while listing references ended `failed`, exit "
-    "3 (V2-02, OD-95). Corrected after that round (`bd829a15`; "
-    "implementation log section 11): it ends `cli.interrupted`, "
-    "outcome `cancelled`, exit 130 or 143", "PK-CLI-029",
-    closer=NOROUND)
+# --- corrected after verification round 3, not verified -------------
+put(CO, "X-01", "V-01 fixed in round 2 and closed in " + P5V3 + "; " +
+    P5V3 + " classifies the row partially satisfied: two lists of one "
+    "CA whose issuer names are canonically equal passed the start-up "
+    "guard, and a revocation in the second list was ignored (X-01, "
+    "minor). Corrected after that round (`5373927e`; implementation log "
+    "section 12): names are compared in the canonical form of OpenSSL, "
+    "and such a second list refuses the start (`access.file-unusable`)",
+    "PK-ACC-014")
+put(CO, "X-02", "interim reading E-03 (P5) for the issuer's trust store "
+    "stays (OD-37). " + P5V3 + " classifies the row partially satisfied: "
+    "a valid token with more than 1024 groups was rejected as "
+    "`invalid-token`, a bound the contract does not state (X-02, minor). "
+    "Corrected after that round (`32eff168`; implementation log section "
+    "12): the bound is kept, documented, and logged with the cause "
+    "`too-many-groups`; the bound was accepted as beta behaviour (OD-101, "
+    + OWN15 + ")", "PK-ACC-036")
+put(CO, "X-01, X-03", "W-03 (delta lists) closed in " + P5V3 + " by "
+    "refusal (OD-77 open); " + P5V3 + " classifies the row partially "
+    "satisfied for X-01 (a revoked certificate passed) and X-03 (an "
+    "intermediate CA alone in a bundle anchored nothing, without a "
+    "warning). Corrected after that round (`5373927e`, `d8bca17c`; "
+    "implementation log section 12): canonical name comparison; a "
+    "bundle without a self-signed certificate refuses the start "
+    "(`access.file-unusable`), accepted as beta behaviour (OD-102, " +
+    OWN15 + ")", "PK-ACC-038")
+put(CO, "V3-01, V3-04", "writes, the `fetch` scratch directory, and "
+    "reads under a racing writer: V2-01 closed in " + P8V3 + " (99,564 "
+    "swept runs, 7,200 racing runs, 12,900 MCP stdio calls, no outside "
+    "descriptor). The remaining window of OD-99 (checks by path and "
+    "serving stamps; links inside their boundary; the root opened by "
+    "path; Git reading the working tree) was accepted for the beta "
+    "(OD-99, " + OWN14 + "). " + P8V3 + " classifies the row partially "
+    "satisfied: an `apply -f` input inside the repository was read "
+    "through a link out of it (V3-01), and a FIFO lock gave "
+    "`cli.io-error` (V3-04). Corrected after that round (`7e5c0f6a`, "
+    "`7a38d090`; implementation log section 13). The macOS window of "
+    "`fetch` is open (OD-96)", "PK-STORE-013",
+    closer=NOROUND + "; host: OD-96 (macOS)")
+put(CO, "V3-06", "real-signal tests `tests/unit/cli/test_real_signals.py` "
+    "(`52cbcb87`); the listing of references (V2-02, OD-95) closed in " +
+    P8V3 + ". " + P8V3 + " classifies the row partially satisfied: a "
+    "signal as `git ls-tree` ended let `fetch` write its cache and end "
+    "`succeeded`, and a signal during the final Git call of `fetch`, "
+    "`format`, or `lock` was dropped (V3-06). Corrected after that round "
+    "(`dca38f18`, `f662269e`; implementation log section 13); a signal "
+    "during the start of the interpreter remains (FU-03, OD-87)",
+    "PK-CLI-029")
 
 # --- partially satisfied, each with the one who closes it -----------
+PLATFORMS = ("the beta may name the missing platforms as a recorded "
+             "exception (OD-75, A8-06, " + OWN14 + ")")
 put(PS, "Linux arm64 done", "`artifact-verification.md` section 2; "
-    "x86_64 Linux and macOS not run", "PK-CLI-016", "PK-CLI-018",
-    closer="host: x86_64 Linux and macOS (WP8-10), after the owner's "
-    "answer to OD-75")
+    "x86_64 Linux and macOS not run; " + PLATFORMS, "PK-CLI-016",
+    "PK-CLI-018",
+    closer="host: x86_64 Linux and macOS (WP8-10)")
 put(PS, "CPython 3.12, 3.13, 3.14 on Linux arm64", "`artifact-"
-    "verification.md` section 2; other targets not run", "PK-CLI-045",
-    closer="host: the other targets (WP8-10), after the owner's answer "
-    "to OD-75")
+    "verification.md` section 2; other targets not run; " + PLATFORMS,
+    "PK-CLI-045",
+    closer="host: the other targets (WP8-10)")
+put(PS, "request-rate model decided (OD-71)", "OD-71 decided (" + OWN14 +
+    "): each of the 50 principals sends one request per second, stated "
+    "by `mcp-context-serving@v2`; the reference host stays the one in "
+    "`performance.method` (A8-03). Development host, request-rate "
+    "reading: cached p95 23.8 ms, uncached 30.2 ms, both met; literal "
+    "closed loop: cached p95 469 ms (`performance.md` section 1; raw "
+    "`http-literal-up2.json`). " + P5V3 + ": W-02 closed, memory "
+    "bounded. Open until `mcp-context-serving@v2` is implemented and "
+    "measured", "PK-PERF-003",
+    closer="implementation track: `mcp-context-serving@v2` (OD-71; "
+    "roadmap proposal PK1-P13); then the measurement on the reference "
+    "host (PK1-P9)")
 put(PS, "", "artifact half shown on Linux arm64 with a `PATH` of `git` "
     "and `openssl` and an empty home directory (`artifact-"
     "verification.md`; `DEFERRED-part2.md`). A first-use run with a "
@@ -271,7 +336,6 @@ put(SI, "store versus follow, F-02 (P4)", "", "PK-INH-046")
 put(SI, "O-2 (P4)", "", "PK-INH-033")
 put(SI, "N-09 after a mismatch (P4)", "", "PK-INH-004")
 put(SI, "O-4 (P4)", "", "PK-INH-045", "PK-MCP-089")
-put(SI, "E-03 (P5)", "", "PK-ACC-036")
 put(SI, "N-17 (P5)", "", "PK-ACC-024")
 put(SI, "N-38 (OD-62)", "V-05 fixed in round 2; P5 plan amendments, "
     "\"Open for the owner\"", "PK-ACC-026", "PK-ACC-053")
@@ -288,25 +352,44 @@ put(S, "", "P2 R-03 `format` half re-verified in " + P8V +
     " (`cli.plan-stale` on `processkit.toml`)", "PK-CLI-013")
 put(S, "", "P2 R-02 re-verified in " + P8V + " (closure verified)",
     "PK-OUT-001", "PK-CLI-055")
-put(S, "", "P2 R-02 re-verified in " + P8V + "; the minor finding V1-06 "
-    "(an internal error under a racing swap) was corrected twice "
-    "(implementation log sections 9 and 10) and verified in " + P8V2 +
-    ": no internal error in 2,250 racing runs over five commands on "
-    "three interpreters, nor in 900 `fetch` runs; OD-100 not reproduced "
-    "in 400 runs and corrected after the round (`8a6ef554`, not "
-    "verified)", "PK-CLI-027", "PK-SEC-004")
+V106 = ("P2 R-02 re-verified in " + P8V + "; the minor finding V1-06 (an "
+        "internal error under a racing swap) was corrected twice "
+        "(implementation log sections 9 and 10) and verified in " + P8V2 +
+        ": no internal error in 2,250 racing runs over five commands on "
+        "three interpreters, nor in 900 `fetch` runs; OD-100 corrected "
+        "after that round (`8a6ef554`) and closed in " + P8V3 + ": no "
+        "exit 5 in 3,000 racing runs on three interpreters")
+put(S, "", V106 + ". " + P8V3 + " records the minor finding V3-05, a "
+    "pre-existing false success (exit 0) when the root's "
+    "`processkit.toml` vanished after root selection; corrected after "
+    "that round (`54d13c3d`, `cli.root-not-found`; not verified)",
+    "PK-CLI-027")
+put(S, "", V106 + "; satisfied for the PK1-P8 part in " + P8V3,
+    "PK-SEC-004")
+put(S, "", P8V3 + ": the minor finding V3-05 (a non-`init` command "
+    "ended `succeeded`, exit 0, with no diagnostic when the selected "
+    "root's `processkit.toml` vanished after root selection); corrected "
+    "after that round (`54d13c3d`; implementation log section 13): "
+    "`cli.root-not-found`, exit 3; not verified", "PK-CLI-008")
 put(S, "", "gates `lock-check`, `immutable-inputs`, `dependency-"
     "record`, `license-review`, and `locked-digests` (V1-09, attacked "
-    "in " + P8V2 + "); " + P8V2 + ": satisfied with the minor finding "
-    "V2-03 (a digest of another version passed), corrected after that "
-    "round (`7ce31611`, not verified)", "PK-SEC-011")
+    "in " + P8V2 + "); V2-03 (a digest of another version passed) "
+    "corrected after round 2 (`7ce31611`) and closed in " + P8V3 + " "
+    "against the real index; " + P8V3 + ": satisfied with the minor "
+    "finding V3-07 (a duplicated pin kept a false digest out of the "
+    "check), corrected after that round (`b8df433c`, not verified)",
+    "PK-SEC-011")
+put(S, "", P5V3 + ": satisfied; the minor finding X-03 (an intermediate "
+    "CA alone in a bundle started without a warning) names this row; "
+    "corrected after that round (`d8bca17c`, the start is refused with "
+    "`access.file-unusable`; not verified), accepted as beta behaviour "
+    "(OD-102, " + OWN15 + ")", "PK-ACC-050")
 put(S, "", "not a row of WP8-01 (plan review finding 4)",
     "PK-STORE-030")
 put(S, "", "lock half closed in P4 (P4 verification-1 section 6)",
     "PK-MCP-047")
 put(S, "", "contract behaviour restored (`36b73c8b`)", "PK-ACC-012",
     "PK-ACC-035", "PK-ACC-037")
-put(S, "", "V-01 fixed in round 2", "PK-ACC-014")
 put(S, "", "V-06 fixed in round 2", "PK-OUT-008", "PK-SEC-022")
 put(S, "draft notes; the release commit finalizes", "`release-notes/"
     "v1.0.0-beta.1.md` \"Tested platforms\" equals `artifact-"
@@ -335,10 +418,12 @@ put(S, "", "release-file half shown: `processkit/_data/ontology-"
 # --- deferred to the host ------------------------------------------
 put(DH, "host (WP8-10)", "needs macOS or a case-insensitive "
     "filesystem; not run", "PK-CLI-019",
-    closer="host: WP8-10, after the owner's answer to OD-75")
+    closer="host: WP8-10; the beta names the missing platforms as a "
+    "recorded exception (OD-75, A8-06)")
 put(DH, "host (WP8-10)", "needs black-box runs on macOS (signals, "
     "terminal, file locking, file replacement); not run", "PK-CLI-020",
-    closer="host: WP8-10, after the owner's answer to OD-75")
+    closer="host: WP8-10; the beta names the missing platforms as a "
+    "recorded exception (OD-75, A8-06)")
 
 # docs/v1 rows: (ID, group, delivered by, status, qualifier, evidence,
 # closer)
@@ -394,9 +479,12 @@ DOC = [
     ("PK-TEST-005", "verification", "P3", S, "", "P3 verification-2 (CLI "
      "parity, 27 combinations); discovery against published schemas",
      None),
-    ("PK-TEST-006", "verification", "P5", CO, "",
+    ("PK-TEST-006", "verification", "P5", CO, "X-01, X-03",
      "negative matrix in the P5 dev note; the cases of V-01 to V-03 and "
-     "of round 2 were added with the corrections; " + V["5"], None),
+     "of round 2 were added with the corrections and their findings "
+     "closed in " + P5V3 + "; the permanent negative tests for X-01 and "
+     "X-03 were added after that round (`5373927e`, `d8bca17c`; "
+     "implementation log section 12), not verified", None),
     ("PK-TEST-007", "verification", "P2, P3", S, "", "P2 verification-2 "
      "(hostile values, links); P3 verification-1 (hostile arguments)",
      None),
@@ -405,8 +493,9 @@ DOC = [
      "`clean_env` in both suites", None),
     ("PK-REL-001", "release", "P8", PS,
      "clean-tree build, checksums, and SBOM shown; tag and signatures "
-     "blocked (A8-02)", P8V + ", release build",
-     "owner: the tag and the signatures (A8-02); PK1-P10 publishes"),
+     "PK1-P10 work (A8-02, decided 2026-11-14)", P8V +
+     ", release build",
+     "host: PK1-P10, the tag and the signatures (A8-02)"),
     ("PK-REL-002", "release", "P8", PS,
      "mechanism shown on Linux arm64 for a development candidate",
      "`artifact-verification.md`; " + P8V + ", artifact verification; "
@@ -466,17 +555,16 @@ def area(i):
 
 
 def show(status, qual, p5):
-    if status == CO and qual.startswith("V2-"):
-        shown = (f"corrected ({qual}), closure not independently "
-                 f"verified (no verification round left in PK1-P8)")
-        return f"{shown}; {Q76}" if p5 else shown
+    # Since verification round 3 no row carries the OD-76 qualifier; p5
+    # only feeds the counts of rows delivered by PK1-P5.
+    del p5
     if status == CO:
-        mark = f" ({qual})" if qual else ""
-        return f"corrected{mark}, closure not independently verified (OD-76)"
+        assert qual, "a corrected row names its findings"
+        return (f"corrected ({qual}), closure not independently verified "
+                f"(no verification round left)")
     if status == DH:
         return f"deferred to {qual}"
-    shown = f"{status}: {qual}" if qual else status
-    return f"{shown}; {Q76}" if p5 else shown
+    return f"{status}: {qual}" if qual else status
 
 
 Rec = collections.namedtuple(
@@ -590,60 +678,61 @@ assert set(by_m) == set(ms)
 
 # Numbers that the fragment matrix-doc.md states in prose.
 assert by_m["contract"][SI] == 22 and by_m["contract"][SX] == 6
+assert by_m["contract"][CO] == 2 and by_m["security"][CO] == 0
 assert by_m["security"][SI] == 3
 assert sum(by_m["access-control"].values()) == 46 == q_m["access-control"]
-assert by_m["access-control"][SI] == 6 and by_m["access-control"][CO] == 4
+assert by_m["access-control"][SI] == 5 and by_m["access-control"][CO] == 4
 assert by_m["inheritance"][SI] == 10
+# Rows corrected after round 3: four of the PK1-P5 part (X-01 to X-03),
+# two of the PK1-P8 part (V3-01, V3-04, V3-06).
 P5_CO = 4
-assert tot[CO] - P5_CO == 2
-assert by_m["contract"][CO] == 2 and by_m["security"][CO] == 0
-assert tot[PS] == 6
+assert q_t[CO] == P5_CO and tot[CO] - P5_CO == 2
+assert tot[PS] == 7
 
 out = []
 out.append("# PK1-P8 — conformance matrix\n")
 out.append(fragment("matrix-head.md").replace("@VERIFIED@", VERIFIED)
            .replace("@VERIFIED2@", VERIFIED2)
+           .replace("@VERIFIED3@", VERIFIED3)
            .replace("@DESCRIBED@", DESCRIBED))
 out.append(para(
     f"Bottom line: of {TOTAL} rows, {tot[S]} are satisfied, {tot[SI]} "
     f"are satisfied under an interim reading that waits for the owner, "
-    f"{tot[CO]} are corrected without an independent verification of "
-    f"the correction ({P5_CO} of PK1-P5, {tot[CO] - P5_CO} after the "
-    f"last verification round of PK1-P8), {tot[PS]} are partially satisfied, {tot[BO]} are "
-    f"blocked by an owner decision, {tot[DH]} are deferred to the host "
-    f"or to PK1-P10, {tot[SX]} are specification inconsistencies, and "
-    f"{tot[NA]} are not applicable. {P5_NAMED} rows are delivered by "
-    f"PK1-P5 and carry the qualifier \"closure not independently "
-    f"verified (OD-76)\"; {q_t[S]} of them are otherwise satisfied and "
-    f"{q_t[SI]} satisfied under an interim reading. Every partially "
-    f"satisfied row names who closes it (section 4). PK1-P8 "
-    f"verification round 2 states that the matrix is accepted once its "
-    f"six row corrections are applied; they are. The two rows "
-    f"corrected after that round are not independently verified, and "
-    f"the PK1-P5 rows wait for the owner's answer (OD-76).") + "\n")
+    f"{tot[CO]} are corrected after verification round 3 without an "
+    f"independent verification of the correction ({P5_CO} of the PK1-P5 "
+    f"part, {tot[CO] - P5_CO} of the PK1-P8 part), {tot[PS]} are "
+    f"partially satisfied, {tot[BO]} are blocked by an owner decision, "
+    f"{tot[DH]} are deferred to the host, to PK1-P9, or to PK1-P10, "
+    f"{tot[SX]} are specification inconsistencies, and {tot[NA]} are not "
+    f"applicable. {P5_NAMED} rows are delivered by PK1-P5; verification "
+    f"round 3 judged them, so none carries the OD-76 qualifier any more. "
+    f"Every partially satisfied row names who closes it (section 4). "
+    f"No verification round is left: the rows corrected after round 3 "
+    f"stay \"closure not independently verified\", and PK1-P9 verifies "
+    f"the release candidates again. The beta is held for standards "
+    f"delivery (#220) by the owner's decision of 2026-11-14.") + "\n")
 out.append(fragment("matrix-how.md"))
 out.append("## 2. Counts\n")
 out.append("### By status\n")
 out.append(table(
-    ["Status", "Rows", "Of these with the OD-76 qualifier"],
+    ["Status", "Rows", "Of these delivered by PK1-P5"],
     [(s, tot[s], q_t[s]) for s in STAT]
     + [("**Total**", TOTAL, P5_NAMED)]))
 out.append("\n### By specification\n")
 out.append(table(
-    ["Source", "Rows"] + SHORT + ["OD-76"],
+    ["Source", "Rows"] + SHORT + ["P5"],
     [[sp, sum(by_s[sp].values())] + [by_s[sp][s] for s in STAT]
      + [q_s[sp]] for sp in specs]
     + [["**Total**", TOTAL] + [tot[s] for s in STAT] + [P5_NAMED]]))
 out.append("\nColumns: satisfied; satisfied under an interim reading; "
            "corrected, closure\nnot independently verified; partially "
-           "satisfied; blocked by an owner\ndecision; deferred to host "
-           "or P10; specification inconsistency; not\napplicable; rows "
-           "with the qualifier \"PK1-P5 closure not independently\n"
-           "verified (OD-76)\".\n")
+           "satisfied; blocked by an owner\ndecision; deferred to host, "
+           "P9, or P10; specification inconsistency;\nnot applicable; "
+           "rows delivered by PK1-P5.\n")
 out.append("## 3. Summaries per matrix\n")
 out.append(fragment("matrix-mid.md"))
 out.append(table(
-    ["Matrix", "Rows"] + SHORT + ["OD-76"],
+    ["Matrix", "Rows"] + SHORT + ["P5"],
     [[m, sum(by_m[m].values())] + [by_m[m][s] for s in STAT] + [q_m[m]]
      for m in ms]
     + [["**Total**", TOTAL] + [tot[s] for s in STAT] + [P5_NAMED]]))
@@ -653,20 +742,21 @@ out.append("## 4. Rows that are not plainly \"satisfied\"\n")
 out.append(para(
     "Every row whose status is not \"satisfied\", with its basis and "
     "with the one who closes it. No row is partially satisfied "
-    "without a named closer: the implementation track (a finding in "
-    "progress), the integration owner, the host, or the owner.") + "\n")
+    "without a named closer: the implementation track, the integration "
+    "owner, the host, or the owner.") + "\n")
 out.append(table(
     ["ID", "Matrix", "Status", "Basis", "Who closes it"],
     [(r.id, matrix(r), r.shown, r.basis, r.closer)
      for r in recs if r.status != S]))
-out.append("\n### Satisfied rows that carry the OD-76 qualifier\n")
+out.append("\n### Satisfied rows delivered by PK1-P5\n")
 out.append(para(
     f"These {q_t[S]} rows are \"satisfied\" in PK1-P5 verification "
-    f"round 2 or in the report of another phase that delivers them "
-    f"with PK1-P5. They are not accepted: the corrections after round "
-    f"2 changed the design, and no verifier checked the result. The "
-    f"owner closes the qualifier with a third verification round or a "
-    f"written acceptance (OD-76).") + "\n")
+    f"round 3 (`{VERIFIED3}`), the round the owner authorized on "
+    f"2026-11-14 (OD-76), or in the report of another phase that "
+    f"delivers them with PK1-P5. Until that round they carried the "
+    f"qualifier \"PK1-P5 closure not independently verified (OD-76)\"; "
+    f"round 3 closed it. PK-ACC-050 names the minor finding X-03, "
+    f"corrected after the round and not verified.") + "\n")
 groups = collections.OrderedDict()
 for r in recs:
     if r.status == S and r.p5:
@@ -687,12 +777,18 @@ for g in specs:
 text = "\n".join(out).rstrip() + "\n"
 assert "not merged here" not in text
 assert "@VERIFIED" not in text and "@DESCRIBED@" not in text
+assert "(OD-76)\"" not in text.split("## 5. All rows")[1]
+if CHECK:
+    with open(OUT, encoding="utf-8") as handle:
+        same = handle.read() == text
+    print("matrix", "up to date" if same else "differs: regenerate", OUT)
+    sys.exit(0 if same else 1)
 with open(OUT, "w", encoding="utf-8") as handle:
     handle.write(text)
 
 print("rows", len(recs))
 print("by status", {s: tot[s] for s in STAT})
-print("OD-76 qualifier", P5_NAMED, {s: q_t[s] for s in STAT if q_t[s]})
+print("delivered by PK1-P5", P5_NAMED, {s: q_t[s] for s in STAT if q_t[s]})
 for m in ms:
     print(m, sum(by_m[m].values()), {s: by_m[m][s] for s in STAT
                                      if by_m[m][s]})
