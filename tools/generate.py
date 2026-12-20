@@ -1,6 +1,6 @@
 """Generate the release-owned package data and reference documentation.
 
-One source of truth (PK-ARCH-013, PK-MODEL-004): the frozen ``spec/``
+One source of truth (PK-ARCH-013, PK-MODEL-004): the frozen ``docs/specs/``
 trees and ``ontology/source/``. Usage::
 
     uv run python tools/generate.py           # write outputs
@@ -74,7 +74,7 @@ def semver_release(version: str) -> str:
 def check_freeze(repo: Path) -> list[tuple[str, str]]:
     """Verify every ``FREEZE.sha256`` of the frozen specifications."""
     failures = []
-    for freeze in sorted(repo.glob("spec/*/v1/FREEZE.sha256")):
+    for freeze in sorted(repo.glob("docs/specs/*/v1/FREEZE.sha256")):
         for line in freeze.read_text(encoding="utf-8").splitlines():
             if not line.strip():
                 continue
@@ -95,7 +95,7 @@ def packaged_schemas(repo: Path) -> dict[str, bytes]:
     """Frozen schemas keyed by their ``$id`` path below the id base."""
     out: dict[str, bytes] = {}
     failures = []
-    for path in sorted(repo.glob("spec/*/v1/schemas/*.json")):
+    for path in sorted(repo.glob("docs/specs/*/v1/schemas/*.json")):
         data = path.read_bytes()
         identifier = json.loads(data)["$id"]
         if not identifier.startswith(ID_BASE):
@@ -173,7 +173,7 @@ def build(repo: Path = REPO) -> dict[str, bytes]:
     release["release"] = semver_release(project["project"]["version"])
     result = ontology.generate(
         source,
-        repo / "spec",
+        repo / "docs" / "specs",
         repo / "fixtures" / "discriminators",
         release["ontologyVersion"],
     )
@@ -201,7 +201,7 @@ def build(repo: Path = REPO) -> dict[str, bytes]:
     put("ontology-registry.json", canonical(result.registry), "ontology/source")
     mapping = json.loads((source / "v0-mapping.json").read_text("utf-8"))
     contract = yaml.safe_load(
-        (repo / "spec/v0-migration/v1/interfaces.yaml").read_text("utf-8")
+        (repo / "docs/specs/v0-migration/v1/interfaces.yaml").read_text("utf-8")
     )
     problems = migration.check(mapping, contract["field_mapping"])
     limits, wrong = migration.annotation_limits(
@@ -214,7 +214,7 @@ def build(repo: Path = REPO) -> dict[str, bytes]:
     put(
         "v0-mapping.json", canonical(mapping), "ontology/source/v0-mapping.json"
     )
-    examples = repo / "spec" / "content-kinds" / "v1" / "examples"
+    examples = repo / "docs" / "specs" / "content-kinds" / "v1" / "examples"
     for path in sorted(examples.iterdir()):
         put(f"templates/{path.name}", path.read_bytes(), "spec (example)")
     fixtures = repo / "fixtures" / "discriminators"

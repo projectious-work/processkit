@@ -124,7 +124,7 @@ def test_a_stray_or_changed_generated_fixture_is_drift(
 ) -> None:
     import shutil
 
-    for name in ("spec", "ontology", "fixtures"):
+    for name in ("docs/specs", "ontology", "fixtures"):
         shutil.copytree(REPO / name, tmp_path / name)
     shutil.copy(REPO / "pyproject.toml", tmp_path / "pyproject.toml")
     assert generate.main([], tmp_path) == 0

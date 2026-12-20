@@ -2,8 +2,8 @@
 
 Scope of this track: the stdio MCP server
 (`processkit mcp serve --stdio [--profile NAME]...`) of
-`spec/mcp-context-serving/v1`, the stdio-observable part of
-`spec/security/v1`, and the requirements the previous phase handed over
+`docs/specs/mcp-context-serving/v1`, the stdio-observable part of
+`docs/specs/security/v1`, and the requirements the previous phase handed over
 because they need MCP (`content-kinds@v1` PK-STD-005 and the MCP halves of
 journeys 2 to 8 and 10; `cli@v1` PK-CLI-001, PK-CLI-007, PK-CLI-040,
 PK-CLI-041 and journey 5; the MCP steps of the `ontology@v1` and

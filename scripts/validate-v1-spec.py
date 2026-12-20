@@ -9,7 +9,7 @@
 
 """Validate the processkit v1 specifications' executable contracts.
 
-Specifications follow the company layout standard (`spec/<slug>/v<N>/`).
+Specifications follow the company layout standard (`docs/specs/<slug>/v<N>/`).
 Layout, SPEC.toml, freeze, and CHANGES.md rules are checked by
 `python3 .standards/standards.py check-specs`; this script checks the
 processkit-specific contracts: the roadmap, requirement IDs, interface
@@ -29,7 +29,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = ROOT / "docs/roadmap.schema.json"
 ROADMAP_PATH = ROOT / "roadmap.yaml"
-SPEC_ROOT = ROOT / "spec"
+SPEC_ROOT = ROOT / "docs" / "specs"
 DOC_ROOT = ROOT / "docs/v1"
 INVALID_ROADMAP_ROOT = ROOT / "tests/roadmap"
 REQUIREMENT_RE = re.compile(r"\*\*(PK-[A-Z]+-[0-9]{3}):\*\*")

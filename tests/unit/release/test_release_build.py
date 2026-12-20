@@ -23,7 +23,7 @@ from tools.release import artifact_env, build, gates
 pytestmark = pytest.mark.slow
 
 REPO = Path(__file__).resolve().parents[3]
-SKIPPED = ("archive/", "docs-site/", "installer/", "dev-notes/", "tests/")
+SKIPPED = ("archive/", "docs-site/", "installer/", "docs/dev-notes/", "tests/")
 ZEROS = "0" * 40
 IDENTITY = ("-c", "user.name=Test", "-c", "user.email=test@example.invalid")
 
@@ -322,11 +322,11 @@ def test_v108_a_frozen_file_edited_with_its_digest_builds_nothing(
 
     clone = tmp_path / "clone"
     git(tmp_path, "clone", "-q", str(source), str(clone))
-    frozen = clone / "spec/cli/v1/requirements.md"
+    frozen = clone / "docs/specs/cli/v1/requirements.md"
     with frozen.open("a", encoding="utf-8") as handle:
         handle.write("\n- **PK-CLI-999:** one more requirement.\n")
     digest = hashlib.sha256(frozen.read_bytes()).hexdigest()
-    freeze = clone / "spec/cli/v1/FREEZE.sha256"
+    freeze = clone / "docs/specs/cli/v1/FREEZE.sha256"
     lines = [
         f"{digest}  requirements.md"
         if line.endswith("  requirements.md")

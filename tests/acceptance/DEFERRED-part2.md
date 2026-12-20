@@ -1,7 +1,7 @@
 # Deferred acceptance coverage — part 2 (content-kinds@v1, cli@v1)
 
-Requirements, journeys, and journey steps of `spec/content-kinds/v1` and
-`spec/cli/v1` that the PK1-P1/P2 acceptance tests in
+Requirements, journeys, and journey steps of `docs/specs/content-kinds/v1` and
+`docs/specs/cli/v1` that the PK1-P1/P2 acceptance tests in
 `tests/acceptance/cli/` and `tests/acceptance/content_kinds/` do not
 verify, or verify only in part. Every other requirement and journey of the
 two specifications is named by at least one `@pytest.mark.req` marker.

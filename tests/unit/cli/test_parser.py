@@ -155,7 +155,7 @@ def test_table_matches_the_envelope_command_enum() -> None:
     schema = json.loads(
         (
             Path(__file__).resolve().parents[3]
-            / "spec/cli/v1/schemas/result-envelope.schema.json"
+            / "docs/specs/cli/v1/schemas/result-envelope.schema.json"
         ).read_text("utf-8")
     )
     names = {c.envelope for c in table.COMMANDS if c.envelope} | {"get item"}

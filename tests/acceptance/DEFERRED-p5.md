@@ -1,12 +1,12 @@
 # Deferred acceptance coverage — PK1-P5 (shared server and access control)
 
-Scope of this track: `spec/access-control/v1` (the shared server
+Scope of this track: `docs/specs/access-control/v1` (the shared server
 `processkit mcp serve --http --listen ADDRESS [--profile NAME]...`,
 operator configuration, TLS, the authenticators `local`, `oidc`, `x509`,
 and `trusted-proxy`, Roles and `grants-role` Bindings, deny-by-default
 authorization of every read, access log records, rejection shapes, the
 health endpoint, `processkit auth whoami` and `auth can-i`), the
-shared-server part of `spec/security/v1` (PK-SEC-013, -014, -016, -023 to
+shared-server part of `docs/specs/security/v1` (PK-SEC-013, -014, -016, -023 to
 -027, -029 and journeys 6, 7, and 9), and the requirements earlier phases
 handed over because they need the shared server or a second principal
 (`ontology@v1` PK-MODEL-050 and J7; `mcp-context-serving@v1` PK-MCP-045,

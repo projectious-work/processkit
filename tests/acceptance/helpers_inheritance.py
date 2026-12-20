@@ -1,7 +1,7 @@
 """Helpers for the PK1-P4 acceptance tests (inheritance@v1).
 
 Everything here is derived from the frozen specifications under
-``spec/`` (``spec/inheritance/v1`` first); nothing imports
+``spec/`` (``docs/specs/inheritance/v1`` first); nothing imports
 ``processkit``. Upstream sources are temporary local Git repositories
 named by absolute path (or ``file://`` URL); no test uses the network.
 

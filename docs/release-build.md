@@ -72,7 +72,7 @@ existing evidence directory is never overwritten (PK-REL-003).
 | `dependency-record` | `docs/dependencies.md` has exactly one row per direct runtime dependency (base and extras) with purpose, license, and review date; the license equals the license review | PK-SEC-011, PK-SEC-031 |
 | `license-review` | Every package of the locked runtime closure has a reviewed, allowed license in `tools/release/licenses.json` | PK-SEC-011 |
 | `generator-drift` | `tools/generate.py --check` | PK-ARCH-013 |
-| `spec-freeze` | Two proofs, both required. Every file listed in a `spec/*/v*/FREEZE.sha256` has its digest. Every frozen version directory equals the tree of its tag `spec/<slug>/v<N>`: each file by its Git blob ID, and no file that only one side has. A version is frozen when it has a digest file or a tag, so dropping the digest file does not leave the gate. A missing tag fails the gate. Records the commit of each tag | PK-ARCH-013 |
+| `spec-freeze` | Two proofs, both required. Every file listed in a `docs/specs/*/v*/FREEZE.sha256` has its digest. Every frozen version directory `docs/specs/<slug>/v<N>/` equals the version in the tree of its tag `spec/<slug>/v<N>`, which older tags store at `spec/<slug>/v<N>/`: each file by its Git blob ID, and no file that only one side has. A version is frozen when it has a digest file or a tag, so dropping the digest file does not leave the gate. A missing tag fails the gate. Records the commit of each tag | PK-ARCH-013 |
 | `version-consistency` | The package version, `_data/release.json`, and `uv.lock` denote one version | PK-OUT-005 |
 | `security-policy` | `SECURITY.md` names the private reporting channel; a test names every advisory in `tools/release/advisories.json` | PK-SEC-012 |
 | `locked-digests` | Full build only, after the source gates and before anything is built; needs the package index. Asks `https://pypi.org/simple` (JSON form of the simple repository API) for the SHA-256 of every file of every locked project and compares every file of `uv.lock` by name, and every digest of `tools/release/build-constraints.txt` and `tools/release/tools-requirements.txt`. A differing digest, a file that the index does not list, and an index that cannot be read each fail the gate. No file is downloaded | PK-SEC-011 |
@@ -126,7 +126,7 @@ metadata. The lists are in `pyproject.toml`
 (`[tool.hatch.build.targets.*].only-include`) and again in
 `tools/release/gates.py`; the gate fails when they differ.
 
-Tests are not in the source distribution. The unit tests need `spec/`,
+Tests are not in the source distribution. The unit tests need `docs/specs/`,
 `ontology/`, `fixtures/`, `examples/`, and `tools/`, and the candidate
 is tested from its artifacts with the suite of the repository
 (PK-REL-002).

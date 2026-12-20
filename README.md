@@ -243,7 +243,7 @@ integrates the v0 line; it is not needed for v1.
 | Migrate from v0 | [Migration guide](docs/guide/migration.md), [field mapping](docs/reference/migration.md) |
 | See what is planned | [roadmap.yaml](roadmap.yaml) |
 | See what changed | [CHANGELOG.md](CHANGELOG.md), [release notes](release-notes/) |
-| Read the contract | [docs/v1/](docs/v1/README.md) and the nine specifications under [`spec/`](spec/) |
+| Read the contract | [docs/v1/](docs/v1/README.md) and the nine specifications under [`docs/specs/`](docs/specs/) |
 
 ## Development
 

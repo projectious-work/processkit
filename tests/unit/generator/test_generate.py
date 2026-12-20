@@ -22,7 +22,7 @@ SPECS = ("ontology", "repository-storage", "content-kinds", "cli", "security")
 
 @pytest.fixture()
 def tree(tmp_path: Path) -> Path:
-    for name in ("spec", "ontology", "fixtures"):
+    for name in ("docs/specs", "ontology", "fixtures"):
         shutil.copytree(REPO / name, tmp_path / name)
     shutil.copy(REPO / "pyproject.toml", tmp_path / "pyproject.toml")
     assert generate.main([], tmp_path) == 0
@@ -58,15 +58,20 @@ def test_check_reports_drift(tree: Path, capsys) -> None:
 
 @pytest.mark.req("PK-ARCH-013")
 def test_changed_frozen_file_fails(tree: Path, capsys) -> None:
-    target = tree / "spec" / "cli" / "v1" / "overview.md"
+    target = tree / "docs" / "specs" / "cli" / "v1" / "overview.md"
     target.write_text("changed", encoding="utf-8")
     assert generate.main(["--check"], tree) == 1
-    assert "frozen file spec/cli/v1/overview.md" in capsys.readouterr().err
+    assert (
+        "frozen file docs/specs/cli/v1/overview.md" in capsys.readouterr().err
+    )
 
 
 @pytest.mark.req("PK-ARCH-013")
 def test_same_id_with_different_bytes_fails(tree: Path) -> None:
-    path = tree / "spec/content-kinds/v1/schemas/resource-metadata.schema.json"
+    path = (
+        tree
+        / "docs/specs/content-kinds/v1/schemas/resource-metadata.schema.json"
+    )
     path.write_text(path.read_text("utf-8") + "\n", encoding="utf-8")
     with pytest.raises(generate.GenerationError):
         generate.packaged_schemas(tree)
@@ -102,7 +107,7 @@ def test_packaged_schemas_are_valid_and_closed_under_ref() -> None:
 
 @pytest.mark.req("PK-STORE-030", "PK-PROC-006")
 def test_templates_and_fixtures_are_packaged_byte_identical() -> None:
-    examples = REPO / "spec" / "content-kinds" / "v1" / "examples"
+    examples = REPO / "docs" / "specs" / "content-kinds" / "v1" / "examples"
     for path in examples.iterdir():
         assert (
             DATA / "templates" / path.name
@@ -121,9 +126,9 @@ def test_catalog_covers_every_code_of_the_errors_blocks() -> None:
     codes = json.loads((DATA / "diagnostics.json").read_text("utf-8"))["codes"]
     found = set()
     for spec in SPECS:
-        text = (REPO / "spec" / spec / "v1" / "interfaces.yaml").read_text(
-            "utf-8"
-        )
+        text = (
+            REPO / "docs" / "specs" / spec / "v1" / "interfaces.yaml"
+        ).read_text("utf-8")
         errors = yaml.safe_load(text)["errors"]
         dumped = json.dumps(errors)
         found |= set(

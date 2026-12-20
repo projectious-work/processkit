@@ -18,7 +18,7 @@ import yaml
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
-SPEC = Path(__file__).resolve().parents[2] / "spec"
+SPEC = Path(__file__).resolve().parents[2] / "docs" / "specs"
 API = "processkit.projectious.work/v1"
 RESULT_API = "cli.processkit.projectious.work/v1"
 

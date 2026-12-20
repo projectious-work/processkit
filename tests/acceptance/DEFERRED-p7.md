@@ -1,6 +1,6 @@
 # Deferred acceptance coverage — PK1-P7 (migrate v0 governance content)
 
-Scope of this track: `spec/v0-migration/v1` (`processkit migrate --from
+Scope of this track: `docs/specs/v0-migration/v1` (`processkit migrate --from
 v0`: analysis, reviewed plan, confirmation, dry-run modes, apply only over
 committed targets, preservation of unknown fields, manual actions, v1
 supplements, the per-run field report, nothing to migrate, idempotence,

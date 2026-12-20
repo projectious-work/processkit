@@ -228,9 +228,9 @@ def test_a_changed_frozen_specification_is_refused(project: Path) -> None:
     result = gates.spec_freeze(project)
     assert result.outcome == gates.PASS, result.problems
     assert result.evidence["files"] == 1
-    write(project, "spec/cli/v1/requirements.md", "edited\n")
+    write(project, "docs/specs/cli/v1/requirements.md", "edited\n")
     assert "differs from its digest" in problems(gates.spec_freeze(project))
-    (project / "spec/cli/v1/requirements.md").unlink()
+    (project / "docs/specs/cli/v1/requirements.md").unlink()
     assert "is missing" in problems(gates.spec_freeze(project))
 
 
@@ -239,8 +239,12 @@ def _edit_frozen(project: Path, text: str) -> None:
     import hashlib
 
     digest = hashlib.sha256(text.encode()).hexdigest()
-    write(project, "spec/cli/v1/requirements.md", text)
-    write(project, "spec/cli/v1/FREEZE.sha256", f"{digest}  requirements.md\n")
+    write(project, "docs/specs/cli/v1/requirements.md", text)
+    write(
+        project,
+        "docs/specs/cli/v1/FREEZE.sha256",
+        f"{digest}  requirements.md\n",
+    )
     commit(project, "edit a frozen specification")
 
 
@@ -259,33 +263,66 @@ def test_v108_a_frozen_file_edited_with_its_digest_is_refused(
     found = problems(gates.spec_freeze(project))
     assert "differs from its digest" not in found
     assert (
-        "frozen file spec/cli/v1/requirements.md differs from the tree of "
-        "tag spec/cli/v1" in found
+        "frozen file docs/specs/cli/v1/requirements.md differs from the "
+        "tree of tag spec/cli/v1" in found
     )
-    assert "spec/cli/v1/FREEZE.sha256 differs from the tree of tag" in found
+    assert (
+        "docs/specs/cli/v1/FREEZE.sha256 differs from the tree of tag" in found
+    )
 
 
 @pytest.mark.req("PK-ARCH-013")
 def test_v108_added_and_removed_frozen_files_are_refused(
     project: Path,
 ) -> None:
-    write(project, "spec/cli/v1/schemas/new.schema.json", "{}\n")
+    write(project, "docs/specs/cli/v1/schemas/new.schema.json", "{}\n")
     commit(project, "add a file to a frozen specification")
     found = problems(gates.spec_freeze(project))
-    assert "spec/cli/v1/schemas/new.schema.json is not in tag" in found
-    git(project, "rm", "-q", "spec/cli/v1/schemas/new.schema.json")
-    git(project, "mv", "spec/cli/v1/requirements.md", "spec/cli/v1/r.md")
+    assert "docs/specs/cli/v1/schemas/new.schema.json is not in tag" in found
+    git(project, "rm", "-q", "docs/specs/cli/v1/schemas/new.schema.json")
+    git(
+        project,
+        "mv",
+        "docs/specs/cli/v1/requirements.md",
+        "docs/specs/cli/v1/r.md",
+    )
     write(
         project,
-        "spec/cli/v1/FREEZE.sha256",
-        (project / "spec/cli/v1/FREEZE.sha256")
+        "docs/specs/cli/v1/FREEZE.sha256",
+        (project / "docs/specs/cli/v1/FREEZE.sha256")
         .read_text("utf-8")
         .replace("requirements.md", "r.md"),
     )
     commit(project, "rename a frozen file")
     found = problems(gates.spec_freeze(project))
-    assert "spec/cli/v1/requirements.md of tag spec/cli/v1 is missing" in found
-    assert "spec/cli/v1/r.md is not in tag spec/cli/v1" in found
+    assert (
+        "docs/specs/cli/v1/requirements.md of tag spec/cli/v1 is missing"
+        in found
+    )
+    assert "docs/specs/cli/v1/r.md is not in tag spec/cli/v1" in found
+
+
+@pytest.mark.req("PK-ARCH-013")
+def test_a_tag_made_before_the_move_still_fixes_the_version(
+    project: Path,
+) -> None:
+    """Company rule MIG-003: freeze tags older than the move to
+    ``docs/specs/`` hold the version at ``spec/<slug>/v<N>/``."""
+    git(project, "mv", "docs/specs", "spec")
+    commit(project, "the former layout")
+    git(project, "tag", "-f", "-a", "spec/cli/v1", "-m", "freeze cli v1")
+    (project / "docs").mkdir(exist_ok=True)
+    git(project, "mv", "spec", "docs/specs")
+    commit(project, "move specifications to docs/specs")
+    passed = gates.spec_freeze(project)
+    assert passed.outcome == gates.PASS, passed.problems
+    assert list(passed.evidence["tags"]) == ["spec/cli/v1"]
+    _edit_frozen(project, "frozen\nPK-CLI-999: one more requirement\n")
+    found = problems(gates.spec_freeze(project))
+    assert (
+        "frozen file docs/specs/cli/v1/requirements.md differs from the "
+        "tree of tag spec/cli/v1" in found
+    )
 
 
 @pytest.mark.req("PK-ARCH-013")
@@ -303,10 +340,12 @@ def test_v108_a_frozen_version_without_a_digest_file_is_refused(
     project: Path,
 ) -> None:
     """A tagged version cannot leave the gate by dropping its file."""
-    git(project, "rm", "-q", "spec/cli/v1/FREEZE.sha256")
+    git(project, "rm", "-q", "docs/specs/cli/v1/FREEZE.sha256")
     commit(project, "drop the digest file")
     found = problems(gates.spec_freeze(project))
-    assert "spec/cli/v1/FREEZE.sha256 of tag spec/cli/v1 is missing" in found
+    assert (
+        "docs/specs/cli/v1/FREEZE.sha256 of tag spec/cli/v1 is missing" in found
+    )
 
 
 AB, CD = "ab" * 32, "cd" * 32
@@ -601,7 +640,7 @@ def test_check_only_reports_every_failing_source_gate(
     project: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     write(project, "untracked.txt", "x\n")
-    write(project, "spec/cli/v1/requirements.md", "edited\n")
+    write(project, "docs/specs/cli/v1/requirements.md", "edited\n")
     run = build.Build(project, "3.12")
     assert run.check_source() is False
     failed = {g.id for g in run.gates if not g.ok}

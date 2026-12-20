@@ -18,9 +18,9 @@ DIGEST = "sha256:" + "0f" * 32
 
 
 def example() -> bytes:
-    text = (REPO / "spec" / "inheritance" / "v1" / "interfaces.yaml").read_text(
-        "utf-8"
-    )
+    text = (
+        REPO / "docs" / "specs" / "inheritance" / "v1" / "interfaces.yaml"
+    ).read_text("utf-8")
     files = yaml.safe_load(text)["files"]
     return files[0]["example"].encode("utf-8")
 

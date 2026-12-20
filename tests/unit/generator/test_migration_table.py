@@ -15,7 +15,7 @@ from tools.gen import migration
 
 REPO = Path(__file__).resolve().parents[3]
 DATA = REPO / "src" / "processkit" / "_data"
-SPEC = REPO / "spec" / "v0-migration" / "v1" / "interfaces.yaml"
+SPEC = REPO / "docs" / "specs" / "v0-migration" / "v1" / "interfaces.yaml"
 
 
 def contract() -> dict:
@@ -111,7 +111,7 @@ def test_a_changed_frozen_rule_fails_the_drift_check() -> None:
 def test_generation_fails_on_a_drifting_table(tmp_path: Path) -> None:
     import shutil
 
-    for name in ("spec", "ontology", "fixtures"):
+    for name in ("docs/specs", "ontology", "fixtures"):
         shutil.copytree(REPO / name, tmp_path / name)
     shutil.copy(REPO / "pyproject.toml", tmp_path / "pyproject.toml")
     assert generate.main([], tmp_path) == 0

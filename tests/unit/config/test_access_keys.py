@@ -17,7 +17,7 @@ from processkit.core.kernel.redaction import Redactor
 
 S = services()
 HEAD = "schema-version = 1\n"
-SPEC = Path(__file__).resolve().parents[3] / "spec"
+SPEC = Path(__file__).resolve().parents[3] / "docs" / "specs"
 ACCESS = yaml.safe_load(
     (SPEC / "access-control/v1/interfaces.yaml").read_text("utf-8")
 )

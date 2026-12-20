@@ -6,6 +6,7 @@
   "additionalProperties": false,
   "required": ["apiVersion", "kind", "metadata", "groups"],
   "properties": {
+    "schemaVersion": {"const": 1},
     "apiVersion": {"const": "roadmap.projectious.work/v1"},
     "kind": {"const": "ProductRoadmap"},
     "metadata": {
