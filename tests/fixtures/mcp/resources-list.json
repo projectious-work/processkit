@@ -1,0 +1,58 @@
+{
+  "resources": [
+    {
+      "description": "Health state and checks of this server.",
+      "mimeType": "application/json",
+      "name": "health",
+      "title": "Server health",
+      "uri": "processkit:health"
+    },
+    {
+      "description": "Rules for every task.",
+      "mimeType": "application/json",
+      "name": "Standard/root/always-on",
+      "title": "Always on",
+      "uri": "processkit://root/Standard/always-on"
+    },
+    {
+      "description": "How to write.",
+      "mimeType": "application/json",
+      "name": "Standard/root/doc-style",
+      "title": "Doc style",
+      "uri": "processkit://root/Standard/doc-style"
+    },
+    {
+      "description": "How to release.",
+      "mimeType": "application/json",
+      "name": "Standard/root/release-rules",
+      "title": "Release rules",
+      "uri": "processkit://root/Standard/release-rules"
+    },
+    {
+      "description": "How tickets are handled.",
+      "mimeType": "application/json",
+      "name": "ProcessSpecification/root/ticket-handling",
+      "title": "Ticket handling",
+      "uri": "processkit://root/ProcessSpecification/ticket-handling"
+    },
+    {
+      "description": "Sort a ticket.",
+      "mimeType": "application/json",
+      "name": "Skill/root/triage-ticket",
+      "title": "Triage a ticket",
+      "uri": "processkit://root/Skill/triage-ticket"
+    },
+    {
+      "description": "The tracker.",
+      "mimeType": "application/json",
+      "name": "MCPServer/root/issue-tracker",
+      "title": "Issue tracker",
+      "uri": "processkit://root/MCPServer/issue-tracker"
+    },
+    {
+      "mimeType": "application/json",
+      "name": "Role/root/triager",
+      "uri": "processkit://root/Role/triager"
+    }
+  ]
+}

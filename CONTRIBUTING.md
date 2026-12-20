@@ -50,6 +50,9 @@ is no hosted CI; every check runs locally.
 | Set up | `uv sync` |
 | Run the program from the tree | `uv run processkit --help` |
 | Unit tests | `uv run pytest -q` |
+| MCP conformance (SDK client, stdout framing; part of the unit tests) | `uv run --no-sync pytest -q tests/unit/mcp/test_sdk_conformance.py` |
+| MCP golden fixtures `tests/fixtures/mcp/*.json` (`tools/list`, `resources/list`, `prompts/list`, without `ttlMs` and `cacheScope`) | `uv run --no-sync pytest -q tests/unit/mcp/test_golden_lists.py` |
+| Regenerate the MCP golden fixtures after an intended change; review the diff | `UPDATE_MCP_FIXTURES=1 uv run --no-sync pytest -q tests/unit/mcp/test_golden_lists.py` |
 | Slow tests of the release tooling | `uv run pytest -q -m slow tests/unit/release` |
 | Acceptance tests (black box) | `uv run pytest tests/acceptance -q` |
 | Regenerate package data and reference pages | `uv run python tools/generate.py` |

@@ -1,0 +1,14 @@
+{
+  "prompts": [
+    {
+      "arguments": [],
+      "description": "How tickets are handled.",
+      "name": "ProcessSpecification/ticket-handling"
+    },
+    {
+      "arguments": [],
+      "description": "Sort a ticket.",
+      "name": "Skill/triage-ticket"
+    }
+  ]
+}
