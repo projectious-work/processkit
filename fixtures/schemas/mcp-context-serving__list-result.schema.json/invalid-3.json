@@ -1,0 +1,52 @@
+{
+  "cacheKey": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "excluded": {
+    "items": []
+  },
+  "items": [
+    {
+      "item": {
+        "kind": "Standard",
+        "metadata": {
+          "name": "a"
+        }
+      },
+      "ref": {
+        "kind": "Standard",
+        "name": "a",
+        "namespace": "root"
+      },
+      "status": {
+        "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "provenance": {
+          "origin": {
+            "commit": null,
+            "path": "context/standards/a.json",
+            "source": null,
+            "upstream": null
+          },
+          "overrides": [],
+          "restricted": false
+        },
+        "references": [
+          {
+            "pointer": "/spec/decisions/0",
+            "ref": "DecisionRecord/x",
+            "resolved": false
+          }
+        ],
+        "source": {
+          "path": "context/standards/a.json"
+        },
+        "uncommitted": false,
+        "validation": {
+          "diagnostics": [],
+          "outcome": "valid"
+        }
+      },
+      "trust": "instruction",
+      "uri": "processkit://root/Standard/a"
+    }
+  ],
+  "nextCursor": null
+}

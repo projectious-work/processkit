@@ -1,0 +1,29 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Guard.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A condition in plain language. An absent list of evidence equals the default, the empty list: no evidence is asked for.",
+  "properties": {
+    "condition": {
+      "maxLength": 600,
+      "minLength": 1,
+      "type": "string"
+    },
+    "evidence": {
+      "default": [],
+      "description": "What shows that the condition holds.",
+      "items": {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 16,
+      "type": "array"
+    }
+  },
+  "required": [
+    "condition"
+  ],
+  "title": "Guard",
+  "type": "object"
+}

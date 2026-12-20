@@ -33,6 +33,7 @@ groups:
           entries, decision records, and documents. Define the repository
           layout and deterministic serialization.
         status: planned
+        devNote: dev-notes/PK1-P1-ontology-and-content-model.md
         specs:
           - ontology@v1
           - repository-storage@v1
@@ -46,6 +47,7 @@ groups:
           drafts with exact diagnostics, and inspect resolved content through
           the processkit CLI, without a harness or a running server.
         status: planned
+        devNote: dev-notes/PK1-P2-cli-authoring-and-validation.md
         specs:
           - cli@v1
           - security@v1
@@ -63,6 +65,7 @@ groups:
           assembly with caching, and draft validation. A project needs no
           copied instruction or skill files for governance content.
         status: planned
+        devNote: dev-notes/PK1-P3-mcp-context-serving.md
         specs:
           - mcp-context-serving@v1
           - security@v1
@@ -75,6 +78,7 @@ groups:
           explicit reviewed overrides, and record provenance for every served
           item.
         status: planned
+        devNote: dev-notes/PK1-P4-inheritance.md
         specs:
           - inheritance@v1
         dependencies: [PK1-P3]
@@ -87,6 +91,7 @@ groups:
           managing identity, and authorize every read with deny-by-default
           access rules on Roles granted by Bindings scoped to Containers.
         status: planned
+        devNote: dev-notes/PK1-P5-shared-server-and-access-control.md
         specs:
           - access-control@v1
           - security@v1
@@ -103,6 +108,7 @@ groups:
           with processkit, replacing their harness instruction and skill
           files with the processkit MCP server.
         status: planned
+        devNote: dev-notes/PK1-P6-proof-and-dogfooding.md
         specs:
           - content-kinds@v1
         dependencies: [PK1-P4, PK1-P5]
@@ -113,6 +119,7 @@ groups:
           v1 content and leave v0 memory records, logs, and work items as
           read-only history.
         status: planned
+        devNote: dev-notes/PK1-P7-v0-migration.md
         specs:
           - v0-migration@v1
         dependencies: [PK1-P6]
@@ -125,6 +132,7 @@ groups:
           Pass the contract, ontology, security, access-control, inheritance,
           platform, and documentation matrices and enter feature freeze.
         status: planned
+        devNote: dev-notes/PK1-P8-beta-conformance.md
         specs:
           - ontology@v1
           - repository-storage@v1

@@ -1,0 +1,13 @@
+{
+  "kind": "Service",
+  "metadata": {
+    "annotations": {},
+    "labels": {},
+    "name": "a"
+  },
+  "spec": {
+    "interface": {},
+    "owner": "example",
+    "title": "example"
+  }
+}

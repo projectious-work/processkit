@@ -1,0 +1,1419 @@
+{
+  "concepts": [
+    {
+      "class": "D",
+      "description": "A Container for an agile release train: a team of teams that plans and delivers together.",
+      "name": "ART",
+      "parent": "Container",
+      "relations": [
+        {
+          "as": "subject",
+          "type": "hierarchy"
+        },
+        {
+          "as": "target",
+          "type": "hierarchy"
+        },
+        {
+          "as": "target",
+          "type": "ownership-link"
+        },
+        {
+          "as": "target",
+          "type": "position"
+        }
+      ],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/ART.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "P",
+      "description": "A person, agent, or system that acts.",
+      "name": "Actor",
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Actor.schema.json"
+      },
+      "side": "instance",
+      "sideRule": "identity is consumed from authenticators (access-control@v1); definitions name Roles or owners, not stored Actors"
+    },
+    {
+      "class": "C",
+      "description": "A set of Records that is kept unchanged after the work has ended.",
+      "name": "Archive",
+      "parts": [
+        "Record",
+        "Location",
+        "Immutability"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Archive.schema.json"
+      },
+      "side": "instance"
+    },
+    {
+      "class": "P",
+      "description": "A document or another product of work. processkit stores an Artifact only when it is a governance document.",
+      "name": "Artifact",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Artifact.schema.json"
+      },
+      "side": "definition",
+      "sideRule": "stored only as a governance document matched by a declared document source (content-kinds@v1 Document); work outputs are instances and are not stored"
+    },
+    {
+      "class": "D",
+      "description": "A Proposition that is taken as true for planning until it is checked.",
+      "name": "Assumption",
+      "parent": "Proposition",
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Assumption.schema.json"
+      },
+      "side": "instance"
+    },
+    {
+      "class": "D",
+      "description": "A Proposition that an actor holds to be true with a stated confidence.",
+      "name": "Belief",
+      "parent": "Proposition",
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Belief.schema.json"
+      },
+      "side": "instance"
+    },
+    {
+      "class": "P",
+      "description": "A typed relation between a subject and a target, stored as an item.",
+      "name": "Binding",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Binding.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "P",
+      "description": "Something that a role, a skill, or a service is able to do.",
+      "name": "Capability",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Capability.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "T",
+      "description": "The number of items that may stand on each side of a relation.",
+      "name": "Cardinality",
+      "relations": [],
+      "schema": {
+        "form": "fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Cardinality.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "P",
+      "description": "A path over which people and agents exchange messages.",
+      "name": "Channel",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Channel.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "C",
+      "description": "A Specification of how a Channel is used and who its audience is.",
+      "name": "ChannelSpecification",
+      "parts": [
+        "Specification",
+        "Channel",
+        "Identity",
+        "Visibility",
+        "Labeling"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/ChannelSpecification.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "P",
+      "description": "A request to carry out one action.",
+      "name": "Command",
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Command.schema.json"
+      },
+      "side": "instance"
+    },
+    {
+      "class": "T",
+      "description": "The assembly of an item from other named items.",
+      "name": "Composition",
+      "relations": [],
+      "schema": {
+        "form": "fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Composition.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "T",
+      "description": "A rule that content or work must satisfy, with the severity of a violation.",
+      "name": "Constraint",
+      "relations": [],
+      "schema": {
+        "form": "fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Constraint.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "P",
+      "description": "An organizational scope that owns items and acts as their namespace.",
+      "name": "Container",
+      "relations": [
+        {
+          "as": "subject",
+          "type": "hierarchy"
+        },
+        {
+          "as": "target",
+          "type": "hierarchy"
+        },
+        {
+          "as": "target",
+          "type": "ownership-link"
+        },
+        {
+          "as": "target",
+          "type": "position"
+        }
+      ],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Container.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "D",
+      "description": "A Location that is one point given by latitude and longitude.",
+      "name": "Coordinate",
+      "parent": "Location",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Coordinate.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "D",
+      "description": "A Binding that says two items are observed to vary together.",
+      "name": "Correlation",
+      "parent": "Binding",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Correlation.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "C",
+      "description": "The lasting account of one decision: its context, the options that were considered, and the outcome.",
+      "name": "DecisionRecord",
+      "parts": [
+        "Artifact",
+        "Proposition",
+        "Provenance",
+        "Immutability"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/DecisionRecord.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "D",
+      "description": "A Binding that says one item needs another.",
+      "name": "Dependency",
+      "parent": "Binding",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Dependency.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "C",
+      "description": "An exchange of Notes between Actors on one topic.",
+      "name": "Discussion",
+      "parts": [
+        "Note",
+        "Actor",
+        "Channel"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Discussion.schema.json"
+      },
+      "side": "instance"
+    },
+    {
+      "class": "D",
+      "description": "A Capability that is a lasting tendency to behave in a certain way, such as a personality trait of an agent.",
+      "name": "Disposition",
+      "parent": "Capability",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Disposition.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "C",
+      "description": "One execution of a TestSpecification with its Measurements and its Outcome.",
+      "name": "EvaluationRun",
+      "parts": [
+        "TestSpecification",
+        "Measurement",
+        "Outcome"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/EvaluationRun.schema.json"
+      },
+      "side": "instance"
+    },
+    {
+      "class": "P",
+      "description": "Something that happened at a point in time.",
+      "name": "Event",
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Event.schema.json"
+      },
+      "side": "instance"
+    },
+    {
+      "class": "P",
+      "description": "A checkpoint that work passes only when its conditions hold.",
+      "name": "Gate",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Gate.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "C",
+      "description": "A Specification of the conditions and the evidence that a Gate asks for.",
+      "name": "GateSpecification",
+      "parts": [
+        "Specification",
+        "Gate",
+        "Guard",
+        "Constraint",
+        "ValidationMode",
+        "Identity"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/GateSpecification.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "D",
+      "description": "A Location that is a country or a subdivision of one.",
+      "name": "GeographicRegion",
+      "parent": "Location",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/GeographicRegion.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "C",
+      "description": "A Specification of a goal and of the measures that show whether it is reached.",
+      "name": "GoalSpecification",
+      "parts": [
+        "Specification",
+        "Outcome",
+        "Measurement",
+        "Ownership",
+        "Lifecycle"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/GoalSpecification.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "T",
+      "description": "A condition that must hold before a Transition or a Gate lets work pass.",
+      "name": "Guard",
+      "relations": [],
+      "schema": {
+        "form": "fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Guard.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "D",
+      "description": "A Binding that places an item below a parent of the same kind.",
+      "name": "Hierarchy",
+      "parent": "Binding",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Hierarchy.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "T",
+      "description": "The typed name by which one item refers to another: its kind, its optional namespace, and its name.",
+      "name": "Identity",
+      "relations": [],
+      "schema": {
+        "form": "fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Identity.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "T",
+      "description": "The rule that says whether an item may change after it is accepted.",
+      "name": "Immutability",
+      "relations": [],
+      "schema": {
+        "form": "fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Immutability.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "T",
+      "description": "The derivation of a definition from a base definition that it extends or replaces.",
+      "name": "Inheritance",
+      "relations": [],
+      "schema": {
+        "form": "fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Inheritance.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "T",
+      "description": "The named inputs and outputs through which something is used.",
+      "name": "Interface",
+      "relations": [],
+      "schema": {
+        "form": "fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Interface.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "C",
+      "description": "A short, fixed period in which a team completes a set of WorkItems.",
+      "name": "Iteration",
+      "parts": [
+        "WorkItem",
+        "Recurrence",
+        "Team"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Iteration.schema.json"
+      },
+      "side": "instance"
+    },
+    {
+      "class": "T",
+      "description": "The selectable key and value pairs by which items are grouped and found.",
+      "name": "Labeling",
+      "relations": [],
+      "schema": {
+        "form": "fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Labeling.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "T",
+      "description": "The stage of a definition between its proposal and its retirement.",
+      "name": "Lifecycle",
+      "relations": [],
+      "schema": {
+        "form": "fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Lifecycle.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "P",
+      "description": "A place, physical or logical, where work happens or where something is kept.",
+      "name": "Location",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Location.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "C",
+      "description": "One dated line in a log that records an Event.",
+      "name": "LogEntry",
+      "parts": [
+        "Event",
+        "Record"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/LogEntry.schema.json"
+      },
+      "side": "instance"
+    },
+    {
+      "class": "D",
+      "description": "A Location that is a region of a technical system, such as a cloud region.",
+      "name": "LogicalRegion",
+      "parent": "Location",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/LogicalRegion.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "C",
+      "description": "One measured value of a metric at a point in time.",
+      "name": "Measurement",
+      "parts": [
+        "Record",
+        "Outcome"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Measurement.schema.json"
+      },
+      "side": "instance"
+    },
+    {
+      "class": "C",
+      "description": "A definition of the steps that move content from one version of a Specification to the next.",
+      "name": "Migration",
+      "parts": [
+        "Specification",
+        "Versioning",
+        "Provenance"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Migration.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "P",
+      "description": "A short free-text remark that someone attaches to work.",
+      "name": "Note",
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Note.schema.json"
+      },
+      "side": "instance"
+    },
+    {
+      "class": "P",
+      "description": "The result that a piece of work achieved.",
+      "name": "Outcome",
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Outcome.schema.json"
+      },
+      "side": "instance"
+    },
+    {
+      "class": "T",
+      "description": "The accountable person, role, or team of an item.",
+      "name": "Ownership",
+      "relations": [],
+      "schema": {
+        "form": "fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Ownership.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "D",
+      "description": "A Binding that names the Role or Container that owns an item.",
+      "name": "OwnershipLink",
+      "parent": "Binding",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/OwnershipLink.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "P",
+      "description": "A binding rule that says what must or must not be done.",
+      "name": "Policy",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Policy.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "D",
+      "description": "A Container that groups the investments of an organization.",
+      "name": "Portfolio",
+      "parent": "Container",
+      "relations": [
+        {
+          "as": "subject",
+          "type": "hierarchy"
+        },
+        {
+          "as": "target",
+          "type": "hierarchy"
+        },
+        {
+          "as": "target",
+          "type": "ownership-link"
+        },
+        {
+          "as": "target",
+          "type": "position"
+        }
+      ],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Portfolio.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "D",
+      "description": "A Binding that places a Role in a Container.",
+      "name": "Position",
+      "parent": "Binding",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Position.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "C",
+      "description": "A Specification of a process: its steps, roles, states, and gates.",
+      "name": "ProcessSpecification",
+      "parts": [
+        "Specification",
+        "StateMachine",
+        "Role",
+        "Gate",
+        "WorkItem"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/ProcessSpecification.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "C",
+      "description": "A fixed planning period of several Iterations in which an ART delivers together.",
+      "name": "ProgramIncrement",
+      "parts": [
+        "Iteration",
+        "ART"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/ProgramIncrement.schema.json"
+      },
+      "side": "instance"
+    },
+    {
+      "class": "D",
+      "description": "A Container for a piece of work with a planned end.",
+      "name": "Project",
+      "parent": "Container",
+      "relations": [
+        {
+          "as": "subject",
+          "type": "hierarchy"
+        },
+        {
+          "as": "target",
+          "type": "hierarchy"
+        },
+        {
+          "as": "target",
+          "type": "ownership-link"
+        },
+        {
+          "as": "target",
+          "type": "position"
+        }
+      ],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Project.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "P",
+      "description": "A statement about the world or the work that may be true or false.",
+      "name": "Proposition",
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Proposition.schema.json"
+      },
+      "side": "instance"
+    },
+    {
+      "class": "T",
+      "description": "The origin of an item: where it came from and what it was derived from.",
+      "name": "Provenance",
+      "relations": [],
+      "schema": {
+        "form": "fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Provenance.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "D",
+      "description": "A Binding that names the item from which another item was derived.",
+      "name": "ProvenanceLink",
+      "parent": "Binding",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/ProvenanceLink.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "P",
+      "description": "An ordered place where work waits until someone takes it.",
+      "name": "Queue",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Queue.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "C",
+      "description": "A Specification of what a Queue admits and in which order work leaves it.",
+      "name": "QueueSpecification",
+      "parts": [
+        "Specification",
+        "Queue",
+        "WorkItem",
+        "Identity",
+        "State"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/QueueSpecification.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "P",
+      "description": "A lasting account of something that was done, decided, or observed.",
+      "name": "Record",
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Record.schema.json"
+      },
+      "side": "instance"
+    },
+    {
+      "class": "P",
+      "description": "A rule that says when something repeats.",
+      "name": "Recurrence",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Recurrence.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "D",
+      "description": "A Binding that links two items without a stronger meaning.",
+      "name": "RelatedTo",
+      "parent": "Binding",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/RelatedTo.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "C",
+      "description": "A version of a product that was made available to its users.",
+      "name": "Release",
+      "parts": [
+        "Artifact",
+        "Versioning",
+        "Record"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Release.schema.json"
+      },
+      "side": "instance"
+    },
+    {
+      "class": "P",
+      "description": "Something that work uses or consumes, such as a tool, a budget, or an environment.",
+      "name": "Resource",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Resource.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "D",
+      "description": "A Proposition about an uncertain event that would harm the work if it happened.",
+      "name": "Risk",
+      "parent": "Proposition",
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Risk.schema.json"
+      },
+      "side": "instance"
+    },
+    {
+      "class": "C",
+      "description": "An ordered view of the ScopePlans and Releases that an organization intends to deliver.",
+      "name": "Roadmap",
+      "parts": [
+        "ScopePlan",
+        "Release",
+        "Composition",
+        "Ownership",
+        "Lifecycle"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Roadmap.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "P",
+      "description": "A named set of responsibilities that a person or an agent can hold.",
+      "name": "Role",
+      "relations": [
+        {
+          "as": "target",
+          "type": "grants-role"
+        },
+        {
+          "as": "target",
+          "type": "ownership-link"
+        },
+        {
+          "as": "subject",
+          "type": "position"
+        }
+      ],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Role.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "C",
+      "description": "A Specification of how a Role is filled: how many holders it has and what they must be able to do.",
+      "name": "RoleSpecification",
+      "parts": [
+        "Specification",
+        "Role",
+        "Capability",
+        "Identity",
+        "Cardinality",
+        "Composition"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/RoleSpecification.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "C",
+      "description": "A Specification of when recurring work takes place.",
+      "name": "ScheduleSpecification",
+      "parts": [
+        "Specification",
+        "Recurrence",
+        "Identity",
+        "Ownership"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/ScheduleSpecification.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "T",
+      "description": "The formal description of the shape that content must have.",
+      "name": "Schema",
+      "relations": [],
+      "schema": {
+        "form": "fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Schema.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "C",
+      "description": "A Specification of the shape of a kind of content, given as a Schema.",
+      "name": "SchemaSpecification",
+      "parts": [
+        "Specification",
+        "Schema",
+        "Versioning",
+        "Uniqueness",
+        "Immutability"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/SchemaSpecification.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "D",
+      "description": "A Container that sets the boundary of one piece of planned work.",
+      "name": "Scope",
+      "parent": "Container",
+      "relations": [
+        {
+          "as": "subject",
+          "type": "hierarchy"
+        },
+        {
+          "as": "target",
+          "type": "hierarchy"
+        },
+        {
+          "as": "target",
+          "type": "ownership-link"
+        },
+        {
+          "as": "target",
+          "type": "position"
+        }
+      ],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Scope.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "C",
+      "description": "A plan that lists the work inside one Scope.",
+      "name": "ScopePlan",
+      "parts": [
+        "Scope",
+        "WorkItem",
+        "Composition",
+        "Identity",
+        "Ownership",
+        "Lifecycle"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/ScopePlan.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "C",
+      "description": "A Capability that an owner offers to others through a stated Interface.",
+      "name": "Service",
+      "parts": [
+        "Capability",
+        "Resource",
+        "Interface",
+        "Ownership",
+        "Versioning",
+        "Lifecycle",
+        "Composition"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Service.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "D",
+      "description": "A Location that is one building or campus with a postal address.",
+      "name": "Site",
+      "parent": "Location",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Site.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "P",
+      "description": "A packaged set of instructions that tells an agent how to do one kind of task.",
+      "name": "Skill",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Skill.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "P",
+      "description": "A precise statement of what something must be or do.",
+      "name": "Specification",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Specification.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "T",
+      "description": "A named condition that an item of work can be in.",
+      "name": "State",
+      "relations": [],
+      "schema": {
+        "form": "fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/State.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "T",
+      "description": "A set of States with an initial State and the Transitions allowed between them.",
+      "name": "StateMachine",
+      "relations": [],
+      "schema": {
+        "form": "fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/StateMachine.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "D",
+      "description": "A Container for a long-lived group of people that owns work.",
+      "name": "Team",
+      "parent": "Container",
+      "relations": [
+        {
+          "as": "subject",
+          "type": "hierarchy"
+        },
+        {
+          "as": "target",
+          "type": "hierarchy"
+        },
+        {
+          "as": "target",
+          "type": "ownership-link"
+        },
+        {
+          "as": "target",
+          "type": "position"
+        }
+      ],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Team.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "C",
+      "description": "An Actor who holds a Role in a Team.",
+      "name": "TeamMember",
+      "parts": [
+        "Actor",
+        "Team",
+        "Role",
+        "Position"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/TeamMember.schema.json"
+      },
+      "side": "instance"
+    },
+    {
+      "class": "C",
+      "description": "A Specification of the checks that show whether something meets its requirements.",
+      "name": "TestSpecification",
+      "parts": [
+        "Specification",
+        "Outcome",
+        "Identity",
+        "ValidationMode"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/TestSpecification.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "D",
+      "description": "A Location that is a time zone.",
+      "name": "Timezone",
+      "parent": "Location",
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/Timezone.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "T",
+      "description": "An allowed move from one State to another, optionally protected by a Guard.",
+      "name": "Transition",
+      "relations": [],
+      "schema": {
+        "form": "fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Transition.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "T",
+      "description": "The rule that says which values must not repeat, and within which scope.",
+      "name": "Uniqueness",
+      "relations": [],
+      "schema": {
+        "form": "fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Uniqueness.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "T",
+      "description": "The strictness with which a rule is applied: enforced, reported, or switched off.",
+      "name": "ValidationMode",
+      "relations": [],
+      "schema": {
+        "form": "fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/ValidationMode.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "D",
+      "description": "A Container for the steps that deliver one kind of value to a customer.",
+      "name": "ValueStream",
+      "parent": "Container",
+      "relations": [
+        {
+          "as": "subject",
+          "type": "hierarchy"
+        },
+        {
+          "as": "target",
+          "type": "hierarchy"
+        },
+        {
+          "as": "target",
+          "type": "ownership-link"
+        },
+        {
+          "as": "target",
+          "type": "position"
+        }
+      ],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/ValueStream.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "T",
+      "description": "The semantic version that tells readers how a definition has changed.",
+      "name": "Versioning",
+      "relations": [],
+      "schema": {
+        "form": "fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Versioning.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "T",
+      "description": "The audience of an item, expressed only through labels and access control.",
+      "name": "Visibility",
+      "relations": [],
+      "schema": {
+        "form": "fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Visibility.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "D",
+      "description": "A Proposition that estimates the cost of delay and the size of a job, for ranking by weighted shortest job first.",
+      "name": "WSJFEstimate",
+      "parent": "Proposition",
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/WSJFEstimate.schema.json"
+      },
+      "side": "instance"
+    },
+    {
+      "class": "P",
+      "description": "A unit of work that someone plans, does, and finishes.",
+      "name": "WorkItem",
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/WorkItem.schema.json"
+      },
+      "side": "instance"
+    },
+    {
+      "class": "C",
+      "description": "A reusable definition of a type of WorkItem: its states, its transitions, and its labels.",
+      "name": "WorkItemTemplate",
+      "parts": [
+        "WorkItem",
+        "StateMachine",
+        "State",
+        "Transition",
+        "Labeling"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/WorkItemTemplate.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "D",
+      "description": "A Proposition that was observed to be true in the world.",
+      "name": "WorldFact",
+      "parent": "Proposition",
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/WorldFact.schema.json"
+      },
+      "side": "instance"
+    }
+  ],
+  "ontologyVersion": "1.0.0",
+  "relationTypes": [
+    {
+      "cardinality": "many-to-many",
+      "direction": "symmetric",
+      "discriminator": "Correlation",
+      "inverse": "correlation",
+      "name": "correlation",
+      "scope": false,
+      "subject": [
+        "*"
+      ],
+      "target": [
+        "*"
+      ]
+    },
+    {
+      "cardinality": "many-to-many",
+      "direction": "directed",
+      "discriminator": "Dependency",
+      "inverse": "required-by",
+      "name": "dependency",
+      "scope": false,
+      "subject": [
+        "*"
+      ],
+      "target": [
+        "*"
+      ]
+    },
+    {
+      "cardinality": "many-to-many",
+      "direction": "directed",
+      "inverse": "granted-by",
+      "name": "grants-role",
+      "scope": true,
+      "semanticsOwner": "access-control@v1",
+      "subject": [
+        "principal"
+      ],
+      "target": [
+        "Role"
+      ]
+    },
+    {
+      "cardinality": "many-to-one",
+      "direction": "directed",
+      "discriminator": "Hierarchy",
+      "excluded": [
+        "Container"
+      ],
+      "inverse": "contains",
+      "name": "hierarchy",
+      "scope": false,
+      "subject": [
+        "*"
+      ],
+      "target": [
+        "*"
+      ]
+    },
+    {
+      "cardinality": "many-to-one",
+      "direction": "directed",
+      "discriminator": "OwnershipLink",
+      "inverse": "owns",
+      "name": "ownership-link",
+      "scope": false,
+      "subject": [
+        "*"
+      ],
+      "target": [
+        "Role",
+        "Container"
+      ]
+    },
+    {
+      "cardinality": "many-to-many",
+      "direction": "directed",
+      "discriminator": "Position",
+      "inverse": "has-position",
+      "name": "position",
+      "scope": false,
+      "subject": [
+        "Role"
+      ],
+      "target": [
+        "Container"
+      ]
+    },
+    {
+      "cardinality": "many-to-many",
+      "direction": "directed",
+      "discriminator": "ProvenanceLink",
+      "inverse": "source-of",
+      "name": "provenance-link",
+      "scope": false,
+      "subject": [
+        "*"
+      ],
+      "target": [
+        "*"
+      ]
+    },
+    {
+      "cardinality": "many-to-many",
+      "direction": "symmetric",
+      "discriminator": "RelatedTo",
+      "inverse": "related-to",
+      "name": "related-to",
+      "scope": false,
+      "subject": [
+        "*"
+      ],
+      "target": [
+        "*"
+      ]
+    }
+  ]
+}

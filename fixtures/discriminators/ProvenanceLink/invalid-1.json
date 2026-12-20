@@ -1,0 +1,13 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Binding",
+  "metadata": {
+    "name": "provenance-link-example"
+  },
+  "spec": {
+    "discriminator": "WorldFact",
+    "relation": "provenance-link",
+    "subject": "Policy/data-retention",
+    "target": "Artifact/retention-guideline"
+  }
+}

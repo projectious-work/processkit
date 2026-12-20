@@ -1,0 +1,58 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/concepts/Roadmap.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "An ordered view of the ScopePlans and Releases that an organization intends to deliver.",
+  "properties": {
+    "apiVersion": {
+      "const": "processkit.projectious.work/v1"
+    },
+    "kind": {
+      "const": "Roadmap"
+    },
+    "metadata": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/resource-metadata.schema.json"
+    },
+    "spec": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "description": "What the item is for. Informational; absent means none.",
+          "maxLength": 600,
+          "minLength": 1,
+          "type": "string"
+        },
+        "lifecycle": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Lifecycle.schema.json"
+        },
+        "owner": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Ownership.schema.json"
+        },
+        "plans": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Composition.schema.json",
+          "description": "The ScopePlans, in intended order."
+        },
+        "title": {
+          "description": "Human-readable title.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "owner",
+        "plans"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "Roadmap",
+  "type": "object"
+}

@@ -1,0 +1,56 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/concepts/Channel.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A path over which people and agents exchange messages.",
+  "properties": {
+    "apiVersion": {
+      "const": "processkit.projectious.work/v1"
+    },
+    "kind": {
+      "const": "Channel"
+    },
+    "metadata": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/resource-metadata.schema.json"
+    },
+    "spec": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "description": "What the item is for. Informational; absent means none.",
+          "maxLength": 600,
+          "minLength": 1,
+          "type": "string"
+        },
+        "medium": {
+          "description": "For example chat, email, or meeting.",
+          "maxLength": 63,
+          "minLength": 1,
+          "type": "string"
+        },
+        "title": {
+          "description": "Human-readable title.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "visibility": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Visibility.schema.json"
+        }
+      },
+      "required": [
+        "title",
+        "medium"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "Channel",
+  "type": "object"
+}

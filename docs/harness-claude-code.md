@@ -1,9 +1,16 @@
-# Claude Code integration documentation moved
+# Claude Code integration documentation
 
-The maintained Claude Code integration documentation is now part of the
-Hugo site:
+This page is a pointer. It keeps a path that older processkit releases
+and tests refer to.
 
-[`docs-site/content/en/docs/mcp-servers/claude-code.md`](../docs-site/content/en/docs/mcp-servers/claude-code.md)
-
-This compatibility pointer preserves repository links used by older
-processkit releases and tests.
+- **v1 (prerelease, not published):** how to register the v1 server
+  `processkit mcp serve --stdio` in Claude Code is in
+  [guide/mcp-setup.md](guide/mcp-setup.md#claude-code). v1 needs no
+  hooks, no compliance contract, and no instruction or skill files in
+  the harness.
+- **v0.x (supported) and the ended v1 alpha line:** the Claude Code
+  integration of those lines (gateway, hooks, compliance contract) is
+  documented in the Hugo site:
+  [`docs-site/content/en/docs/mcp-servers/claude-code/`](../docs-site/content/en/docs/mcp-servers/claude-code/),
+  published at <https://projectious-work.github.io/processkit/>. It
+  does not describe v1.

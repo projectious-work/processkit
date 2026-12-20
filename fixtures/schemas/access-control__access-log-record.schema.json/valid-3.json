@@ -1,0 +1,22 @@
+{
+  "time": "2026-11-11T00:00:00.000000Z",
+  "level": "info",
+  "message": "impersonation",
+  "correlationId": "req-1",
+  "event": "access.impersonation",
+  "fields": {
+    "principal": {
+      "user": "alice@example.invalid",
+      "groups": [
+        "reviewers"
+      ],
+      "authenticator": "oidc"
+    },
+    "verb": "impersonate",
+    "outcome": "allow",
+    "impersonated": {
+      "user": "bob@example.invalid",
+      "groups": []
+    }
+  }
+}

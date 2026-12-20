@@ -1,0 +1,187 @@
+{
+  "extensionLocation": "extensions",
+  "kinds": [
+    {
+      "concept": "Policy",
+      "contentKind": true,
+      "format": "json",
+      "kind": "Standard",
+      "layout": "file",
+      "location": "standards",
+      "namespaced": true,
+      "plural": "standards",
+      "schema": "https://schemas.projectious.work/processkit/v1/standard.schema.json",
+      "schemaOwner": "content-kinds",
+      "short": "std",
+      "templates": [
+        {
+          "source": "standard.template.json",
+          "target": "{name}.json"
+        }
+      ],
+      "trust": "instruction"
+    },
+    {
+      "concept": "ProcessSpecification",
+      "contentKind": true,
+      "format": "json",
+      "kind": "ProcessSpecification",
+      "layout": "file",
+      "location": "processes",
+      "namespaced": true,
+      "plural": "processspecifications",
+      "schema": "https://schemas.projectious.work/processkit/v1/process-specification.schema.json",
+      "schemaOwner": "content-kinds",
+      "short": "proc",
+      "templates": [
+        {
+          "source": "process-specification.template.json",
+          "target": "{name}.json"
+        }
+      ],
+      "trust": "instruction"
+    },
+    {
+      "concept": "Skill",
+      "contentKind": true,
+      "format": "json",
+      "kind": "Skill",
+      "layout": "directory",
+      "location": "skills",
+      "namespaced": true,
+      "plural": "skills",
+      "schema": "https://schemas.projectious.work/processkit/v1/skill.schema.json",
+      "schemaOwner": "content-kinds",
+      "short": "sk",
+      "templates": [
+        {
+          "source": "skill.template.json",
+          "target": "{name}/skill.json"
+        },
+        {
+          "source": "skill.template.md",
+          "target": "{name}/SKILL.md"
+        }
+      ],
+      "trust": "instruction"
+    },
+    {
+      "concept": "Service",
+      "contentKind": true,
+      "format": "json",
+      "kind": "MCPServer",
+      "layout": "file",
+      "location": "mcp-servers",
+      "namespaced": true,
+      "plural": "mcpservers",
+      "schema": "https://schemas.projectious.work/processkit/v1/mcp-server.schema.json",
+      "schemaOwner": "content-kinds",
+      "short": "mcp",
+      "templates": [
+        {
+          "source": "mcp-server.template.json",
+          "target": "{name}.json"
+        }
+      ],
+      "trust": "reference"
+    },
+    {
+      "concept": "DecisionRecord",
+      "contentKind": true,
+      "format": "markdown",
+      "kind": "DecisionRecord",
+      "layout": "file",
+      "location": "decisions",
+      "namespaced": true,
+      "plural": "decisionrecords",
+      "schema": "https://schemas.projectious.work/processkit/v1/decision-record.schema.json",
+      "schemaOwner": "content-kinds",
+      "short": "dr",
+      "templates": [
+        {
+          "source": "decision-record.template.md",
+          "target": "{name}.md"
+        }
+      ],
+      "trust": "reference"
+    },
+    {
+      "concept": "Artifact",
+      "contentKind": true,
+      "format": "markdown",
+      "kind": "Document",
+      "layout": "document-sources",
+      "location": null,
+      "namespaced": true,
+      "plural": "documents",
+      "schema": "https://schemas.projectious.work/processkit/v1/document.schema.json",
+      "schemaOwner": "content-kinds",
+      "short": "doc",
+      "templates": [],
+      "trust": "reference"
+    },
+    {
+      "concept": "Container",
+      "contentKind": false,
+      "format": "json",
+      "kind": "Container",
+      "layout": "file",
+      "location": "ontology/containers",
+      "namespaced": false,
+      "plural": "containers",
+      "schema": "https://schemas.projectious.work/processkit/v1/container.schema.json",
+      "schemaOwner": "ontology",
+      "short": "ctr",
+      "templates": [],
+      "trust": "reference"
+    },
+    {
+      "concept": "Role",
+      "contentKind": false,
+      "format": "json",
+      "kind": "Role",
+      "layout": "file",
+      "location": "ontology/roles",
+      "namespaced": true,
+      "plural": "roles",
+      "schema": "https://schemas.projectious.work/processkit/v1/role.schema.json",
+      "schemaOwner": "access",
+      "short": "rl",
+      "templates": [],
+      "trust": "reference"
+    },
+    {
+      "concept": "Binding",
+      "contentKind": false,
+      "format": "json",
+      "kind": "Binding",
+      "layout": "file",
+      "location": "ontology/bindings",
+      "namespaced": true,
+      "plural": "bindings",
+      "schema": "https://schemas.projectious.work/processkit/v1/binding.schema.json",
+      "schemaOwner": "access",
+      "short": "bd",
+      "templates": [],
+      "trust": "reference"
+    },
+    {
+      "concept": "SchemaSpecification",
+      "contentKind": false,
+      "format": "json",
+      "kind": "OntologyExtension",
+      "layout": "file",
+      "location": "ontology/extensions",
+      "namespaced": false,
+      "plural": "ontologyextensions",
+      "schema": "https://schemas.projectious.work/processkit/v1/ontology-extension.schema.json",
+      "schemaOwner": "ontology",
+      "short": "ext",
+      "templates": [],
+      "trust": "reference"
+    }
+  ],
+  "reservedTypeNames": [
+    "context"
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/concepts/TestSpecification.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A Specification of the checks that show whether something meets its requirements.",
+  "properties": {
+    "apiVersion": {
+      "const": "processkit.projectious.work/v1"
+    },
+    "kind": {
+      "const": "TestSpecification"
+    },
+    "metadata": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/resource-metadata.schema.json"
+    },
+    "spec": {
+      "additionalProperties": false,
+      "properties": {
+        "cases": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "expectation": {
+                "maxLength": 600,
+                "minLength": 1,
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "expectation"
+            ],
+            "type": "object"
+          },
+          "maxItems": 256,
+          "minItems": 1,
+          "type": "array"
+        },
+        "description": {
+          "description": "What the item is for. Informational; absent means none.",
+          "maxLength": 600,
+          "minLength": 1,
+          "type": "string"
+        },
+        "subject": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Identity.schema.json",
+          "description": "The item that is tested."
+        },
+        "title": {
+          "description": "Human-readable title.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "validationMode": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/ValidationMode.schema.json"
+        }
+      },
+      "required": [
+        "title",
+        "subject",
+        "cases"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "TestSpecification",
+  "type": "object"
+}

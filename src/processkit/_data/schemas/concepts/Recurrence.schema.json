@@ -1,0 +1,60 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/concepts/Recurrence.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A rule that says when something repeats.",
+  "properties": {
+    "apiVersion": {
+      "const": "processkit.projectious.work/v1"
+    },
+    "kind": {
+      "const": "Recurrence"
+    },
+    "metadata": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/resource-metadata.schema.json"
+    },
+    "spec": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "description": "What the item is for. Informational; absent means none.",
+          "maxLength": 600,
+          "minLength": 1,
+          "type": "string"
+        },
+        "rule": {
+          "description": "Recurrence rule in the RRULE syntax of RFC 5545.",
+          "maxLength": 600,
+          "minLength": 1,
+          "type": "string"
+        },
+        "title": {
+          "description": "Human-readable title.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "tz": {
+          "default": "UTC",
+          "description": "IANA time zone name. Absent equals the default, UTC.",
+          "maxLength": 63,
+          "pattern": "^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "rule"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "Recurrence",
+  "type": "object"
+}

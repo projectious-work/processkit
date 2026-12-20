@@ -1,0 +1,22 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Belief.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Proposition.schema.json"
+    },
+    {
+      "properties": {
+        "discriminator": {
+          "const": "Belief"
+        }
+      },
+      "required": [
+        "discriminator",
+        "confidence"
+      ]
+    }
+  ],
+  "description": "A Proposition that an actor holds to be true with a stated confidence.",
+  "title": "Belief"
+}

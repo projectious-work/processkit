@@ -1,0 +1,91 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/concepts/Capability.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Something that a role, a skill, or a service is able to do.",
+  "properties": {
+    "apiVersion": {
+      "const": "processkit.projectious.work/v1"
+    },
+    "kind": {
+      "const": "Capability"
+    },
+    "metadata": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/resource-metadata.schema.json"
+    },
+    "spec": {
+      "additionalProperties": false,
+      "dependentSchemas": {
+        "level": {
+          "properties": {
+            "discriminator": {
+              "const": "Disposition"
+            }
+          },
+          "required": [
+            "discriminator"
+          ]
+        },
+        "trait": {
+          "properties": {
+            "discriminator": {
+              "const": "Disposition"
+            }
+          },
+          "required": [
+            "discriminator"
+          ]
+        }
+      },
+      "properties": {
+        "description": {
+          "description": "What the item is for. Informational; absent means none.",
+          "maxLength": 600,
+          "minLength": 1,
+          "type": "string"
+        },
+        "discriminator": {
+          "description": "Capability discriminator. Absent means an ability to do something.",
+          "enum": [
+            "Disposition"
+          ]
+        },
+        "interface": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Interface.schema.json"
+        },
+        "level": {
+          "description": "Disposition only: how strongly the trait is expressed. Absent means the level is not stated.",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "title": {
+          "description": "Human-readable title.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "trait": {
+          "description": "Disposition only: the trait, for example openness.",
+          "maxLength": 63,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "Capability",
+  "type": "object"
+}

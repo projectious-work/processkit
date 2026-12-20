@@ -1,0 +1,12 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Binding",
+  "metadata": {
+    "name": "dep"
+  },
+  "spec": {
+    "relation": "dependency",
+    "subject": "Standard/a",
+    "target": "Standard/b"
+  }
+}

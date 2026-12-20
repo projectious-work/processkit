@@ -1,0 +1,15 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Container",
+  "metadata": {
+    "name": "engineering"
+  },
+  "spec": {
+    "discriminator": "Team",
+    "extensions": {},
+    "lifecycle": "active",
+    "owner": "Owner",
+    "parent": "Container/company",
+    "title": "Engineering"
+  }
+}

@@ -7,8 +7,127 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+Candidate for `v1.0.0-beta.1`, the first beta of the v1 Python package.
+It is not released: no date, no tag, no published artifact, and nothing
+is signed. The beta waits for standards delivery by pull request
+(#220), by the product owner's decision. The package version is `1.0.0b1.dev0` until the release
+commit. v0.x on `lts/v0` remains the supported line. Draft release
+notes with the compatibility statement, the known limitations, and the
+tested platforms: `release-notes/v1.0.0-beta.1.md`. The entries
+`v1.0.0-alpha.1` to `v1.0.0-alpha.5` below belong to the ended alpha
+line, which was another product.
+
+### Added
+
+- The v1 application core and CLI for roadmap phases PK1-P1 and PK1-P2
+  (`src/processkit`, pre-release): the published ontology registry with
+  90 concepts, schemas, templates, and discriminator fixtures as
+  release-owned package data; validation of content and drafts with coded
+  diagnostics; and the commands `init`, `create`, `apply`, `validate`,
+  `format`, `get`, `describe`, `api-resources`, `explain`, `config view`,
+  and `version` with `-o json|yaml|name|wide`. The commands of the
+  later phases (`get context`, `mcp serve`, `lock`, `fetch`, `auth`,
+  and `migrate`) are described in the entries below. Until its phase
+  delivered it, each of them parsed its arguments and reported the
+  interim diagnostic `cli.command-unavailable`; every command is now
+  implemented and that code no longer exists. Generated reference
+  pages are in `docs/reference/`.
+- The v1 MCP server over stdio for roadmap phase PK1-P3 (pre-release):
+  `processkit mcp serve --stdio [--profile NAME]...` with the level-0
+  briefing as server instructions, the six read-only tools
+  `get_context`, `list`, `get`, `explain`, `validate`, and `ontology`,
+  item resources, the health resource `processkit:health`, prompts for
+  Skills and ProcessSpecifications, deterministic assembly with a
+  result cache, change detection per request, pinned profiles, and
+  request limits. `processkit get context` returns the same result as
+  the `get_context` tool. The protocol is implemented in the package;
+  no runtime dependency was added.
+- Inheritance across governing repositories for roadmap phase PK1-P4
+  (pre-release): `[[upstream]]`, `[[winner]]`, and `[downstream]` in
+  `processkit.toml`; `processkit fetch`, the only command that reaches
+  a Git source, which stores locked commits as exported trees in the
+  local cache `.processkit/`; `processkit lock [--update]
+  [UPSTREAM...]`, which resolves only from the cache, reports the items
+  added, changed, removed, and newly conflicting, and writes
+  `processkit.lock` from a reviewed plan. Read commands and the MCP
+  server resolve inherited items offline from the lock and the cache,
+  apply `replace` and `amend` overrides, final items and rules, and
+  declared winners, and report provenance on every served item. The
+  health checks `lock` and `upstreams-fetched` are evaluated. Git 2.47
+  or later is needed for `fetch`. Reference:
+  `docs/reference/inheritance.md`.
+- The shared server with access control for roadmap phase PK1-P5
+  (pre-release): `processkit mcp serve --http --listen ADDRESS
+  [--profile NAME]...` serves one working copy read-only over TLS 1.3
+  with the authenticators `oidc`, `x509`, and `trusted-proxy` from the
+  operator configuration, an optional anonymous principal, Roles and
+  `grants-role` Bindings scoped to Containers, deny-by-default
+  filtering of every read surface, decision records for every item
+  and verb, per-principal and per-server limits, `GET /healthz`, OAuth
+  protected-resource metadata, group default pinned profiles, and
+  imported access rules of declared upstreams. New commands:
+  `processkit auth whoami` and `processkit auth can-i VERB TYPE [NAME]
+  --as USER [--as-group G]... [-n N]`. The server needs the new
+  optional extra `processkit[server]` (`cryptography`, `h11`,
+  `pyjwt`); the base installation has no new dependency. Reference:
+  `docs/reference/shared-server.md` and
+  `docs/reference/shared-server-security.md`.
+- Migration of v0 governance content for roadmap phase PK1-P7
+  (pre-release): `processkit migrate --from v0` converts tracked v0
+  decision records, skills, and process definitions below `context/`
+  to v1 content from a reviewed plan, preserves every other value as an
+  annotation or stops with a manual action, never touches v0 logs, work
+  items, or notes, and makes no backup (Git is the recovery mechanism).
+  `processkit migrate` without `--from` rewrites content of an older
+  content API version; v1 has one version. The field mapping is the
+  data table `ontology/source/v0-mapping.json`, checked against the
+  frozen specification; six golden corpora are in
+  `tests/golden/v0-migration/`. Reference:
+  `docs/reference/migration.md`.
+- A complete example repository for roadmap phase PK1-P6
+  (pre-release): `examples/ticket-handling/`, a ticket process written
+  from a natural-language description, with tests that run it through
+  the CLI and a real stdio session. The conversion of this repository
+  to processkit v1 is not done.
+- The release build of the v1 package for roadmap phase PK1-P8
+  (pre-release): `uv run python -m tools.release.build` builds the
+  wheel and the source distribution twice from a clean, committed
+  tree, compares them byte by byte, checks their content against an
+  allow-list, runs advisory, static-analysis, secret, and license
+  gates, and writes `SHA256SUMS`, a CycloneDX bill of materials, hashed
+  exports of the lock, and `build-record.json`. The installed program
+  reports the commit it was built from in `processkit version`.
+  `python -m tools.release.artifact_env` creates clean environments
+  with the built wheel for artifact tests. The build signs, tags, and
+  publishes nothing. Description: `docs/release-build.md`.
+- The v1 user guide `docs/guide/` (install, quick start, concepts,
+  journeys, authoring, MCP setup, shared server, migration, security,
+  troubleshooting), written from observed behaviour, and the generated
+  command reference in `docs/reference/`.
+- Fixtures for every published schema under `fixtures/generated/`,
+  derived by the generator and covered by its drift check.
+
 ### Changed
 
+- `validate`, `format`, and `create` say more in three diagnostics,
+  with unchanged codes: a generic schema violation names the values
+  that the release schema allows (for the local principal only);
+  `content-kinds.no-template` names the file to write and the required
+  members; `content-kinds.unknown-kind` names `-f PATH` when a path was
+  given as a type.
+- `processkit migrate --from v0 --dry-run=client` reports an unmerged
+  file as the warning `storage.target-not-committed` and still shows
+  the analysis and the plan; a real run and `--dry-run=server` refuse
+  as before.
+- The interim diagnostic `cli.command-unavailable` and the mechanism
+  behind it are removed; every command is implemented.
+- The source distribution holds only what builds the package
+  (`src/processkit`, `pyproject.toml`, `uv.lock`, the build
+  constraints, `LICENSE`, `CHANGELOG.md`, the package readme). The
+  long description of the package is `docs/package-readme.md`.
+- `README.md`, `SECURITY.md`, `MAINTENANCE.md`, and `CONTRIBUTING.md`
+  describe both version lines: v0.x supported, v1 a prerelease, the
+  alpha line ended.
 - Host release builds (`scripts/build-host-artifact.sh`) also check that
   the tagged commit is on `origin/main`, and record the release line in the
   host provenance. The release documentation describes how to recover from
@@ -44,6 +163,91 @@ Versions follow [Semantic Versioning](https://semver.org/).
   user-interface design, agent-building, and agent-use standards with their
   `standard-*` skills. The applicability record declares the AI agent
   profile and the obligations v2.2.0 adds.
+
+### Fixed
+
+- A write no longer follows a directory that was replaced by a link
+  between the check and the write: every path component below the
+  repository root is opened relative to its parent without following
+  links (PK-STORE-013).
+- A read of a repository file no longer follows a link that a racing
+  writer swapped in after the check: every read walks from the root
+  by descriptor (PK-STORE-013). As a consequence, a `processkit.toml`
+  or `processkit.lock` that links to a file outside the repository is
+  reported as `storage.symlink-escape` (exit 1) instead of being read,
+  and `init` with a `.gitignore` that links outside refuses with the
+  same code and writes nothing. Checks before a read still go by path;
+  the product owner accepted that window for the beta (OD-99).
+- An `apply -f` input below the repository root is read by the same
+  walk from the root. An input there that links to a file outside the
+  repository is `storage.symlink-escape` and is not read: exit 1 when
+  `apply` found it in a directory, exit 2 when it is named on the
+  command line; a linked directory that leads outside is not listed.
+  Before, the dry run planned the outside file (its kind, name, and
+  digest), and `--yes` was refused with `cli.plan-stale`, exit 4.
+  Inputs outside the repository are read as before (OD-60).
+- A plan never says `create` for a path that exists. A target that
+  exists but cannot be read is refused before the plan is shown, with
+  no `plan` in the result: a link to a file outside the repository is
+  `storage.symlink-escape` (exit 1), a special file
+  `storage.special-file` (exit 1), an unreadable file `cli.io-error`
+  (exit 3). Before, `apply` over an item that links outside and `init`
+  over a `.gitignore` that links outside planned `create` and then
+  refused with `storage.symlink-escape`; an existing file that could
+  not be read was planned as `create` and replaced without the
+  confirmation and the committed-target check of a `replace`.
+- A `processkit.lock` that is a FIFO, socket, or device is
+  `storage.special-file`, category validation, exit 1 (it was
+  `cli.io-error`, exit 3). A lock that is a directory stays
+  `cli.io-error`, exit 3.
+- A command whose `processkit.toml` vanished after the root was
+  selected fails with `cli.root-not-found`, exit 3. Before, `validate`
+  and `get` could end `succeeded` with exit 0 without reading the
+  configuration (PK-CLI-008, PK-CLI-027).
+- `processkit fetch` interrupted by SIGINT or SIGTERM while Git lists
+  the references of an upstream ends with `cli.interrupted`, outcome
+  `cancelled`, and exit 130 or 143, as everywhere else (PK-CLI-029).
+- A SIGINT or SIGTERM that arrives before the result is written always
+  ends the run with `cli.interrupted`, outcome `cancelled`, exit 130 or
+  143, also when no step observed it: during or right after the last
+  Git process, or for a command with a plan (`fetch`, `format` with
+  nothing to format, `lock` with a current lock), which ended
+  `succeeded`, exit 0, before. `fetch` starts no cache file after the
+  signal; before, a signal as `git ls-tree` ended let it write the
+  cache. The `processkit` entry point installs its handlers before it
+  loads the CLI and keeps them until the process ends, so a signal
+  during that load or after the result was written no longer ends the
+  process by the signal without a result (PK-CLI-029).
+- The release gate `locked-digests` checks the digests of every line
+  of a hashed requirements file, and `locked-digests` and
+  `immutable-inputs` fail when a project is pinned on more than one
+  line. Before, a second line for the same project hid the digests of
+  the first (PK-SEC-011).
+
+### Security
+
+- Shared server (pre-release, never published): corrections after three
+  security verification rounds. Revocation is checked for the whole
+  certificate chain; a revocation file with a delta list or with two
+  lists of one CA refuses the start; a remote principal is served from
+  a view of the items it may read, so that validation outcomes, kinds,
+  and `revision.uncommitted` no longer depend on items it cannot read;
+  the view cache is bounded (64 views, 200 000 items). The third round
+  confirmed these corrections and found minor findings only; their
+  corrections are not independently verified: issuer names of
+  revocation lists are compared as the TLS library compares them, so
+  two lists of one CA in another encoding or case refuse the start; a
+  credential with more than 1024 groups is refused with the logged
+  cause `too-many-groups`; a CA bundle without a self-signed
+  certificate refuses the start. The product owner accepted the group
+  bound and the bundle refusal as the behaviour of the beta (OD-101,
+  OD-102).
+- Open and unchanged: a `trusted-proxy` rejection falls through to the
+  next authenticator, and `system:` principal names are not reserved.
+  Both follow numbered requirements of `access-control@v1` and await an
+  owner decision. Mitigations: `docs/guide/shared-server.md`.
+- Nothing is signed. `SHA256SUMS` is an integrity check, not
+  authentication.
 
 ### Added
 

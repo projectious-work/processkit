@@ -1,0 +1,65 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Skill",
+  "metadata": {
+    "labels": {
+      "process": "ticket-handling"
+    },
+    "name": "triage-ticket"
+  },
+  "spec": {
+    "applicability": {
+      "profiles": [
+        "support"
+      ]
+    },
+    "dependencies": [
+      "Standard/ticket-triage"
+    ],
+    "inputs": [
+      {
+        "description": "The key or the URL of the ticket in the issue tracker.",
+        "name": "ticket-reference",
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "description": "The comment written on the ticket: reproduction result, severity, priority, and reasons.",
+        "name": "triage-note"
+      },
+      {
+        "description": "The transition taken: Accept (to triaged) or Reject (to rejected).",
+        "name": "transition"
+      }
+    ],
+    "parts": [
+      {
+        "path": "SKILL.md",
+        "role": "normative"
+      },
+      {
+        "path": "references/triage-note.md",
+        "role": "explanatory"
+      }
+    ],
+    "requiredMcpServers": [
+      "MCPServer/issue-tracker"
+    ],
+    "safetyConstraints": [
+      "Change only the ticket that the caller named.",
+      "Never copy passwords, access tokens, or personal data of customers into the triage note.",
+      "Do not reject a ticket without a stated reason."
+    ],
+    "sideEffects": "externally-mutating",
+    "summary": "Assess one new ticket: reproduce it, classify it, set severity and priority, write the triage note, and accept or reject it. Use it when you hold the triager Role and a ticket is in state new.",
+    "title": "Triage a ticket",
+    "triggers": [
+      "triage ticket",
+      "triage tickets",
+      "prioritize ticket",
+      "triage bug report"
+    ],
+    "version": "1.0.0"
+  }
+}

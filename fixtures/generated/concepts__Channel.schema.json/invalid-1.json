@@ -1,0 +1,12 @@
+{
+  "kind": "Channel",
+  "metadata": {
+    "annotations": {},
+    "labels": {},
+    "name": "a"
+  },
+  "spec": {
+    "medium": "example",
+    "title": "example"
+  }
+}

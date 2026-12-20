@@ -1,0 +1,9 @@
+[
+  {
+    "labels": {
+      "area": "handbook"
+    },
+    "namespace": "root",
+    "pattern": "handbook/*.md"
+  }
+]

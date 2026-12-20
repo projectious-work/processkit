@@ -1,0 +1,6 @@
+{
+  "action": "delete",
+  "digest_after": null,
+  "digest_before": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "path": "a/b.json"
+}

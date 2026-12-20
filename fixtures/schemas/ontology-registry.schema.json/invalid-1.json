@@ -1,0 +1,92 @@
+{
+  "concepts": [
+    {
+      "class": "D",
+      "description": "A Container for an agile release train: a team of teams that plans and delivers together.",
+      "name": "ART",
+      "parent": "Container",
+      "relations": [
+        {
+          "as": "subject",
+          "type": "hierarchy"
+        },
+        {
+          "as": "target",
+          "type": "hierarchy"
+        },
+        {
+          "as": "target",
+          "type": "ownership-link"
+        },
+        {
+          "as": "target",
+          "type": "position"
+        }
+      ],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/ART.schema.json"
+      },
+      "side": "definition"
+    },
+    {
+      "class": "P",
+      "description": "A person, agent, or system that acts.",
+      "name": "Actor",
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Actor.schema.json"
+      },
+      "side": "instance",
+      "sideRule": "identity is consumed from authenticators (access-control@v1); definitions name Roles or owners, not stored Actors"
+    },
+    {
+      "class": "C",
+      "description": "A set of Records that is kept unchanged after the work has ended.",
+      "name": "Archive",
+      "parts": [
+        "Record",
+        "Location",
+        "Immutability"
+      ],
+      "relations": [],
+      "schema": {
+        "form": "vocabulary-fragment",
+        "uri": "https://schemas.projectious.work/processkit/v1/fragments/Archive.schema.json"
+      },
+      "side": "instance"
+    }
+  ],
+  "ontologyVersion": "1.0",
+  "relationTypes": [
+    {
+      "cardinality": "many-to-many",
+      "direction": "symmetric",
+      "discriminator": "Correlation",
+      "inverse": "correlation",
+      "name": "correlation",
+      "scope": false,
+      "subject": [
+        "*"
+      ],
+      "target": [
+        "*"
+      ]
+    },
+    {
+      "cardinality": "many-to-many",
+      "direction": "directed",
+      "discriminator": "Dependency",
+      "inverse": "required-by",
+      "name": "dependency",
+      "scope": false,
+      "subject": [
+        "*"
+      ],
+      "target": [
+        "*"
+      ]
+    }
+  ]
+}

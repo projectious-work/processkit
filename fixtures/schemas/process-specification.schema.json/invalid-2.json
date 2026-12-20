@@ -1,0 +1,87 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "ProcessSpecification",
+  "metadata": {
+    "labels": {
+      "area": "delivery"
+    },
+    "name": "ticket-handling"
+  },
+  "spec": {
+    "applicability": {
+      "profiles": [
+        "*"
+      ]
+    },
+    "decisions": [
+      "trunk-based"
+    ],
+    "instanceSystem": {
+      "mcpServer": "MCPServer/issue-tracker",
+      "title": "Issue tracker"
+    },
+    "owner": "Engineering leads",
+    "stateMachine": {
+      "initial": "new",
+      "states": [],
+      "transitions": [
+        {
+          "from": "new",
+          "roles": [
+            "Role/triager"
+          ],
+          "to": "triaged"
+        },
+        {
+          "from": "triaged",
+          "roles": [
+            "Role/developer"
+          ],
+          "to": "in-progress"
+        },
+        {
+          "from": "in-progress",
+          "gates": [
+            {
+              "authority": [
+                "Role/developer"
+              ],
+              "blocking": true,
+              "evidence": [
+                {
+                  "artifact": "pull-request",
+                  "description": "Link to the approved pull request."
+                }
+              ],
+              "id": "review-approved",
+              "kind": "approval",
+              "title": "Review approved",
+              "validator": {
+                "description": "A second developer approved the pull request.",
+                "standard": "Standard/git-branching"
+              },
+              "waiver": {
+                "authority": [
+                  "Role/triager"
+                ]
+              }
+            }
+          ],
+          "roles": [
+            "Role/developer"
+          ],
+          "to": "closed"
+        }
+      ]
+    },
+    "status": "active",
+    "summary": "How a ticket moves from intake to closure: a triager triages it, a developer implements it, and a review gate closes it.",
+    "title": "Ticket handling",
+    "triggers": [
+      "Working on a ticket from the issue tracker",
+      "Triaging or closing a ticket"
+    ],
+    "version": "1.0.0",
+    "workItemType": "ticket"
+  }
+}

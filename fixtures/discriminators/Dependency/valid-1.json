@@ -1,0 +1,12 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Binding",
+  "metadata": {
+    "name": "dependency-example"
+  },
+  "spec": {
+    "relation": "dependency",
+    "subject": "Service/billing",
+    "target": "Service/ledger"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "kind": "ScheduleSpecification",
+  "metadata": {
+    "annotations": {},
+    "labels": {},
+    "name": "a"
+  },
+  "spec": {
+    "recurrence": "Standard/example",
+    "title": "example"
+  }
+}

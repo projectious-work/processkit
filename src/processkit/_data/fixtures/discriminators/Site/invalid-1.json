@@ -1,0 +1,12 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Location",
+  "metadata": {
+    "name": "site-example"
+  },
+  "spec": {
+    "address": "Unter den Linden 1, 10117 Berlin",
+    "discriminator": "Team",
+    "title": "Berlin office"
+  }
+}

@@ -1,0 +1,469 @@
+{
+  "configurationFileMaxBytes": 1048576,
+  "environment": [
+    {
+      "name": "PROCESSKIT_ROOT",
+      "option": "--root"
+    },
+    {
+      "name": "PROCESSKIT_CONFIG",
+      "option": "--config"
+    },
+    {
+      "key": "logging.level",
+      "name": "PROCESSKIT_LOG_LEVEL",
+      "option": "--log-level"
+    }
+  ],
+  "forbiddenProjectNames": [
+    "listen",
+    "listen-address",
+    "command",
+    "executable",
+    "password",
+    "token",
+    "secret",
+    "credentials"
+  ],
+  "forbiddenProjectTables": [
+    "auth",
+    "tls",
+    "limits",
+    "transport",
+    "logging",
+    "redaction"
+  ],
+  "keys": [
+    {
+      "default": "context",
+      "key": "content.directory",
+      "layer": "project",
+      "owner": "repository-storage@v1",
+      "phase": "P2",
+      "type": "string"
+    },
+    {
+      "default": [],
+      "key": "profiles",
+      "layer": "project",
+      "owner": "mcp-context-serving@v1",
+      "phase": "P2",
+      "type": "string-list"
+    },
+    {
+      "default": 16384,
+      "key": "briefing.budget-bytes",
+      "layer": "project",
+      "maximum": 1048576,
+      "minimum": 4096,
+      "owner": "mcp-context-serving@v1",
+      "phase": "P3",
+      "type": "integer"
+    },
+    {
+      "default": [],
+      "key": "document-sources",
+      "layer": "project",
+      "owner": "content-kinds@v1",
+      "phase": "P2",
+      "type": "table-list"
+    },
+    {
+      "default": [],
+      "key": "upstream",
+      "layer": "project",
+      "owner": "inheritance@v1",
+      "phase": "P4",
+      "type": "table-list"
+    },
+    {
+      "default": [],
+      "key": "winner",
+      "layer": "project",
+      "owner": "inheritance@v1",
+      "phase": "P4",
+      "type": "table-list"
+    },
+    {
+      "default": [],
+      "key": "downstream.restricted",
+      "layer": "project",
+      "owner": "inheritance@v1",
+      "phase": "P4",
+      "type": "string-list"
+    },
+    {
+      "default": "warning",
+      "key": "logging.level",
+      "layer": "operator",
+      "owner": "cli@v1",
+      "phase": "P2",
+      "type": "string",
+      "values": [
+        "debug",
+        "info",
+        "warning",
+        "error"
+      ]
+    },
+    {
+      "default": "stderr",
+      "key": "logging.sink",
+      "layer": "operator",
+      "owner": "cli@v1",
+      "phase": "P2",
+      "type": "string",
+      "values": [
+        "stderr",
+        "file"
+      ]
+    },
+    {
+      "absolutePath": true,
+      "default": null,
+      "key": "logging.file",
+      "layer": "operator",
+      "owner": "cli@v1",
+      "phase": "P2",
+      "type": "string"
+    },
+    {
+      "default": [],
+      "key": "redaction.patterns",
+      "layer": "operator",
+      "owner": "cli@v1",
+      "phase": "P2",
+      "type": "string-list"
+    },
+    {
+      "default": 1048576,
+      "key": "limits.file-bytes",
+      "layer": "operator",
+      "limit": true,
+      "maximum": 16777216,
+      "minimum": 1,
+      "owner": "security@v1",
+      "phase": "P2",
+      "type": "integer"
+    },
+    {
+      "default": 64,
+      "key": "limits.nesting-depth",
+      "layer": "operator",
+      "limit": true,
+      "maximum": 256,
+      "minimum": 1,
+      "owner": "security@v1",
+      "phase": "P2",
+      "type": "integer"
+    },
+    {
+      "default": 10000,
+      "key": "limits.collection-items",
+      "layer": "operator",
+      "limit": true,
+      "maximum": 1000000,
+      "minimum": 1,
+      "owner": "security@v1",
+      "phase": "P2",
+      "type": "integer"
+    },
+    {
+      "default": 262144,
+      "key": "limits.string-bytes",
+      "layer": "operator",
+      "limit": true,
+      "maximum": 16777216,
+      "minimum": 1,
+      "owner": "security@v1",
+      "phase": "P2",
+      "type": "integer"
+    },
+    {
+      "default": 16384,
+      "key": "transport.max-header-bytes",
+      "layer": "operator",
+      "limit": true,
+      "maximum": 65536,
+      "minimum": 1,
+      "owner": "security@v1",
+      "phase": "P5",
+      "type": "integer"
+    },
+    {
+      "default": 10,
+      "key": "transport.header-timeout-seconds",
+      "layer": "operator",
+      "limit": true,
+      "maximum": 60,
+      "minimum": 1,
+      "owner": "security@v1",
+      "phase": "P5",
+      "type": "integer"
+    },
+    {
+      "default": 60,
+      "key": "transport.idle-timeout-seconds",
+      "layer": "operator",
+      "limit": true,
+      "maximum": 600,
+      "minimum": 1,
+      "owner": "security@v1",
+      "phase": "P5",
+      "type": "integer"
+    },
+    {
+      "default": 256,
+      "key": "transport.max-connections",
+      "layer": "operator",
+      "limit": true,
+      "maximum": 4096,
+      "minimum": 1,
+      "owner": "security@v1",
+      "phase": "P5",
+      "type": "integer"
+    },
+    {
+      "default": [],
+      "key": "transport.allowed-origins",
+      "layer": "operator",
+      "origins": true,
+      "owner": "security@v1",
+      "phase": "P5",
+      "type": "string-list"
+    },
+    {
+      "default": 2097152,
+      "key": "mcp.max-request-bytes",
+      "layer": "operator",
+      "limit": true,
+      "maximum": 33554432,
+      "minimum": 1,
+      "owner": "mcp-context-serving@v1",
+      "phase": "P3",
+      "type": "integer"
+    },
+    {
+      "default": 64,
+      "key": "mcp.max-concurrent-requests",
+      "layer": "operator",
+      "limit": true,
+      "maximum": 1024,
+      "minimum": 1,
+      "owner": "mcp-context-serving@v1",
+      "phase": "P3",
+      "type": "integer"
+    },
+    {
+      "default": 30,
+      "key": "mcp.request-timeout-seconds",
+      "layer": "operator",
+      "limit": true,
+      "maximum": 300,
+      "minimum": 1,
+      "owner": "mcp-context-serving@v1",
+      "phase": "P3",
+      "type": "integer"
+    },
+    {
+      "default": 200,
+      "key": "mcp.list-max-items",
+      "layer": "operator",
+      "limit": true,
+      "maximum": 1000,
+      "minimum": 1,
+      "owner": "mcp-context-serving@v1",
+      "phase": "P2",
+      "type": "integer"
+    },
+    {
+      "default": [],
+      "key": "mcp.group-profiles",
+      "layer": "operator",
+      "owner": "mcp-context-serving@v1",
+      "phase": "P5",
+      "type": "table-list"
+    },
+    {
+      "absolutePath": true,
+      "default": null,
+      "key": "tls.certificate",
+      "layer": "operator",
+      "owner": "access-control@v1",
+      "phase": "P5",
+      "type": "string"
+    },
+    {
+      "absolutePath": true,
+      "credentialFile": true,
+      "default": null,
+      "key": "tls.private-key",
+      "layer": "operator",
+      "owner": "access-control@v1",
+      "phase": "P5",
+      "type": "string"
+    },
+    {
+      "default": [],
+      "itemValues": [
+        "oidc",
+        "x509",
+        "trusted-proxy"
+      ],
+      "key": "auth.authenticators",
+      "layer": "operator",
+      "owner": "access-control@v1",
+      "phase": "P5",
+      "type": "string-list",
+      "unique": true
+    },
+    {
+      "default": false,
+      "key": "auth.anonymous",
+      "layer": "operator",
+      "owner": "access-control@v1",
+      "phase": "P5",
+      "type": "boolean"
+    },
+    {
+      "default": null,
+      "httpsUrl": true,
+      "key": "auth.oidc.issuer",
+      "layer": "operator",
+      "owner": "access-control@v1",
+      "phase": "P5",
+      "type": "string"
+    },
+    {
+      "default": null,
+      "httpsUrl": true,
+      "key": "auth.oidc.audience",
+      "layer": "operator",
+      "owner": "access-control@v1",
+      "phase": "P5",
+      "type": "string"
+    },
+    {
+      "default": "sub",
+      "key": "auth.oidc.user-claim",
+      "layer": "operator",
+      "maxLength": 256,
+      "owner": "access-control@v1",
+      "phase": "P5",
+      "type": "string"
+    },
+    {
+      "default": "groups",
+      "key": "auth.oidc.groups-claim",
+      "layer": "operator",
+      "maxLength": 256,
+      "owner": "access-control@v1",
+      "phase": "P5",
+      "type": "string"
+    },
+    {
+      "absolutePath": true,
+      "default": null,
+      "key": "auth.x509.ca-bundle",
+      "layer": "operator",
+      "owner": "access-control@v1",
+      "phase": "P5",
+      "type": "string"
+    },
+    {
+      "absolutePath": true,
+      "default": null,
+      "key": "auth.x509.revocation-list",
+      "layer": "operator",
+      "owner": "access-control@v1",
+      "phase": "P5",
+      "type": "string"
+    },
+    {
+      "absolutePath": true,
+      "default": null,
+      "key": "auth.trusted-proxy.ca-bundle",
+      "layer": "operator",
+      "owner": "access-control@v1",
+      "phase": "P5",
+      "type": "string"
+    },
+    {
+      "default": null,
+      "key": "auth.trusted-proxy.allowed-names",
+      "layer": "operator",
+      "minItems": 1,
+      "owner": "access-control@v1",
+      "phase": "P5",
+      "type": "string-list"
+    },
+    {
+      "default": "X-Remote-User",
+      "headerName": true,
+      "key": "auth.trusted-proxy.user-header",
+      "layer": "operator",
+      "owner": "access-control@v1",
+      "phase": "P5",
+      "type": "string"
+    },
+    {
+      "default": "X-Remote-Group",
+      "headerName": true,
+      "key": "auth.trusted-proxy.group-header",
+      "layer": "operator",
+      "owner": "access-control@v1",
+      "phase": "P5",
+      "type": "string"
+    },
+    {
+      "default": [],
+      "key": "access.impersonators",
+      "layer": "operator",
+      "owner": "access-control@v1",
+      "phase": "P5",
+      "type": "string-list"
+    },
+    {
+      "default": 600,
+      "key": "limits.principal-requests-per-minute",
+      "layer": "operator",
+      "limit": true,
+      "maximum": 60000,
+      "minimum": 1,
+      "owner": "access-control@v1",
+      "phase": "P5",
+      "type": "integer"
+    },
+    {
+      "default": 8,
+      "key": "limits.principal-concurrent-requests",
+      "layer": "operator",
+      "limit": true,
+      "maximum": 256,
+      "minimum": 1,
+      "owner": "access-control@v1",
+      "phase": "P5",
+      "type": "integer"
+    },
+    {
+      "default": 6000,
+      "key": "limits.server-requests-per-minute",
+      "layer": "operator",
+      "limit": true,
+      "maximum": 600000,
+      "minimum": 1,
+      "owner": "access-control@v1",
+      "phase": "P5",
+      "type": "integer"
+    },
+    {
+      "default": [],
+      "key": "inheritance.import-access-rules",
+      "layer": "operator",
+      "owner": "inheritance@v1",
+      "phase": "P4",
+      "type": "string-list"
+    }
+  ],
+  "schemaVersion": 1
+}

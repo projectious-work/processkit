@@ -1,0 +1,35 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Skill",
+  "metadata": {
+    "name": "release-notes"
+  },
+  "spec": {
+    "applicability": {
+      "profiles": [
+        "*"
+      ]
+    },
+    "dependencies": [
+      "Skill/changelog"
+    ],
+    "inputs": [],
+    "outputs": [],
+    "parts": [
+      {
+        "path": "SKILL.md",
+        "role": "normative"
+      }
+    ],
+    "requiredMcpServers": [],
+    "safetyConstraints": [],
+    "sideEffects": "read-only",
+    "summary": "Write the release notes of a version from the merged pull requests.",
+    "title": "Release Notes",
+    "triggers": [
+      "Preparing a release",
+      "Writing release notes"
+    ],
+    "version": "2.0.1"
+  }
+}

@@ -55,7 +55,7 @@ venv/
 htmlcov/
 .coverage
 .coverage.*
-site/
+/site/
 
 
 # aibox generated

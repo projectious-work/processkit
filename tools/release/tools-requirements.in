@@ -1,0 +1,6 @@
+# Tools of the release build that are not in uv.lock. Exact pins; the
+# hashed closure is tools-requirements.txt.
+bandit==1.9.4
+cyclonedx-python-lib[json-validation]==11.12.0
+detect-secrets==1.5.0
+pip-audit==2.10.1

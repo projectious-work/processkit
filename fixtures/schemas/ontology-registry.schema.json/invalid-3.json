@@ -1,0 +1,63 @@
+{
+  "concepts": [
+    {
+      "class": "D",
+      "description": "A Container for an agile release train: a team of teams that plans and delivers together.",
+      "name": "ART",
+      "relations": [
+        {
+          "as": "subject",
+          "type": "hierarchy"
+        },
+        {
+          "as": "target",
+          "type": "hierarchy"
+        },
+        {
+          "as": "target",
+          "type": "ownership-link"
+        },
+        {
+          "as": "target",
+          "type": "position"
+        }
+      ],
+      "schema": {
+        "form": "closed-schema",
+        "uri": "https://schemas.projectious.work/processkit/v1/concepts/ART.schema.json"
+      },
+      "side": "definition"
+    }
+  ],
+  "ontologyVersion": "1.0.0",
+  "relationTypes": [
+    {
+      "cardinality": "many-to-many",
+      "direction": "symmetric",
+      "discriminator": "Correlation",
+      "inverse": "correlation",
+      "name": "correlation",
+      "scope": false,
+      "subject": [
+        "*"
+      ],
+      "target": [
+        "*"
+      ]
+    },
+    {
+      "cardinality": "many-to-many",
+      "direction": "directed",
+      "discriminator": "Dependency",
+      "inverse": "required-by",
+      "name": "dependency",
+      "scope": false,
+      "subject": [
+        "*"
+      ],
+      "target": [
+        "*"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "discriminator": "Assumption",
+  "reviewBy": "2026-05-15",
+  "statement": "The legacy interface stays available until June."
+}

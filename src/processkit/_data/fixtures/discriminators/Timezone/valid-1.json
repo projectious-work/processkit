@@ -1,0 +1,12 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Location",
+  "metadata": {
+    "name": "timezone-example"
+  },
+  "spec": {
+    "discriminator": "Timezone",
+    "title": "Central European time",
+    "tz": "Europe/Berlin"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Note.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A short free-text remark that someone attaches to work.",
+  "properties": {
+    "author": {
+      "maxLength": 256,
+      "minLength": 1,
+      "type": "string"
+    },
+    "text": {
+      "maxLength": 4096,
+      "minLength": 1,
+      "type": "string"
+    },
+    "writtenAt": {
+      "format": "date-time",
+      "type": "string"
+    }
+  },
+  "required": [
+    "text"
+  ],
+  "title": "Note",
+  "type": "object"
+}

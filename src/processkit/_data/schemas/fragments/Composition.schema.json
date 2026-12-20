@@ -1,0 +1,13 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Composition.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Typed references to the parts of an item, in authored order. Absent means the item is not composed; an empty list is not allowed.",
+  "items": {
+    "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Identity.schema.json"
+  },
+  "maxItems": 256,
+  "minItems": 1,
+  "title": "Composition",
+  "type": "array",
+  "uniqueItems": true
+}

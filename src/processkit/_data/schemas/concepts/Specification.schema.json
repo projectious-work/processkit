@@ -1,0 +1,62 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/concepts/Specification.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A precise statement of what something must be or do.",
+  "properties": {
+    "apiVersion": {
+      "const": "processkit.projectious.work/v1"
+    },
+    "kind": {
+      "const": "Specification"
+    },
+    "metadata": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/resource-metadata.schema.json"
+    },
+    "spec": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "description": "What the item is for. Informational; absent means none.",
+          "maxLength": 600,
+          "minLength": 1,
+          "type": "string"
+        },
+        "inheritance": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Inheritance.schema.json"
+        },
+        "lifecycle": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Lifecycle.schema.json"
+        },
+        "owner": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Ownership.schema.json"
+        },
+        "schema": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Schema.schema.json"
+        },
+        "title": {
+          "description": "Human-readable title.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "version": {
+          "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Versioning.schema.json"
+        }
+      },
+      "required": [
+        "title",
+        "version"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "Specification",
+  "type": "object"
+}

@@ -1,0 +1,16 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Role",
+  "metadata": {
+    "labels": {
+      "process": "ticket-handling"
+    },
+    "name": "reviewer"
+  },
+  "spec": {
+    "responsibilities": [
+      "Reviews the pull request of a ticket against the definition of done.",
+      "Approves the change or requests changes; never reviews an own change."
+    ]
+  }
+}

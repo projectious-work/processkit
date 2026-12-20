@@ -1,0 +1,10 @@
+{
+  "origin": {
+    "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "path": "context/standards/a.json",
+    "source": "https://git.example/x.git",
+    "upstream": "company"
+  },
+  "overrides": [],
+  "restricted": false
+}

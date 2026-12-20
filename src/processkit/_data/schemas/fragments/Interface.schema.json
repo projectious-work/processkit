@@ -1,0 +1,52 @@
+{
+  "$defs": {
+    "parameter": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "maxLength": 600,
+          "minLength": 1,
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 63,
+          "minLength": 1,
+          "type": "string"
+        },
+        "required": {
+          "default": true,
+          "description": "Absent equals the default, true.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Interface.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Named inputs and outputs. Absent inputs or outputs equal the default, the empty list: nothing is taken or returned.",
+  "properties": {
+    "inputs": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/parameter"
+      },
+      "maxItems": 64,
+      "type": "array"
+    },
+    "outputs": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/parameter"
+      },
+      "maxItems": 64,
+      "type": "array"
+    }
+  },
+  "title": "Interface",
+  "type": "object"
+}

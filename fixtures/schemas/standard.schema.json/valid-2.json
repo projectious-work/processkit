@@ -1,0 +1,44 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Standard",
+  "metadata": {
+    "labels": {
+      "area": "replace-with-area"
+    },
+    "name": "git-branching"
+  },
+  "spec": {
+    "alwaysOn": true,
+    "applicability": {
+      "profiles": [
+        "*"
+      ]
+    },
+    "owner": "Replace with the accountable person, role, or team",
+    "references": [],
+    "rules": [
+      {
+        "id": "EX-001",
+        "level": "MUST",
+        "rationale": "Replace with why the rule exists.",
+        "section": "details",
+        "text": "Replace with one testable rule."
+      }
+    ],
+    "sections": [
+      {
+        "body": "Replace with the detailed guidance, examples, and exceptions for the rules above.",
+        "id": "details",
+        "title": "Details"
+      }
+    ],
+    "status": "draft",
+    "summary": "Replace with what this standard requires, in at most a few sentences. Agents see this before deciding to load more.",
+    "supersedes": [],
+    "title": "Example standard",
+    "triggers": [
+      "Replace with a situation in which an agent must apply this standard"
+    ],
+    "version": "0.1.0"
+  }
+}

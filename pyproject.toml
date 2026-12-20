@@ -1,0 +1,102 @@
+[project]
+name = "processkit"
+version = "1.0.0b1.dev0"
+description = "Provider-neutral context framework: governance content served over MCP"
+# The long description of the artifacts is the short v1 text; README.md
+# describes the repository and the supported v0 line.
+readme = "docs/package-readme.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["governance", "mcp", "agents", "context", "ontology"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+]
+dependencies = [
+  "jsonschema>=4.21",
+  "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+server = [
+  "cryptography>=50.0.0",
+  "h11>=0.16.0",
+  "pyjwt>=2.15.0",
+]
+
+[project.scripts]
+processkit = "processkit.__main__:main"
+
+[dependency-groups]
+dev = [
+  "cryptography>=50.0.0",
+  "h11>=0.16.0",
+  "mcp>=1.12",
+  "pyjwt>=2.15.0",
+  "pytest>=8.0",
+  "ruff>=0.6",
+]
+
+[project.urls]
+Homepage = "https://github.com/projectious-work/processkit"
+Source = "https://github.com/projectious-work/processkit"
+Issues = "https://github.com/projectious-work/processkit/issues"
+Changelog = "https://github.com/projectious-work/processkit/blob/main/CHANGELOG.md"
+
+# The build backend is pinned exactly (security@v1 PK-SEC-011,
+# interfaces.yaml dependencies.build_inputs). Its whole closure is
+# pinned with hashes in tools/release/build-constraints.txt; the release
+# build passes that file to `uv build --require-hashes`.
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+# Allow-lists (PK-PROD-002, PK-ARCH-002, PK1-P8 review finding 8). The
+# release build compares both artifacts with these lists and fails on
+# any other path (tools/release/gates.py). hatchling adds
+# pyproject.toml, .gitignore, the readme, the license file, and
+# PKG-INFO to the source distribution by itself.
+[tool.hatch.build.targets.sdist]
+only-include = [
+  "src/processkit",
+  "uv.lock",
+  "CHANGELOG.md",
+  "tools/release/build-constraints.txt",
+]
+
+[tool.hatch.build.targets.wheel]
+only-include = ["src/processkit"]
+sources = ["src"]
+
+[tool.ruff]
+line-length = 80
+target-version = "py312"
+extend-exclude = [
+  "src/context",
+  "archive",
+  "installer",
+  "scripts",
+  "tests/golden",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["processkit", "fakes", "tools"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unit"]
+markers = [
+  "req(*ids): requirement or journey IDs the test verifies",
+  "slow: builds artifacts or environments; run with `-m slow`",
+]
+addopts = "-m 'not slow'"

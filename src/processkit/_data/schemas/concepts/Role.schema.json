@@ -1,0 +1,5 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/concepts/Role.schema.json",
+  "$ref": "https://schemas.projectious.work/processkit/v1/role.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -1,0 +1,9 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Ownership.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Accountable person, role, or team, as free text or a typed reference. An owner has no default; the empty string and null are not allowed, so an item is owned or the member is absent.",
+  "maxLength": 200,
+  "minLength": 1,
+  "title": "Ownership",
+  "type": "string"
+}

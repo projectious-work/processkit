@@ -1,0 +1,120 @@
+{
+  "relationTypes": [
+    {
+      "name": "hierarchy",
+      "discriminator": "Hierarchy",
+      "direction": "directed",
+      "subject": [
+        "*"
+      ],
+      "target": [
+        "*"
+      ],
+      "excluded": [
+        "Container"
+      ],
+      "cardinality": "many-to-one",
+      "inverse": "contains",
+      "scope": false
+    },
+    {
+      "name": "position",
+      "discriminator": "Position",
+      "direction": "directed",
+      "subject": [
+        "Role"
+      ],
+      "target": [
+        "Container"
+      ],
+      "cardinality": "many-to-many",
+      "inverse": "has-position",
+      "scope": false
+    },
+    {
+      "name": "provenance-link",
+      "discriminator": "ProvenanceLink",
+      "direction": "directed",
+      "subject": [
+        "*"
+      ],
+      "target": [
+        "*"
+      ],
+      "cardinality": "many-to-many",
+      "inverse": "source-of",
+      "scope": false
+    },
+    {
+      "name": "correlation",
+      "discriminator": "Correlation",
+      "direction": "symmetric",
+      "subject": [
+        "*"
+      ],
+      "target": [
+        "*"
+      ],
+      "cardinality": "many-to-many",
+      "inverse": "correlation",
+      "scope": false
+    },
+    {
+      "name": "dependency",
+      "discriminator": "Dependency",
+      "direction": "directed",
+      "subject": [
+        "*"
+      ],
+      "target": [
+        "*"
+      ],
+      "cardinality": "many-to-many",
+      "inverse": "required-by",
+      "scope": false
+    },
+    {
+      "name": "ownership-link",
+      "discriminator": "OwnershipLink",
+      "direction": "directed",
+      "subject": [
+        "*"
+      ],
+      "target": [
+        "Role",
+        "Container"
+      ],
+      "cardinality": "many-to-one",
+      "inverse": "owns",
+      "scope": false
+    },
+    {
+      "name": "related-to",
+      "discriminator": "RelatedTo",
+      "direction": "symmetric",
+      "subject": [
+        "*"
+      ],
+      "target": [
+        "*"
+      ],
+      "cardinality": "many-to-many",
+      "inverse": "related-to",
+      "scope": false
+    },
+    {
+      "name": "grants-role",
+      "direction": "directed",
+      "subject": [
+        "principal"
+      ],
+      "target": [
+        "Role"
+      ],
+      "cardinality": "many-to-many",
+      "inverse": "granted-by",
+      "scope": true,
+      "semanticsOwner": "access-control@v1"
+    }
+  ]
+}

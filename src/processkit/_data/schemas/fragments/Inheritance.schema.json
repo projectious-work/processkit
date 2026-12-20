@@ -1,0 +1,23 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Inheritance.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The base definition and how it is used. Absent means the definition stands alone. An absent mode equals the default, extend.",
+  "properties": {
+    "base": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Identity.schema.json"
+    },
+    "mode": {
+      "default": "extend",
+      "enum": [
+        "extend",
+        "replace"
+      ]
+    }
+  },
+  "required": [
+    "base"
+  ],
+  "title": "Inheritance",
+  "type": "object"
+}

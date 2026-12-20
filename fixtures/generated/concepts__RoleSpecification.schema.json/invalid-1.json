@@ -1,0 +1,12 @@
+{
+  "kind": "RoleSpecification",
+  "metadata": {
+    "annotations": {},
+    "labels": {},
+    "name": "a"
+  },
+  "spec": {
+    "role": "Standard/example",
+    "title": "example"
+  }
+}

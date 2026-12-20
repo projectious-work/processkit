@@ -1,0 +1,26 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/concepts/Site.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "$ref": "https://schemas.projectious.work/processkit/v1/concepts/Location.schema.json"
+    },
+    {
+      "properties": {
+        "spec": {
+          "properties": {
+            "discriminator": {
+              "const": "Site"
+            }
+          },
+          "required": [
+            "discriminator",
+            "address"
+          ]
+        }
+      }
+    }
+  ],
+  "description": "A Location that is one building or campus with a postal address.",
+  "title": "Site"
+}

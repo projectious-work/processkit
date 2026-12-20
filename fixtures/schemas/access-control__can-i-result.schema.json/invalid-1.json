@@ -1,0 +1,16 @@
+{
+  "decision": "allow",
+  "principal": {
+    "user": "alice@example.invalid",
+    "groups": [
+      "reviewers"
+    ]
+  },
+  "request": {
+    "verb": "get",
+    "kind": "Standard",
+    "namespace": "root",
+    "name": "example-rule"
+  },
+  "grantedBy": null
+}

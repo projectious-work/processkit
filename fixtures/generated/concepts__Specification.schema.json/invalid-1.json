@@ -1,0 +1,12 @@
+{
+  "kind": "Specification",
+  "metadata": {
+    "annotations": {},
+    "labels": {},
+    "name": "a"
+  },
+  "spec": {
+    "title": "example",
+    "version": "1.0.0"
+  }
+}

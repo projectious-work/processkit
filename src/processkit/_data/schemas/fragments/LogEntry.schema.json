@@ -1,0 +1,29 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/LogEntry.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One dated line in a log that records an Event.",
+  "properties": {
+    "event": {
+      "description": "The type of the Event that is recorded.",
+      "maxLength": 63,
+      "minLength": 1,
+      "type": "string"
+    },
+    "message": {
+      "maxLength": 4096,
+      "minLength": 1,
+      "type": "string"
+    },
+    "recordedAt": {
+      "format": "date-time",
+      "type": "string"
+    }
+  },
+  "required": [
+    "message",
+    "recordedAt"
+  ],
+  "title": "LogEntry",
+  "type": "object"
+}

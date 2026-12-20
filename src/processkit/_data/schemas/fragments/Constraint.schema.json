@@ -1,0 +1,25 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Constraint.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One rule in plain language. An absent severity equals the default, error.",
+  "properties": {
+    "rule": {
+      "maxLength": 600,
+      "minLength": 1,
+      "type": "string"
+    },
+    "severity": {
+      "default": "error",
+      "enum": [
+        "error",
+        "warning"
+      ]
+    }
+  },
+  "required": [
+    "rule"
+  ],
+  "title": "Constraint",
+  "type": "object"
+}

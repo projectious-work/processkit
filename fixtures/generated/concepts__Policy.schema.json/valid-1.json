@@ -1,0 +1,14 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Policy",
+  "metadata": {
+    "annotations": {},
+    "labels": {},
+    "name": "a"
+  },
+  "spec": {
+    "owner": "example",
+    "statement": "example",
+    "title": "example"
+  }
+}

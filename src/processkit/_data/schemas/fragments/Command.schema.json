@@ -1,0 +1,27 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Command.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A request to carry out one action.",
+  "properties": {
+    "arguments": {
+      "type": "object"
+    },
+    "issuedBy": {
+      "description": "The Actor that issued the command.",
+      "maxLength": 256,
+      "minLength": 1,
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 63,
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "title": "Command",
+  "type": "object"
+}

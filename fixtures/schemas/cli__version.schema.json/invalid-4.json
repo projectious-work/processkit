@@ -1,0 +1,13 @@
+{
+  "contentApiVersions": [
+    "processkit.projectious.work/v1"
+  ],
+  "mcpProtocolVersions": [
+    "2025-06-18"
+  ],
+  "mcpToolContractVersion": "mcp.processkit.projectious.work/v1",
+  "ontologyVersion": "1.0.0",
+  "release": "1.0.0-beta.1",
+  "resultContractVersion": "cli.processkit.projectious.work/v1",
+  "sourceCommit": "0000000000000000000000000000000000000000"
+}

@@ -1,0 +1,25 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Release.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A version of a product that was made available to its users.",
+  "properties": {
+    "notes": {
+      "maxLength": 4096,
+      "minLength": 1,
+      "type": "string"
+    },
+    "releasedAt": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "version": {
+      "$ref": "https://schemas.projectious.work/processkit/v1/fragments/Versioning.schema.json"
+    }
+  },
+  "required": [
+    "version"
+  ],
+  "title": "Release",
+  "type": "object"
+}

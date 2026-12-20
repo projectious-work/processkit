@@ -1,0 +1,20 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Schema.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A JSON Schema, named by its URI or given inline; exactly one of the two members is present. An empty inline object is a schema that accepts everything, which differs from an absent schema.",
+  "maxProperties": 1,
+  "minProperties": 1,
+  "properties": {
+    "inline": {
+      "type": "object"
+    },
+    "uri": {
+      "format": "uri",
+      "maxLength": 2048,
+      "type": "string"
+    }
+  },
+  "title": "Schema",
+  "type": "object"
+}

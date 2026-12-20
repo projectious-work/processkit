@@ -1,0 +1,24 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "DecisionRecord",
+  "metadata": {
+    "labels": {
+      "area": "delivery"
+    },
+    "name": "trunk-based"
+  },
+  "spec": {
+    "consequences": "Small pull requests.",
+    "date": "2026-11-08",
+    "deciders": [
+      "Engineering leads"
+    ],
+    "decision": "Use short-lived branches.",
+    "status": "accepted",
+    "summary": "We work trunk based.",
+    "title": "Trunk based",
+    "triggers": [
+      "Choosing a branching model"
+    ]
+  }
+}

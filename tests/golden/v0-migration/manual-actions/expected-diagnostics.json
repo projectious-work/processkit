@@ -1,0 +1,58 @@
+[
+  {
+    "code": "migration.unreadable-source",
+    "file": "context/artifacts/ART-20260904_1200-ModelSpec-small-model.md",
+    "severity": "error"
+  },
+  {
+    "code": "migration.invalid-supplement",
+    "file": "context/decisions/DEC-20260901_0900-AmberWolf-review-every-change.md",
+    "pointer": "/spec/v1",
+    "severity": "error"
+  },
+  {
+    "code": "migration.unreadable-source",
+    "file": "context/decisions/DEC-20260902_1000-RustyGate-broken.md",
+    "severity": "error"
+  },
+  {
+    "code": "migration.target-conflict",
+    "file": "context/decisions/DEC-20260903_1100-QuietFox-use-trunk.md",
+    "severity": "error"
+  },
+  {
+    "code": "migration.target-conflict",
+    "file": "context/decisions/DEC-20260903_1100-QuietFox-use_trunk.md",
+    "severity": "error"
+  },
+  {
+    "code": "migration.converted-item-invalid",
+    "file": "context/processes/PROC-code-review.md",
+    "pointer": "/spec/owner",
+    "severity": "error"
+  },
+  {
+    "code": "migration.converted-item-invalid",
+    "file": "context/processes/PROC-code-review.md",
+    "pointer": "/spec/stateMachine",
+    "severity": "error"
+  },
+  {
+    "code": "migration.converted-item-invalid",
+    "file": "context/processes/PROC-code-review.md",
+    "pointer": "/spec/status",
+    "severity": "error"
+  },
+  {
+    "code": "migration.converted-item-invalid",
+    "file": "context/processes/PROC-code-review.md",
+    "pointer": "/spec/workItemType",
+    "severity": "error"
+  },
+  {
+    "code": "migration.unsupported-source",
+    "file": "context/skills/process/code-review/SKILL.md",
+    "pointer": "/metadata/processkit/apiVersion",
+    "severity": "error"
+  }
+]

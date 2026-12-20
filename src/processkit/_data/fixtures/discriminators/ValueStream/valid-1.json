@@ -1,0 +1,13 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Container",
+  "metadata": {
+    "name": "customer-onboarding"
+  },
+  "spec": {
+    "discriminator": "ValueStream",
+    "lifecycle": "active",
+    "owner": "Head of Operations",
+    "title": "Customer onboarding"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "kind": "QueueSpecification",
+  "metadata": {
+    "annotations": {},
+    "labels": {},
+    "name": "a"
+  },
+  "spec": {
+    "queue": "Standard/example",
+    "title": "example"
+  }
+}

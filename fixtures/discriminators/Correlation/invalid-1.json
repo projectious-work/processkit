@@ -1,0 +1,15 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "Binding",
+  "metadata": {
+    "name": "correlation-example"
+  },
+  "spec": {
+    "relation": [
+      "correlation",
+      "related-to"
+    ],
+    "subject": "Queue/support-intake",
+    "target": "Queue/incident-intake"
+  }
+}

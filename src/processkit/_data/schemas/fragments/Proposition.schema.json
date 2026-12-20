@@ -1,0 +1,142 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Proposition.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "dependentSchemas": {
+    "confidence": {
+      "properties": {
+        "discriminator": {
+          "const": "Belief"
+        }
+      },
+      "required": [
+        "discriminator"
+      ]
+    },
+    "costOfDelay": {
+      "properties": {
+        "discriminator": {
+          "const": "WSJFEstimate"
+        }
+      },
+      "required": [
+        "discriminator"
+      ]
+    },
+    "impact": {
+      "properties": {
+        "discriminator": {
+          "const": "Risk"
+        }
+      },
+      "required": [
+        "discriminator"
+      ]
+    },
+    "jobSize": {
+      "properties": {
+        "discriminator": {
+          "const": "WSJFEstimate"
+        }
+      },
+      "required": [
+        "discriminator"
+      ]
+    },
+    "likelihood": {
+      "properties": {
+        "discriminator": {
+          "const": "Risk"
+        }
+      },
+      "required": [
+        "discriminator"
+      ]
+    },
+    "observedAt": {
+      "properties": {
+        "discriminator": {
+          "const": "WorldFact"
+        }
+      },
+      "required": [
+        "discriminator"
+      ]
+    },
+    "reviewBy": {
+      "properties": {
+        "discriminator": {
+          "const": "Assumption"
+        }
+      },
+      "required": [
+        "discriminator"
+      ]
+    }
+  },
+  "description": "A statement about the world or the work that may be true or false.",
+  "properties": {
+    "confidence": {
+      "description": "Belief only: degree of belief from 0 to 1.",
+      "maximum": 1,
+      "minimum": 0,
+      "type": "number"
+    },
+    "costOfDelay": {
+      "description": "WSJFEstimate only.",
+      "minimum": 0,
+      "type": "number"
+    },
+    "discriminator": {
+      "description": "Proposition discriminator. Absent means a plain statement.",
+      "enum": [
+        "Risk",
+        "Belief",
+        "WorldFact",
+        "WSJFEstimate",
+        "Assumption"
+      ]
+    },
+    "impact": {
+      "description": "Risk only.",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "jobSize": {
+      "description": "WSJFEstimate only.",
+      "exclusiveMinimum": 0,
+      "type": "number"
+    },
+    "likelihood": {
+      "description": "Risk only.",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "observedAt": {
+      "description": "WorldFact only.",
+      "format": "date-time",
+      "type": "string"
+    },
+    "reviewBy": {
+      "description": "Assumption only: the day by which it is checked.",
+      "format": "date",
+      "type": "string"
+    },
+    "statement": {
+      "maxLength": 600,
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "statement"
+  ],
+  "title": "Proposition",
+  "type": "object"
+}

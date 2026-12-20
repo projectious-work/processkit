@@ -1,0 +1,74 @@
+{
+  "allowed": [
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "PSF-2.0"
+  ],
+  "description": "License review of the locked runtime closure of processkit (base and extra server). 'license' is the reviewed SPDX expression; 'declared' is the license metadata of the locked version (License-Expression, or the License field and the license classifiers). The release build fails when a package of the closure has no entry, when its license is not in 'allowed', or when the installed metadata differs from 'declared'.",
+  "packages": {
+    "attrs": {
+      "declared": "MIT",
+      "license": "MIT",
+      "reviewed": "2026-11-12"
+    },
+    "cffi": {
+      "declared": "MIT-0",
+      "license": "MIT-0",
+      "reviewed": "2026-11-12"
+    },
+    "cryptography": {
+      "declared": "Apache-2.0 OR BSD-3-Clause",
+      "license": "Apache-2.0 OR BSD-3-Clause",
+      "reviewed": "2026-11-12"
+    },
+    "h11": {
+      "declared": "MIT; License :: OSI Approved :: MIT License",
+      "license": "MIT",
+      "reviewed": "2026-11-12"
+    },
+    "jsonschema": {
+      "declared": "MIT",
+      "license": "MIT",
+      "reviewed": "2026-11-12"
+    },
+    "jsonschema-specifications": {
+      "declared": "MIT",
+      "license": "MIT",
+      "reviewed": "2026-11-12"
+    },
+    "pycparser": {
+      "declared": "BSD-3-Clause",
+      "license": "BSD-3-Clause",
+      "reviewed": "2026-11-12"
+    },
+    "pyjwt": {
+      "declared": "MIT",
+      "license": "MIT",
+      "reviewed": "2026-11-12"
+    },
+    "pyyaml": {
+      "declared": "MIT; License :: OSI Approved :: MIT License",
+      "license": "MIT",
+      "reviewed": "2026-11-12"
+    },
+    "referencing": {
+      "declared": "MIT",
+      "license": "MIT",
+      "reviewed": "2026-11-12"
+    },
+    "rpds-py": {
+      "declared": "MIT",
+      "license": "MIT",
+      "reviewed": "2026-11-12"
+    },
+    "typing-extensions": {
+      "declared": "PSF-2.0",
+      "license": "PSF-2.0",
+      "reviewed": "2026-11-12"
+    }
+  }
+}

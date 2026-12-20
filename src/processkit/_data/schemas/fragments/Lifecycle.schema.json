@@ -1,0 +1,26 @@
+{
+  "$id": "https://schemas.projectious.work/processkit/v1/fragments/Lifecycle.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Lifecycle stage of a definition. There is no default stage: where a schema makes the member optional, absent means the stage is not stated, which differs from every listed stage. An absent reason means none was given.",
+  "properties": {
+    "reason": {
+      "description": "Why the definition is in this stage.",
+      "maxLength": 600,
+      "minLength": 1,
+      "type": "string"
+    },
+    "stage": {
+      "enum": [
+        "proposed",
+        "active",
+        "retired"
+      ]
+    }
+  },
+  "required": [
+    "stage"
+  ],
+  "title": "Lifecycle",
+  "type": "object"
+}

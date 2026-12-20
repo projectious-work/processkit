@@ -1,0 +1,11 @@
+{
+  "error": {
+    "code": -32600,
+    "data": {
+      "code": "security.origin-rejected"
+    },
+    "message": "example"
+  },
+  "id": null,
+  "jsonrpc": "2.0"
+}

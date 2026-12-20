@@ -1,0 +1,32 @@
+{
+  "apiVersion": "processkit.projectious.work/v1",
+  "kind": "MCPServer",
+  "metadata": {
+    "labels": {
+      "process": "ticket-handling"
+    },
+    "name": "issue-tracker"
+  },
+  "spec": {
+    "authentication": {
+      "mode": "oauth",
+      "notes": "Each user signs in to the tracker with the company single sign-on. No credential is stored in this repository."
+    },
+    "owner": "Support lead",
+    "role": "server",
+    "sideEffects": "externally-mutating",
+    "status": "active",
+    "summary": "The issue tracker that holds every ticket, its state, its comments, and the outcomes of gates. processkit catalogues the server and never connects to it.",
+    "title": "Issue tracker",
+    "transport": {
+      "type": "http",
+      "url": "https://tracker.example.invalid/mcp"
+    },
+    "triggers": [
+      "issue tracker",
+      "ticket",
+      "tickets"
+    ],
+    "version": "2.4.1"
+  }
+}

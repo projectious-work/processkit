@@ -1,0 +1,9 @@
+{
+  "component": "cli",
+  "correlationId": "c",
+  "event": "cli.x",
+  "fields": {},
+  "level": "warning",
+  "message": "",
+  "time": "2026-11-11T00:00:00Z"
+}
