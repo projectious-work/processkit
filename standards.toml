@@ -1,0 +1,31 @@
+# Repository settings for the company standards.
+# Schema: .standards/schemas/repository-settings-v1.schema.json
+# Component boundaries and platforms: docs/applicability-record.md
+schema = 1
+
+[repository]
+profiles = [
+  "cli",
+  "mcp-server",
+  "service",
+  "schema-package",
+  "agent",
+  "documentation",
+]
+overlays = ["host-gated-release"]
+classification = "public"
+languages = ["python", "rust", "shell"]
+
+[writing]
+language = "en"
+
+[approval]
+mode = "owner"
+
+[tickets]
+system = "github-issues"
+url = "https://github.com/projectious-work/processkit/issues"
+
+[agents]
+models = { default = "claude-opus-5-5", review = "claude-opus-5-5" }
+ai_services = ["Anthropic API (Claude Code)"]
