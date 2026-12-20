@@ -712,7 +712,9 @@ def test_only_reviewed_sites_read_items_from_a_snapshot() -> None:
 def test_the_traceability_matrix_names_test_files_that_exist() -> None:
     """Security verification round 1, V-10."""
     root = SRC.parents[1]
-    matrix = root / "dev-notes" / "cycles" / "PK1-P5" / "traceability.md"
+    matrix = (
+        root / "docs" / "dev-notes" / "cycles" / "PK1-P5" / "traceability.md"
+    )
     text = matrix.read_text("utf-8")
     named = set(re.findall(r"tests/[A-Za-z0-9_/-]+(?:\.py)?", text))
     assert named
