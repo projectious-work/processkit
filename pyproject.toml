@@ -39,6 +39,7 @@ processkit = "processkit.__main__:main"
 dev = [
   "cryptography>=50.0.0",
   "h11>=0.16.0",
+  "hypothesis>=6.177",
   "mcp>=1.12",
   "pyjwt>=2.15.0",
   "pytest>=8.0",

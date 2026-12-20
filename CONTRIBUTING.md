@@ -50,6 +50,7 @@ is no hosted CI; every check runs locally.
 | Set up | `uv sync` |
 | Run the program from the tree | `uv run processkit --help` |
 | Unit tests | `uv run pytest -q` |
+| Property tests (Hypothesis, part of the unit run; `HYPOTHESIS_PROFILE=thorough` searches longer) | `uv run pytest -q tests/unit/property` |
 | Slow tests of the release tooling | `uv run pytest -q -m slow tests/unit/release` |
 | Acceptance tests (black box) | `uv run pytest tests/acceptance -q` |
 | Regenerate package data and reference pages | `uv run python tools/generate.py` |
