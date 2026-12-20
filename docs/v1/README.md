@@ -5,7 +5,7 @@
 > documentation of the prerelease: [`docs/guide/`](../guide/README.md).
 
 processkit v1 is a provider-neutral context framework. Its normative
-contract is a set of feature specifications under [`spec/`](../../spec/),
+contract is a set of feature specifications under [`docs/specs/`](../specs/),
 laid out per the company specification-layout standard
 (`.standards/specification-layout-and-lifecycle.md`). This directory holds
 the non-normative product documentation around them.
@@ -22,22 +22,22 @@ The implementation in `src/processkit` follows these specifications.
 Where they leave a choice or contradict themselves, it uses an interim
 reading or a provisional default of the integration owner, recorded
 for the product owner; the list is in
-[`dev-notes/cycles/PK1-P8/baseline.md`](../../dev-notes/cycles/PK1-P8/baseline.md),
+[`docs/dev-notes/cycles/PK1-P8/baseline.md`](../dev-notes/cycles/PK1-P8/baseline.md),
 section 5. None of those choices is an owner decision yet.
 
 ## Specifications
 
 | Specification | Scope | Roadmap |
 | --- | --- | --- |
-| [`ontology@v1`](../../spec/ontology/v1/overview.md) | Ontology, registry, resource envelope, labels, selectors, Containers | PK1-P1 |
-| [`repository-storage@v1`](../../spec/repository-storage/v1/overview.md) | Repository layout, files, serialization, the Git boundary | PK1-P1 |
-| [`content-kinds@v1`](../../spec/content-kinds/v1/overview.md) | Standards, skills, process specifications, decisions, documents, MCP catalog | PK1-P1, PK1-P6 |
-| [`cli@v1`](../../spec/cli/v1/overview.md) | Commands, root discovery, reviewed plans, configuration, output, platforms | PK1-P2 |
-| [`mcp-context-serving@v1`](../../spec/mcp-context-serving/v1/overview.md) | MCP tools, briefing, deterministic assembly, pinned profiles, health | PK1-P3 |
-| [`inheritance@v1`](../../spec/inheritance/v1/overview.md) | Upstreams, lock, overrides, final items, provenance | PK1-P4 |
-| [`access-control@v1`](../../spec/access-control/v1/overview.md) | Authenticators, Roles, Bindings, the shared server | PK1-P5 |
-| [`security@v1`](../../spec/security/v1/overview.md) | Threat model, input limits, release trust, transport hardening | PK1-P2, P3, P5 |
-| [`v0-migration@v1`](../../spec/v0-migration/v1/overview.md) | Contract versioning and conversion of v0 content | PK1-P7 |
+| [`ontology@v1`](../specs/ontology/v1/overview.md) | Ontology, registry, resource envelope, labels, selectors, Containers | PK1-P1 |
+| [`repository-storage@v1`](../specs/repository-storage/v1/overview.md) | Repository layout, files, serialization, the Git boundary | PK1-P1 |
+| [`content-kinds@v1`](../specs/content-kinds/v1/overview.md) | Standards, skills, process specifications, decisions, documents, MCP catalog | PK1-P1, PK1-P6 |
+| [`cli@v1`](../specs/cli/v1/overview.md) | Commands, root discovery, reviewed plans, configuration, output, platforms | PK1-P2 |
+| [`mcp-context-serving@v1`](../specs/mcp-context-serving/v1/overview.md) | MCP tools, briefing, deterministic assembly, pinned profiles, health | PK1-P3 |
+| [`inheritance@v1`](../specs/inheritance/v1/overview.md) | Upstreams, lock, overrides, final items, provenance | PK1-P4 |
+| [`access-control@v1`](../specs/access-control/v1/overview.md) | Authenticators, Roles, Bindings, the shared server | PK1-P5 |
+| [`security@v1`](../specs/security/v1/overview.md) | Threat model, input limits, release trust, transport hardening | PK1-P2, P3, P5 |
+| [`v0-migration@v1`](../specs/v0-migration/v1/overview.md) | Contract versioning and conversion of v0 content | PK1-P7 |
 
 The roadmap is [`roadmap.yaml`](../../roadmap.yaml). Each phase lists the
 specifications it delivers.

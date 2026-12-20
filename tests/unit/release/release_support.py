@@ -119,8 +119,8 @@ FILES = {
         {"release": "1.0.0-beta.1.dev.0"}
     ),
     "ontology/source/release.json": "{}\n",
-    "spec/cli/v1/requirements.md": "frozen\n",
-    "spec/cli/v1/FREEZE.sha256": (
+    "docs/specs/cli/v1/requirements.md": "frozen\n",
+    "docs/specs/cli/v1/FREEZE.sha256": (
         hashlib.sha256(b"frozen\n").hexdigest() + "  requirements.md\n"
     ),
     "tools/generate.py": "import sys\nsys.exit(0)\n",

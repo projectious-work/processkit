@@ -22,7 +22,7 @@ from processkit.core.kernel.redaction import Redactor
 from processkit.core.kernel.result import exit_code, outcome
 
 REPO = Path(__file__).resolve().parents[3]
-SCHEMAS = REPO / "spec" / "cli" / "v1" / "schemas"
+SCHEMAS = REPO / "docs" / "specs" / "cli" / "v1" / "schemas"
 CODES = json.loads(
     (REPO / "ontology" / "source" / "diagnostics.json").read_text("utf-8")
 )["codes"]

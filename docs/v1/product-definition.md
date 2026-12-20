@@ -2,7 +2,7 @@
 
 > **Non-normative documentation** (moved from `spec/doc/v1/` in #206).
 > The normative contract is the specifications under
-> [`spec/`](../../spec/); see [the v1 overview](README.md). Requirements
+> [`docs/specs/`](../specs/); see [the v1 overview](README.md). Requirements
 > that moved into a specification are listed here by ID only.
 
 ## Purpose
@@ -84,52 +84,52 @@ The product answers these questions for a human or an agent:
 ## Goals
 
 - `PK-PROD-001`: normative in
-  [`repository-storage@v1`](../../spec/repository-storage/v1/requirements.md).
+  [`repository-storage@v1`](../specs/repository-storage/v1/requirements.md).
 - **PK-PROD-002:** processkit MUST ship the ontology, schemas, templates,
   validation, composition, and serving. It MUST NOT ship or define any
   organization's governance content.
 - `PK-PROD-003`: normative in
-  [`ontology@v1`](../../spec/ontology/v1/requirements.md).
+  [`ontology@v1`](../specs/ontology/v1/requirements.md).
 - `PK-PROD-004`: normative in
-  [`mcp-context-serving@v1`](../../spec/mcp-context-serving/v1/requirements.md).
+  [`mcp-context-serving@v1`](../specs/mcp-context-serving/v1/requirements.md).
 - `PK-PROD-005`: normative in
-  [`cli@v1`](../../spec/cli/v1/requirements.md).
+  [`cli@v1`](../specs/cli/v1/requirements.md).
 - `PK-PROD-006`: normative in
-  [`mcp-context-serving@v1`](../../spec/mcp-context-serving/v1/requirements.md).
+  [`mcp-context-serving@v1`](../specs/mcp-context-serving/v1/requirements.md).
 - `PK-PROD-007`: normative in
-  [`mcp-context-serving@v1`](../../spec/mcp-context-serving/v1/requirements.md).
+  [`mcp-context-serving@v1`](../specs/mcp-context-serving/v1/requirements.md).
 - `PK-PROD-008`: normative in
-  [`mcp-context-serving@v1`](../../spec/mcp-context-serving/v1/requirements.md).
+  [`mcp-context-serving@v1`](../specs/mcp-context-serving/v1/requirements.md).
 - `PK-PROD-014`: normative in
-  [`mcp-context-serving@v1`](../../spec/mcp-context-serving/v1/requirements.md).
+  [`mcp-context-serving@v1`](../specs/mcp-context-serving/v1/requirements.md).
 - `PK-PROD-009`: normative in
-  [`inheritance@v1`](../../spec/inheritance/v1/requirements.md).
+  [`inheritance@v1`](../specs/inheritance/v1/requirements.md).
 - `PK-PROD-010`: normative in
-  [`content-kinds@v1`](../../spec/content-kinds/v1/requirements.md).
+  [`content-kinds@v1`](../specs/content-kinds/v1/requirements.md).
 - `PK-PROD-011`: normative in
-  [`access-control@v1`](../../spec/access-control/v1/requirements.md).
+  [`access-control@v1`](../specs/access-control/v1/requirements.md).
 - `PK-PROD-012`: normative in
-  [`cli@v1`](../../spec/cli/v1/requirements.md).
+  [`cli@v1`](../specs/cli/v1/requirements.md).
 - **PK-PROD-013:** processkit's own repositories MUST be governed with the
   published ontology and schemas only.
 
 ## Non-goals
 
 - `PK-PROD-020`: normative in
-  [`repository-storage@v1`](../../spec/repository-storage/v1/requirements.md).
+  [`repository-storage@v1`](../specs/repository-storage/v1/requirements.md).
 - `PK-PROD-021`: normative in
-  [`content-kinds@v1`](../../spec/content-kinds/v1/requirements.md).
+  [`content-kinds@v1`](../specs/content-kinds/v1/requirements.md).
 - `PK-PROD-022`: normative in
-  [`mcp-context-serving@v1`](../../spec/mcp-context-serving/v1/requirements.md).
+  [`mcp-context-serving@v1`](../specs/mcp-context-serving/v1/requirements.md).
 - `PK-PROD-023`: normative in
-  [`mcp-context-serving@v1`](../../spec/mcp-context-serving/v1/requirements.md).
+  [`mcp-context-serving@v1`](../specs/mcp-context-serving/v1/requirements.md).
 - **PK-PROD-024:** processkit MUST NOT run language models, own an agent
   loop, or replace a harness, issue tracker, code forge, CI system, or
   secrets manager.
 - `PK-PROD-025`: normative in
-  [`mcp-context-serving@v1`](../../spec/mcp-context-serving/v1/requirements.md).
+  [`mcp-context-serving@v1`](../specs/mcp-context-serving/v1/requirements.md).
 - `PK-PROD-026`: normative in
-  [`inheritance@v1`](../../spec/inheritance/v1/requirements.md).
+  [`inheritance@v1`](../specs/inheritance/v1/requirements.md).
 
 ## Product boundary
 

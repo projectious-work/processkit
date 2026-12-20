@@ -2,7 +2,7 @@
 
 > **Non-normative documentation** (moved from `spec/doc/v1/` in #206).
 > The normative contract is the specifications under
-> [`spec/`](../../spec/); see [the v1 overview](README.md). Requirements
+> [`docs/specs/`](../specs/); see [the v1 overview](README.md). Requirements
 > that moved into a specification are listed here by ID only.
 
 ## Verification
@@ -55,27 +55,27 @@ Each release candidate MUST pass these journeys from its exact artifacts:
 ## Performance
 
 - `PK-PERF-001`: normative in
-  [`mcp-context-serving@v1`](../../spec/mcp-context-serving/v1/requirements.md).
+  [`mcp-context-serving@v1`](../specs/mcp-context-serving/v1/requirements.md).
 - `PK-PERF-002`: normative in
-  [`mcp-context-serving@v1`](../../spec/mcp-context-serving/v1/requirements.md).
+  [`mcp-context-serving@v1`](../specs/mcp-context-serving/v1/requirements.md).
 - `PK-PERF-003`: normative in
-  [`mcp-context-serving@v1`](../../spec/mcp-context-serving/v1/requirements.md).
+  [`mcp-context-serving@v1`](../specs/mcp-context-serving/v1/requirements.md).
 
 ## Compatibility
 
 - `PK-COMPAT-001`: normative in
-  [`v0-migration@v1`](../../spec/v0-migration/v1/requirements.md).
+  [`v0-migration@v1`](../specs/v0-migration/v1/requirements.md).
 - `PK-COMPAT-002`: normative in
-  [`v0-migration@v1`](../../spec/v0-migration/v1/requirements.md).
+  [`v0-migration@v1`](../specs/v0-migration/v1/requirements.md).
 - `PK-COMPAT-003`: normative in
-  [`v0-migration@v1`](../../spec/v0-migration/v1/requirements.md).
+  [`v0-migration@v1`](../specs/v0-migration/v1/requirements.md).
 
 ## Migration from v0
 
 - `PK-MIG-001`: normative in
-  [`v0-migration@v1`](../../spec/v0-migration/v1/requirements.md).
+  [`v0-migration@v1`](../specs/v0-migration/v1/requirements.md).
 - `PK-MIG-002`: normative in
-  [`v0-migration@v1`](../../spec/v0-migration/v1/requirements.md).
+  [`v0-migration@v1`](../specs/v0-migration/v1/requirements.md).
 
 ## Release
 

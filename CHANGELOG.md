@@ -109,6 +109,12 @@ line, which was another product.
 
 ### Changed
 
+- The repository follows company standards v3.4.0 (from v2.2.0).
+  Specifications move from `spec/` to `docs/specs/`, development notes
+  from `dev-notes/` to `docs/dev-notes/`, and decision records from
+  `docs/adr/` to `docs/adrs/`. Tags `spec/<slug>/v<N>` and references
+  `<slug>@v<N>` are unchanged, and no frozen file changed. The release
+  gate `spec-freeze` compares a version with its tag in either layout.
 - `validate`, `format`, and `create` say more in three diagnostics,
   with unchanged codes: a generic schema violation names the values
   that the release schema allows (for the local principal only);
@@ -133,7 +139,7 @@ line, which was another product.
   host provenance. The release documentation describes how to recover from
   a failed host build (#165).
 - The v1 specification is cut into nine feature specifications under
-  `spec/<slug>/v1/` (company specification-layout standard, #206). All
+  `docs/specs/<slug>/v1/` (company specification-layout standard, #206). All
   198 baseline requirements keep their IDs; 54 compatible requirements were
   added from the earlier governance draft (#206) and the pinned-profiles
   proposal (#204). Product definition, architecture, decisions, and the
@@ -141,7 +147,7 @@ line, which was another product.
   `roadmap.yaml` and lists each phase's `specs`. The open questions of
   the nine drafts are answered (#213): 244 requirements and 48 JSON Schemas
   were added, and agent proposals are marked for owner review. Two ADRs
-  in `docs/adr/` record the CLI command style and that `processkit lock`
+  in `docs/adrs/` record the CLI command style and that `processkit lock`
   reads only fetched data. The v1 CLI uses the kubectl verb–resource style
   (#212): `get`, `describe`, `create`, `apply -f`, `explain`,
   `api-resources`, `auth`, `config view`, `-o json|yaml|name|wide`, `-n`

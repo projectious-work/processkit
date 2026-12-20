@@ -18,7 +18,7 @@ from processkit.mcp.endpoint import McpEndpoint
 from processkit.mcp.manifest import NAMES
 
 S = services()
-SPEC = Path(__file__).resolve().parents[3] / "spec"
+SPEC = Path(__file__).resolve().parents[3] / "docs" / "specs"
 DECLARED = yaml.safe_load(
     (SPEC / "access-control/v1/interfaces.yaml").read_text("utf-8")
 )["authorization"]["operation_declarations"]

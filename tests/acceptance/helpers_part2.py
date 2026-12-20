@@ -27,7 +27,7 @@ import yaml
 from referencing import Registry, Resource
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SPEC = REPO_ROOT / "spec"
+SPEC = REPO_ROOT / "docs" / "specs"
 CK = SPEC / "content-kinds" / "v1"
 EXAMPLES = CK / "examples"
 API = "processkit.projectious.work/v1"

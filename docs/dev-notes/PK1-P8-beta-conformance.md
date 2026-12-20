@@ -8,7 +8,9 @@ amendments, implementation log, performance, artifact verification,
 host handover, conformance matrix, verification rounds 1 to 3,
 retrospective) and `dev-notes/cycles/PK1-P5/verification-3.md`.
 
-## Status: not done; the beta is held for #220
+## 2026-11-15 State of the phase
+
+### Status: not done; the beta is held for #220
 
 **PK1-P8 is not done, and "beta candidate ready" is not reached.** The
 roadmap status stays `planned`; this note changes no status.
@@ -85,7 +87,7 @@ owner's decisions:
 | 8 | Feature freeze declared | **held** | Declared by the owner on 2026-11-14 (A8-08). It admits #220 and OD-19 and holds against anything else; every contract change is a new, self-sufficient specification version |
 | 9 | Host handover names every check the container could not run | held | `host-handover.md` is fit for a host dry run on `75e761a1` only; the security-boundary exception (section 7) waits for the owner |
 
-## Scope
+### Scope
 
 In scope: one conformance matrix over all rows; the owned follow-ups;
 hardening inside the frozen contract; a release build of the v1 Python
@@ -95,7 +97,7 @@ decisions as one list; a host handover. Not in scope: features,
 release candidates, signing, tags, publication, the merge to `main`
 (`baseline.md` section 2).
 
-## What was delivered
+### What was delivered
 
 | Deliverable | Where | State |
 |---|---|---|
@@ -122,7 +124,7 @@ resolves cite it. The 94 rows delivered by PK1-P5 no longer carry the
 qualifier "closure not independently verified (OD-76)". Before round 3
 (`9b453f70`): 422, 41, 6, 6, 9, 3, 7, 2.
 
-## Decisions and deviations
+### Decisions and deviations
 
 Decisions here are choices of the integration owner inside his remit.
 None is a decision of the product owner.
@@ -173,7 +175,7 @@ Deviations from the plan, all open in the table at the end:
   each is an observable change that the contract does not cover; they
   are owner decisions (OD-60, OD-87, OD-85, OD-86).
 
-## Validation
+### Validation
 
 Independent verification round 1 at `c147aa87` (`verification-1.md`)
 re-ran or re-read the following; the numbers are the verifier's.
@@ -241,7 +243,7 @@ after them are no verification of them; neither the release build nor
 the artifact runs from the wheel nor the performance measurement were
 repeated after those corrections.
 
-## Consequences
+### Consequences
 
 - **Security.** The shared server passed its third independent
   verification round with minor findings only; their corrections
@@ -267,7 +269,7 @@ repeated after those corrections.
   the development host; the default request limits refuse a client
   that never pauses.
 
-## Feature freeze: declared by the owner
+### Feature freeze: declared by the owner
 
 The integration owner proposed the feature freeze; **the owner declared
 it on 2026-11-14** (A8-08; `cycles/PK1-P8/baseline.md` section 5).
@@ -282,7 +284,7 @@ else; every contract change is a new, self-sufficient version
 `CONTRIBUTING.md` still says that the freeze is proposed and not
 declared; correcting it is open for the integration owner.
 
-## Documentation and examples changed
+### Documentation and examples changed
 
 `docs/guide/` (new), `docs/reference/` (generated pages, among them
 `cli.md`), `docs/release-build.md`, `docs/dependencies.md`,
@@ -291,13 +293,13 @@ declared; correcting it is open for the integration owner.
 No example changed; `examples/ticket-handling/` is the PK1-P6 result.
 `roadmap.yaml` gained the `devNote` lines of PK1-P6 and PK1-P8 only.
 
-## Open after PK1-P8
+### Open after PK1-P8
 
 Every open item with an owner and a place. "Place" is where the work
 or the decision is recorded or will land. The project has no issue for
 these items yet; opening issues is part of the owner's merge approval.
 
-### Implementation track
+#### Implementation track
 
 | Item | What is open | Place |
 |---|---|---|
@@ -309,7 +311,7 @@ these items yet; opening issues is part of the owner's merge approval.
 | PK1-P5 evidence item 2 | A CA bundle with a private-key block is accepted at start (hygiene) | `docs/guide/security.md` states it, or the start refuses it; round 3 does not report on it |
 | 52 low static-analysis findings | Counted, not triaged one by one (B101 36, B105 7, B110 4, B404 2, B603 3) | `tools/release/static-analysis-review.json`; triage before the final candidate; confirmation by the owner or a security reviewer (OD-82) |
 
-### Integration owner
+#### Integration owner
 
 | Item | What is open | Place |
 |---|---|---|
@@ -319,7 +321,7 @@ these items yet; opening issues is part of the owner's merge approval.
 | WP8-09 | Acceptance tests for the release rows (PK-OUT-005, PK-CLI-017, PK-CLI-046, PK-COMPAT-004) were not written | acceptance track, `tests/acceptance/`; before PK1-P9 |
 | Plan items not built | `tools/release/verify.py`, `matrix-record.json`, `tools/release/notes_check.py`, `release-deferrals/v1.0.0-beta.1.md`, FU-14 (the two MCP revisions compared) | PK1-P9 plan, or dropped with a recorded reason |
 
-### Host
+#### Host
 
 | Item | What is open | Place |
 |---|---|---|
@@ -331,7 +333,7 @@ these items yet; opening issues is part of the owner's merge approval.
 | Inputs of the release build (OD-98) | The build environment needs index access and the freeze tags | `docs/release-build.md`; `host-handover.md` |
 | Documentation site | `docs-site/` describes the alpha product | A8-14 |
 
-### Owner
+#### Owner
 
 | Item | What is open | Place |
 |---|---|---|

@@ -8,7 +8,9 @@ implementation log). Open: repeated verification, owner decisions, and
 the roadmap status change, which follows the product owner's approval
 in a separate `chore/` pull request (PK1-P8 baseline, A8-12).
 
-## What exists
+## 2026-11-12 State of the phase
+
+### What exists
 
 - `processkit` and `python -m processkit` with the style-B grammar of
   `cli@v1` for every command; `init`, `create`, `apply`, `validate`,
@@ -22,7 +24,7 @@ in a separate `chore/` pull request (PK1-P8 baseline, A8-12).
 - Write plans with digests, the committed-target check, confirmation,
   the staleness check, atomic replace, and the three dry-run modes.
 
-## Check it
+### Check it
 
 ```sh
 uv run pytest -q
@@ -30,7 +32,7 @@ uv run processkit version -o json
 uv run processkit --help
 ```
 
-## Interim, non-contract values (to remove before PK1-P8)
+### Interim, non-contract values (to remove before PK1-P8)
 
 - `cli.command-unavailable` for `get context`, `mcp serve` (PK1-P3),
   `lock`, `fetch` (PK1-P4), `auth whoami`, `auth can-i` (PK1-P5), and
@@ -42,7 +44,7 @@ uv run processkit --help
   workflow) and needs the owner's authorization in
   `release-deferrals/` before PK1-P2 is set to done.
 
-## Decisions on the essential ambiguities (interim)
+### Decisions on the essential ambiguities (interim)
 
 - E-01: `create container NAME` fails with `content-kinds.no-template`.
 - E-02: `validate` data is `{outcome, items[{ref, status}]}`; writing
@@ -50,7 +52,7 @@ uv run processkit --help
 - N-03: flat locations; the same kind and name in any namespace is
   `ontology.duplicate-name`.
 
-## Ports later phases plug into
+### Ports later phases plug into
 
 - `Upstreams` (P4): `open_snapshot` asks it before every read; the
   no-upstream adapter reports `cli.upstream-not-fetched`.
@@ -59,6 +61,6 @@ uv run processkit --help
 - Operations return `data`, `diagnostics`, `revision`, and `generation`;
   request objects mirror the MCP tool inputs (P3).
 
-## Remaining
+### Remaining
 
 See `dev-notes/cycles/PK1-P2/implementation-log.md`.

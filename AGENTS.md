@@ -21,7 +21,7 @@ server, hooks, skills, or entity tree are active here.
 - `src/processkit/` is the v1 Python package. `src/processkit/_data/`
   and `docs/reference/` are generated; edit `ontology/source/` or the
   generators under `tools/gen/`, then run the generator.
-- `spec/` holds the nine frozen v1 specifications. Never edit a frozen
+- `docs/specs/` holds the nine frozen v1 specifications. Never edit a frozen
   version.
 - `src/context/`, `installer/`, `release/`, and most of `scripts/` are
   remnants of v0 and of the ended v1 alpha line. Do not use them for

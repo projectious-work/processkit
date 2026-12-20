@@ -18,7 +18,7 @@ from tools.gen.ontology import Output, generate, load_inventory
 
 REPO = Path(__file__).resolve().parents[3]
 SOURCE = REPO / "ontology" / "source"
-SPEC = REPO / "spec"
+SPEC = REPO / "docs" / "specs"
 FIXTURES = REPO / "fixtures" / "discriminators"
 BASE = "https://schemas.projectious.work/processkit/v1/"
 SCALING = {"ART", "ValueStream", "ProgramIncrement", "WSJFEstimate"}

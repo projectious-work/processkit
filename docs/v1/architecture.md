@@ -2,7 +2,7 @@
 
 > **Non-normative documentation** (moved from `spec/doc/v1/` in #206).
 > The normative contract is the specifications under
-> [`spec/`](../../spec/); see [the v1 overview](README.md). Requirements
+> [`docs/specs/`](../specs/); see [the v1 overview](README.md). Requirements
 > that moved into a specification are listed here by ID only.
 
 ## Language

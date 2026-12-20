@@ -280,7 +280,7 @@ def _check_cycles(
 
 
 def _frozen_schemas(spec_dir: Path) -> dict[str, dict]:
-    """Return every frozen schema under ``spec/*/v1/schemas`` by ``$id``."""
+    """Return every schema under ``docs/specs/*/v1/schemas`` by ``$id``."""
     found: dict[str, dict] = {}
     for path in sorted(spec_dir.glob("*/v1/schemas/*.json")):
         schema = _read_json(path)

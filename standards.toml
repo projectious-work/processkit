@@ -28,4 +28,4 @@ url = "https://github.com/projectious-work/processkit/issues"
 
 [agents]
 models = { default = "claude-opus-5-5", review = "claude-opus-5-5" }
-ai_services = ["Anthropic API (Claude Code)"]
+ai_services = ["Anthropic API (Claude Code)", "OpenAI API (Codex CLI)"]

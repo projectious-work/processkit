@@ -1,6 +1,6 @@
 # Deferred acceptance coverage — PK1-P4 (inheritance)
 
-Scope of this track: `spec/inheritance/v1` (declaring upstreams,
+Scope of this track: `docs/specs/inheritance/v1` (declaring upstreams,
 `processkit fetch`, `processkit lock [--update] [UPSTREAM...]`, the lock
 file, offline reads, resolution across levels, overrides, final items,
 winners, stale overrides, digest mismatch, provenance on every served

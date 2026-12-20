@@ -125,6 +125,7 @@ _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _HEX40 = re.compile(r"[0-9a-f]{40}")
 _PROJECT = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 INDEX_SECONDS = 60
+SPECS = "docs/specs/"
 _FREEZE_TAG = re.compile(r"spec/[a-z0-9][a-z0-9-]*/v[0-9]+")
 
 
@@ -731,25 +732,41 @@ def _blob_id(data: bytes, digits: int) -> str:
     return digest(b"blob %d\0" % len(data) + data).hexdigest()
 
 
-def _tagged_files(repo: Path, tag: str, directory: str) -> dict | None:
-    """Path and blob ID of every file of ``directory`` in the tree of
-    the tag ``tag``; None when the repository has no such tag."""
+def _tagged_files(repo: Path, tag: str) -> dict[str, str] | None:
+    """Path below the version directory and blob ID of every file of the
+    frozen version in the tree of its tag ``tag``; None when the
+    repository has no such tag.
+
+    Tags made before the specifications moved to ``docs/specs/`` store
+    the version at ``spec/<slug>/v<N>/``, which is also the tag name
+    (company rule MIG-003).
+    """
     ref = f"refs/tags/{tag}"
     if _git(repo, "rev-parse", "--verify", "--quiet", ref).returncode != 0:
         return None
-    listed = _git(repo, "ls-tree", "-r", "-z", "--full-tree", ref, directory)
-    if listed.returncode != 0:
-        return None
-    files = {}
-    for row in listed.stdout.split("\0"):
-        if not row:
-            continue
-        head, _, path = row.partition("\t")
-        files[path] = head.split(" ")[2]
-    return files
+    for directory in (_version_directory(tag), tag):
+        listed = _git(
+            repo, "ls-tree", "-r", "-z", "--full-tree", ref, f"{directory}/"
+        )
+        if listed.returncode != 0:
+            return None
+        files = {}
+        for row in listed.stdout.split("\0"):
+            if not row:
+                continue
+            head, _, path = row.partition("\t")
+            files[path.removeprefix(f"{directory}/")] = head.split(" ")[2]
+        if files:
+            return files
+    return {}
 
 
-def _freeze_tag(repo: Path, directory: str, problems: list[str]) -> str | None:
+def _version_directory(tag: str) -> str:
+    """Directory of the version that the tag ``spec/<slug>/v<N>`` froze."""
+    return SPECS + tag.removeprefix("spec/")
+
+
+def _freeze_tag(repo: Path, tag: str, problems: list[str]) -> str | None:
     """Compare a frozen version with the tree of its freeze tag
     ``spec/<slug>/v<N>``; return the commit of the tag.
 
@@ -758,8 +775,8 @@ def _freeze_tag(repo: Path, directory: str, problems: list[str]) -> str | None:
     V1-08). The tag fixes the version. Without the tag nothing is
     proven, so the gate fails.
     """
-    tag = directory
-    tagged = _tagged_files(repo, tag, directory)
+    directory = _version_directory(tag)
+    tagged = _tagged_files(repo, tag)
     if tagged is None:
         problems.append(
             f"tag {tag} is missing in this repository, so the frozen "
@@ -773,19 +790,20 @@ def _freeze_tag(repo: Path, directory: str, problems: list[str]) -> str | None:
     found = {}
     base = repo / directory
     for path in sorted(base.rglob("*")) if base.is_dir() else ():
-        rel = path.relative_to(repo).as_posix()
+        rel = path.relative_to(base).as_posix()
         if path.is_symlink():
             found[rel] = _blob_id(os.fsencode(os.readlink(path)), digits)
         elif path.is_file():
             found[rel] = _blob_id(path.read_bytes(), digits)
     for rel in sorted(set(tagged) | set(found)):
+        name = f"{directory}/{rel}"
         if rel not in found:
-            problems.append(f"frozen file {rel} of tag {tag} is missing")
+            problems.append(f"frozen file {name} of tag {tag} is missing")
         elif rel not in tagged:
-            problems.append(f"file {rel} is not in tag {tag}")
+            problems.append(f"file {name} is not in tag {tag}")
         elif found[rel] != tagged[rel]:
             problems.append(
-                f"frozen file {rel} differs from the tree of tag {tag}"
+                f"frozen file {name} differs from the tree of tag {tag}"
             )
     commit = _git(repo, "rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}")
     return commit.stdout.strip() or None
@@ -795,13 +813,14 @@ def spec_freeze(repo: Path) -> Gate:
     """Every frozen specification version is what its freeze fixes.
 
     Two proofs, both required: every ``FREEZE.sha256`` holds, and every
-    version directory equals the tree of its tag ``spec/<slug>/v<N>``.
+    version directory equals the version in the tree of its tag
+    ``spec/<slug>/v<N>``.
     A version is frozen when it has a digest file or a tag; a tagged
     version cannot leave the gate by dropping its digest file.
     """
     problems: list[str] = []
     files = 0
-    freezes = sorted(repo.glob("spec/*/v*/FREEZE.sha256"))
+    freezes = sorted(repo.glob(f"{SPECS}*/v*/FREEZE.sha256"))
     for freeze in freezes:
         for line in freeze.read_text("utf-8").splitlines():
             if not line.strip():
@@ -815,8 +834,10 @@ def spec_freeze(repo: Path) -> Gate:
             elif sha256_file(target) != digest:
                 problems.append(f"frozen file {rel} differs from its digest")
     if not freezes:
-        problems.append("no spec/*/v*/FREEZE.sha256 found")
-    versions = {f.parent.relative_to(repo).as_posix() for f in freezes}
+        problems.append(f"no {SPECS}*/v*/FREEZE.sha256 found")
+    versions = {
+        "spec/" + f.parent.relative_to(repo / SPECS).as_posix() for f in freezes
+    }
     listed = _git(repo, "tag", "--list", "spec/*/v*")
     if listed.returncode != 0:
         problems.append("Git cannot list the freeze tags")
@@ -824,10 +845,10 @@ def spec_freeze(repo: Path) -> Gate:
         name for name in listed.stdout.split() if _FREEZE_TAG.fullmatch(name)
     )
     tags = {}
-    for directory in sorted(versions):
-        commit = _freeze_tag(repo, directory, problems)
+    for tag in sorted(versions):
+        commit = _freeze_tag(repo, tag, problems)
         if commit is not None:
-            tags[directory] = commit
+            tags[tag] = commit
     evidence = {
         "specifications": [
             f.parent.relative_to(repo).as_posix() for f in freezes

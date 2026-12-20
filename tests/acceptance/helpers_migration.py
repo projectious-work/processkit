@@ -2,7 +2,7 @@
 
 Black-box only: nothing here imports ``processkit``. The module builds
 synthetic v0 repositories in the three source formats that
-``spec/v0-migration/v1/interfaces.yaml`` (``v0_sources``) names, states
+``docs/specs/v0-migration/v1/interfaces.yaml`` (``v0_sources``) names, states
 the v1 content the field mapping must produce for them, and checks the
 shape of ``processkit migrate`` results.
 

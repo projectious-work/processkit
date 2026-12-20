@@ -22,7 +22,7 @@ from processkit.cli.main import main
 
 REPO = Path(__file__).resolve().parents[3]
 GOLDEN = REPO / "tests" / "golden" / "v0-migration"
-SPEC = REPO / "spec" / "v0-migration" / "v1" / "interfaces.yaml"
+SPEC = REPO / "docs" / "specs" / "v0-migration" / "v1" / "interfaces.yaml"
 MANIFEST = GOLDEN / "GOLDEN.sha256"
 WITH_TREE = ("v0.8-flat", "v0.24-nested", "v0.28-v2")
 V0_DIRECTORIES = (

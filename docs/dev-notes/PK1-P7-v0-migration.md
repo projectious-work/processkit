@@ -4,7 +4,9 @@ Roadmap phase PK1-P7. Contract: `spec/v0-migration/v1` (frozen).
 Cycle notes: `dev-notes/cycles/PK1-P7/` (baseline, plan, review,
 amendments, implementation log, traceability).
 
-## What works
+## 2026-11-12 State of the phase
+
+### What works
 
 - `processkit migrate --from v0` converts tracked v0 decision
   records, skills, and process definitions below `context/` to v1
@@ -23,7 +25,7 @@ amendments, implementation log, traceability).
   `migration.nothing-to-migrate`.
 - Reference: `docs/reference/migration.md` (generated).
 
-## How to check it
+### How to check it
 
 ```sh
 uv run pytest tests/unit -q
@@ -42,13 +44,13 @@ processkit migrate --from v0 --dry-run
 processkit migrate --from v0 --yes && processkit validate
 ```
 
-## Landing check
+### Landing check
 
 Plan section 3 was checked on the phase branch before the first
 change; every assumption held (details in the implementation log).
 The phase started from the PK1-P4 code; PK1-P5 ran in parallel.
 
-## Readings applied
+### Readings applied
 
 Essential readings E-01 to E-06 and the defaults N-01 to N-34 are
 applied as provisional defaults of the integration owner; none is an
@@ -56,7 +58,7 @@ owner approval. Each corpus README lists the golden outputs that
 depend on a reading. Candidates for `v0-migration@v2`: E-01, E-02,
 E-05, E-06, N-28 to N-32.
 
-## Known migration burdens (for the owner)
+### Known migration burdens (for the owner)
 
 The contract makes these necessary. `docs/reference/migration.md`
 ("What a supplement must supply") lists them per kind with an
@@ -100,7 +102,7 @@ reference page names every member in advance.
   `context/artifacts/` use YAML anchors, and about 150 supplements
   are needed in all.
 
-## Open
+### Open
 
 - Owner decisions on E-01 to E-06 and on the burdens above.
 - Proposed `cli@v2` clarification: outcome `refused` with non-empty

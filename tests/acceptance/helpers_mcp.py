@@ -4,7 +4,7 @@ Black-box only: nothing here imports ``processkit`` or an MCP SDK. The
 client starts ``processkit mcp serve --stdio`` with the base command and
 the clean environment of the shared harness and speaks newline-delimited
 JSON-RPC 2.0 over the pipes (MCP stdio transport). Everything else is
-derived from ``spec/mcp-context-serving/v1``.
+derived from ``docs/specs/mcp-context-serving/v1``.
 """
 
 from __future__ import annotations

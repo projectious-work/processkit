@@ -16,7 +16,9 @@ independent review.
 Details per work package, the landing check, deviations, and contract
 defects: `dev-notes/cycles/PK1-P5/implementation-log.md`.
 
-## What exists
+## 2026-11-12 State of the phase
+
+### What exists
 
 - `processkit mcp serve --http --listen ADDRESS [--profile NAME]...`:
   one working copy, read-only, TLS 1.3 only, every request
@@ -51,7 +53,7 @@ defects: `dev-notes/cycles/PK1-P5/implementation-log.md`.
   the bound `pyjwt>=2.10.1` of the plan review has sixteen advisories
   and was raised (`docs/dependencies.md`).
 
-## How to check it
+### How to check it
 
 ```sh
 uv sync
@@ -65,7 +67,7 @@ A session by hand uses the fixtures of `tests/fakes/identity.py` and
 `tests/fakes/server.py` (test CA, in-process issuer, operator file);
 `tests/unit/server/test_serve_process.py` is the scripted form.
 
-## Negative matrix (PK-TEST-006) and where each cell is tested
+### Negative matrix (PK-TEST-006) and where each cell is tested
 
 | Cell | Test |
 |---|---|
@@ -82,7 +84,7 @@ A session by hand uses the fixtures of `tests/fakes/identity.py` and
 | timing | `test_serve_conformance.py::test_forbidden_and_missing_get_take_the_same_time` |
 | undeclared lock entry as rule source | `tests/unit/access/test_sources.py::test_an_undeclared_lock_entry_never_contributes_an_access_rule` |
 
-## Runtime proofs
+### Runtime proofs
 
 - No plain-HTTP listener, no response without the three security
   headers: `test_tls.py`, `test_http11.py`, `test_serve_process.py`.
@@ -96,7 +98,7 @@ A session by hand uses the fixtures of `tests/fakes/identity.py` and
   command: `tests/unit/test_architecture.py`, and a clean environment
   without the extra (implementation log, wave 4).
 
-## Deviations the owner should know
+### Deviations the owner should know
 
 1. TLS 1.3 only (baseline N-27 said 1.2 and 1.3): TLS 1.2 session-ID
    resumption skips certificate verification and cannot be switched
@@ -115,7 +117,7 @@ A session by hand uses the fixtures of `tests/fakes/identity.py` and
    journey no longer accepts an audience with user information; the
    later-phase stub list is `migrate` only.
 
-## Open for the owner
+### Open for the owner
 
 - The decisions of review F-01 (dependencies as an extra, interim
   readings E-01 to E-03, R-03, hand-off rows, residual disclosure
@@ -130,7 +132,7 @@ A session by hand uses the fixtures of `tests/fakes/identity.py` and
   record per item and verb dominates (384 records per request on the
   corpus). A reduction needs a specification change.
 
-## Delta plan review
+### Delta plan review
 
 The delta review of plan sections 4.2, 4.9, and 5
 (`dev-notes/cycles/PK1-P5/plan-review-delta.md`) approved the adapted
@@ -142,7 +144,7 @@ anything but lists refuses the start, and the TLS context's trusted
 certificates are counted against the bundles. Details and the loader
 audit: implementation log, section "Delta plan review".
 
-## Security verification round 1
+### Security verification round 1
 
 Ten findings (V-01 to V-10), three of them blocking. Eight are fixed
 with permanent negative tests; V-08 and V-09 are open owner
@@ -163,7 +165,7 @@ prefix `system:` (V-09). Both carry a proposal for
 `access-control@v2`. Details, the enumerated rules, and the readings:
 implementation log, section "Security verification round 1".
 
-## Security verification round 2
+### Security verification round 2
 
 One blocking and one major finding, with three further ones. A
 readable item no longer disappears when an unreadable
@@ -178,7 +180,7 @@ Open for the owner: access depends on Containers, Roles, and
 Bindings a principal cannot read (PK-ACC-021). Details and numbers:
 implementation log, section "Security verification round 2".
 
-## What remains
+### What remains
 
 Acceptance run and loop (integration owner), independent conformance
 and security review (two rounds at most), PK1-P8 measurements and

@@ -8,7 +8,9 @@ implementation log). Open: repeated verification, owner decisions, and
 the roadmap status change, which follows the product owner's approval
 in a separate `chore/` pull request (PK1-P8 baseline, A8-12).
 
-## What exists
+## 2026-11-12 State of the phase
+
+### What exists
 
 - One source of truth: `ontology/source/` and the frozen `spec/` trees.
   `tools/generate.py` writes `src/processkit/_data/` (registry, schemas,
@@ -24,7 +26,7 @@ in a separate `chore/` pull request (PK1-P8 baseline, A8-12).
 - Deterministic serialization, the safe YAML subset, front matter
   delimiters, bounded parsing, and path containment.
 
-## Check it
+### Check it
 
 ```sh
 uv run pytest -q
@@ -32,14 +34,14 @@ uv run python tools/generate.py --check
 uv run processkit api-resources -o json
 ```
 
-## Agent proposals that need owner sign-off
+### Agent proposals that need owner sign-off
 
 - All 90 concept descriptions and every concept schema or fragment
   without a frozen source (baseline N-08).
 - The kind-to-concept mapping (N-07), in particular OntologyExtension to
   SchemaSpecification (F-14e).
 
-## Recorded inspections
+### Recorded inspections
 
 - PK-MODEL-030 (should): the authored concept schemas and fragments use
   `title`, `description`, `owner`, and `version` with the meaning of
@@ -57,7 +59,7 @@ uv run processkit api-resources -o json
   option. Items that fail identity or envelope checks are not served,
   but `validate` reports each of them; that is validation, not hiding.
 
-## Defaults applied and open defects
+### Defaults applied and open defects
 
 See `dev-notes/cycles/PK1-P2/implementation-log.md` ("Contract defects
 and open readings", "Not satisfied or only in part") and

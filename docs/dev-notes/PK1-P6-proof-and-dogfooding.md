@@ -8,7 +8,9 @@ owner's decision (see "Dogfooding: not done"). No product code under
 owner's decision on the dogfooding part (OD-58, A8-11 of the PK1-P8
 baseline) and his approval of the merge (A8-12).
 
-## Scope
+## 2026-11-12 State of the phase
+
+### Scope
 
 | Part of PK1-P6 | Status |
 |---|---|
@@ -21,7 +23,7 @@ Release journeys 2, 4, and 6 are not part of this proof. Journey 2
 (create from templates) is covered by the PK1-P2 tests; the example was
 authored by hand from the schemas.
 
-## What exists
+### What exists
 
 - `examples/ticket-handling/`: a governing repository as plain files.
   One ProcessSpecification (7 states, 8 transitions, 4 Gates, 3
@@ -36,7 +38,7 @@ authored by hand from the schemas.
   in process; the MCP server runs as the real stdio process.
 - A short section in `README.md` that links the example.
 
-## Check it
+### Check it
 
 ```sh
 uv run pytest -q tests/unit/examples      # 12 passed
@@ -49,7 +51,7 @@ uv run ruff format --check src tools tests/unit tests/fakes
 All five ran clean on 2026-11-12. By hand, follow "Try it" in
 `examples/ticket-handling/README.md`.
 
-## What the proof showed
+### What the proof showed
 
 | Journey | Shown by | Result |
 |---|---|---|
@@ -62,12 +64,12 @@ The first draft of the example validated without a diagnostic, but only
 because the schemas were read first. The published template and
 `processkit create` alone would not have been enough (F-04, F-05).
 
-## Findings
+### Findings
 
 None of these was fixed; the product code is unchanged. "Reading" means
 an interim reading that an earlier cycle recorded.
 
-### Product behavior to decide (ranked)
+#### Product behavior to decide (ranked)
 
 | Id | Finding | Reproduction in contract terms | Note |
 |---|---|---|---|
@@ -80,7 +82,7 @@ an interim reading that an earlier cycle recorded.
 | F-07 | A file outside the declared locations is silent | Commit `context/workitems/tkt-1.json` of kind `WorkItem`. `validate` exits 0 with no diagnostic; `validate -f context/workitems/tkt-1.json` fails with `storage.undeclared-path` | This follows PK-STORE-002 (no scanning of undeclared paths) and nothing is served. An agent that stores a ticket in the wrong directory still gets no feedback. A warning for unknown directories below the content directory would need a contract change |
 | F-08 | `validate PATH` is read as a kind | `processkit validate context/workitems/tkt-1.json`: `content-kinds.unknown-kind: No kind is named context.` The fix text does not mention `-f` | Small |
 
-### What an agent gets wrong when it drafts from natural language
+#### What an agent gets wrong when it drafts from natural language
 
 These are correct rejections; the list says where the description and
 the contract pull apart.
@@ -109,7 +111,7 @@ the contract pull apart.
    (reading IL1-04 of PK1-P2): `triage-complete` may cite
    `pull-request` without a diagnostic.
 
-### Smaller observations
+#### Smaller observations
 
 - With a profile filter, every item with profile `*` matches on basis
   `profile`, whatever the task says. `get context --task "update the
@@ -129,7 +131,7 @@ the contract pull apart.
   top level of a Git working copy (`storage.not-a-working-copy`). The
   test and the README copy it first.
 
-## Dogfooding: not done
+### Dogfooding: not done
 
 The conversion of this repository and of the standards repository needs
 the owner's go-ahead. Nothing in `AGENTS.md`, `CLAUDE.md`, `.claude/`,
@@ -149,7 +151,7 @@ Open questions for the owner, before any conversion:
 4. A client that validates tool results offline against the published
    `outputSchema` rejects them (known limitation in `README.md`).
 
-### What a conversion of this repository would involve
+#### What a conversion of this repository would involve
 
 Content directory `context/` (the retired tree is in `archive/`; the
 root has no `context/` today), plus `processkit.toml` with profiles such
@@ -182,7 +184,7 @@ The `.mcp.json` entry that would replace the instruction files:
 }
 ```
 
-### What cannot move, and why
+#### What cannot move, and why
 
 - **The generated company-standards block in `AGENTS.md`** (between
   `BEGIN COMPANY_STANDARDS` and `END COMPANY_STANDARDS`) and the
@@ -202,7 +204,7 @@ The `.mcp.json` entry that would replace the instruction files:
   a file it reads before it connects. One registration file per harness
   remains.
 
-## Decisions and defaults applied
+### Decisions and defaults applied
 
 - Flat locations and file-written Roles (readings N-03 and E-01 of
   `dev-notes/cycles/PK1-P2/plan-amendments.md`).

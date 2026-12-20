@@ -244,11 +244,11 @@ release number. How a change to a contract is classified is in
 [migration.md](../reference/migration.md#contract-changes-between-releases).
 
 The behavior is specified in nine frozen specifications under
-[`spec/`](../v1/README.md). Where the specifications leave a choice,
+[`docs/specs/`](../v1/README.md). Where the specifications leave a choice,
 this prerelease implements an interim reading or a provisional
 default. Every such point waits for a decision of the product owner;
 the single list, with its current count, is section 5 of the
 conformance baseline
-([`baseline.md`](../../dev-notes/cycles/PK1-P8/baseline.md)).
+([`baseline.md`](../dev-notes/cycles/PK1-P8/baseline.md)).
 The pages of this guide name the ones a user can meet as known
 limitations; none of them is a settled fact.

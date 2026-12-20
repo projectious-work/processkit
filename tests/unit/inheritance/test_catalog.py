@@ -10,13 +10,21 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[3]
 DATA = REPO / "src" / "processkit" / "_data"
-SCHEMA = REPO / "spec" / "cli" / "v1" / "schemas" / "diagnostic.schema.json"
+SCHEMA = (
+    REPO
+    / "docs"
+    / "specs"
+    / "cli"
+    / "v1"
+    / "schemas"
+    / "diagnostic.schema.json"
+)
 
 
 def owned() -> list[dict]:
-    text = (REPO / "spec" / "inheritance" / "v1" / "interfaces.yaml").read_text(
-        "utf-8"
-    )
+    text = (
+        REPO / "docs" / "specs" / "inheritance" / "v1" / "interfaces.yaml"
+    ).read_text("utf-8")
     return yaml.safe_load(text)["errors"]["owned"]
 
 

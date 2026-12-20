@@ -12,7 +12,9 @@ repeated acceptance run and the second verification round.
 Details per work package, the landing check, and the contract defects:
 `dev-notes/cycles/PK1-P4/implementation-log.md`.
 
-## What exists
+## 2026-11-12 State of the phase
+
+### What exists
 
 - Declarations in `processkit.toml`: `[[upstream]]` (name, source,
   ref), `[[winner]]`, `[downstream] restricted`. Sources are an
@@ -35,7 +37,7 @@ Details per work package, the landing check, and the contract defects:
   adapter `adapters/upstream_cache_fs.py`, and the Git adapter
   `adapters/git_fetch.py`, which only `cli/main.py` can construct.
 
-## Check it
+### Check it
 
 ```sh
 uv run pytest -q
@@ -52,7 +54,7 @@ processkit describe standard NAME -o json # status.provenance
 processkit lock --update --dry-run        # change summary, nothing written
 ```
 
-## Decisions and defaults applied
+### Decisions and defaults applied
 
 - ADR 0003 (proposed): the cache stores exported trees, not Git
   repositories.
@@ -70,7 +72,7 @@ processkit lock --update --dry-run        # change summary, nothing written
   `inheritance.override-target-not-found`; `lock` and `fetch` left the
   stub list.
 
-## Integration and verification
+### Integration and verification
 
 - Integration loop 1 (four findings, all fixed): `lock` fails with
   `inheritance.digest-mismatch` when a cached commit does not match its
@@ -104,7 +106,7 @@ processkit lock --update --dry-run        # change summary, nothing written
 - Unit tests at this state: 722 passed. The acceptance suite is run by
   the integration owner only.
 
-## Security notes
+### Security notes
 
 - Untrusted input: upstream trees, upstream locks and configuration,
   sources and refs from any lock, and the output of Git. Sources and
@@ -121,7 +123,7 @@ processkit lock --update --dry-run        # change summary, nothing written
 - Open: the Git floor (2.47.0) needs the owner's confirmation; an
   authenticated source was not tested.
 
-## What remains
+### What remains
 
 - Repeated acceptance run and verification round 2 (integration
   owner); the `devNote` evidence link in `roadmap.yaml`.

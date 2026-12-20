@@ -69,7 +69,9 @@ def test_schema_fixtures(directory: Path) -> None:
 def test_every_schema_of_the_cycle_has_fixtures() -> None:
     covered = {p.name.replace("__", "/") for p in fixture_dirs()}
     for spec in IN_SCOPE:
-        for path in (REPO / "spec" / spec / "v1" / "schemas").glob("*.json"):
+        for path in (REPO / "docs" / "specs" / spec / "v1" / "schemas").glob(
+            "*.json"
+        ):
             identifier = json.loads(path.read_text("utf-8"))["$id"]
             assert identifier[len(B) :] in covered, identifier
 
@@ -90,7 +92,7 @@ def test_packaged_discriminator_fixtures_hold() -> None:
 
 @pytest.mark.req("PK-TEST-002", "PK-MODEL-005", "PK-MODEL-006")
 def test_registry_covers_the_frozen_inventory() -> None:
-    text = (REPO / "spec/ontology/v1/interfaces.yaml").read_text("utf-8")
+    text = (REPO / "docs/specs/ontology/v1/interfaces.yaml").read_text("utf-8")
     inventory = yaml.safe_load(text)["inventory"]
     names = set(inventory["T"]["concepts"]) | set(inventory["P"]["concepts"])
     names |= set(inventory["C"]["concepts"])
@@ -128,7 +130,7 @@ def test_no_later_phase_stub_mechanism_is_left() -> None:
     assert importlib.util.find_spec(name) is None
     # No frozen contract names the mechanism (checked again on every
     # run, so that a later specification cannot disagree unnoticed).
-    for path in (REPO / "spec").rglob("*"):
+    for path in (REPO / "docs" / "specs").rglob("*"):
         if path.is_file() and path.suffix in (".yaml", ".json", ".md"):
             text = path.read_text("utf-8")
             assert "command-unavailable" not in text, path
