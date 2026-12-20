@@ -166,8 +166,9 @@ and every variant (`base`, `server`) it then:
    are the locked ones;
 3. runs the interpreter without `PYTHONPATH` and `VIRTUAL_ENV` from an
    empty directory and fails unless `processkit` resolves into the
-   `site-packages` of that environment, and unless the modules of the
-   extra are present exactly in the `server` variant;
+   `site-packages` of that environment, and unless the modules that the
+   shared server imports (`cryptography`, `h11`, `jwt`) are present in
+   both variants (the MCP SDK, a base dependency, brings them);
 4. smokes `version -o json`, `init --yes`, and `validate` with a
    `PATH` that is a directory holding only a link to `git`;
 5. prints `PROCESSKIT_TEST_CMD=<environment>/bin/processkit` and

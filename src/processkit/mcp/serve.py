@@ -9,7 +9,6 @@ import sys
 from collections.abc import Callable, Sequence
 from typing import BinaryIO
 
-from processkit.adapters.clock_system import SystemTimer
 from processkit.adapters.log_sinks import LockedSink
 from processkit.adapters.pin_static import StaticPins
 from processkit.adapters.probe_local import LocalProbe
@@ -62,6 +61,7 @@ def build(
     stdin: BinaryIO,
     stdout: BinaryIO,
     disarm: Callable[[], None] | None = None,
+    pending: Callable[[], int | None] | None = None,
 ) -> StdioServer:
     """Wire the stdio server over the context of the invocation."""
     if ctx.sink is not None:
@@ -90,11 +90,11 @@ def build(
         stdin,
         stdout,
         ctx.principal,
-        timer=SystemTimer(),
         max_request_bytes=limit(ctx, REQUEST_BYTES),
         max_concurrent=limit(ctx, CONCURRENT),
         timeout_seconds=limit(ctx, TIMEOUT),
         disarm=disarm,
+        pending=pending,
     )
 
 
@@ -112,7 +112,7 @@ def run(
     ``pending`` names the signal. Text written to ``sys.stdout`` by any
     code goes to standard error while the server runs. When this
     returns, no thread of the server can write to a standard stream."""
-    server = build(ctx, pinned, stdin, stdout, disarm)
+    server = build(ctx, pinned, stdin, stdout, disarm, pending)
     previous = sys.stdout
     sys.stdout = sys.stderr
     try:

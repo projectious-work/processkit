@@ -173,8 +173,10 @@ def create(
         raise ArtifactError(
             f"processkit resolves to {module}, not into {purelib}"
         )
-    wanted = variant == "server"
-    if any(found != wanted for found in probe["serverModules"].values()):
+    # The MCP SDK, a base dependency (ANI-064), brings pyjwt[crypto]
+    # (cryptography) and uvicorn (h11): both variants hold the three
+    # modules that the shared server imports.
+    if not all(probe["serverModules"].values()):
         raise ArtifactError(
             f"variant {variant}: server modules {probe['serverModules']}"
         )

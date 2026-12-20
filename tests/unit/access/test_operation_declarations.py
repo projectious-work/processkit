@@ -15,6 +15,7 @@ from processkit.cli import table
 from processkit.core.access import declarations
 from processkit.core.ports import Principal
 from processkit.mcp.endpoint import McpEndpoint
+from processkit.mcp.intake import SERVED
 from processkit.mcp.manifest import NAMES
 
 S = services()
@@ -79,12 +80,7 @@ def endpoint() -> tuple[McpEndpoint, Serving]:
 @pytest.mark.req("PK-ACC-045", "PK-SEC-014")
 def test_the_dispatch_table_is_declared_and_the_rest_fails_closed() -> None:
     made, served = endpoint()
-    table_of_the_endpoint = {
-        "initialize",
-        "ping",
-        "tools/list",
-        *made.protocol._methods,
-    }
+    table_of_the_endpoint = set(SERVED)
     assert table_of_the_endpoint == set(declarations.METHODS)
 
     def ask(method: str, params=None):
@@ -108,10 +104,11 @@ def test_the_dispatch_table_is_declared_and_the_rest_fails_closed() -> None:
         document, reply = ask(method, {})
         assert document["error"]["code"] == -32601, method
         assert reply.rpc_code == -32601
-    # A handler that is wired without a declaration is not dispatched.
-    made.protocol._methods["secret/dump"] = lambda params, call: {"all": 1}
-    document, _ = ask("secret/dump", {})
-    assert document["error"]["code"] == -32601
+    # A method that the SDK serves without a declaration is not
+    # dispatched.
+    for method in ("server/discover", "subscriptions/listen"):
+        document, _ = ask(method, {})
+        assert document["error"]["code"] == -32601
     document, _ = ask("ping")
     assert document["result"] == {}
     # Notifications have no effect and no answer (review F-03).

@@ -111,10 +111,6 @@ def parse(raw: bytes, catalog: DiagnosticCatalog, limits: Limits) -> Message:
     return Message(REQUEST, method, value.get("params"), identifier)
 
 
-def result_response(identifier: str | int, result: Any) -> dict[str, Any]:
-    return {"jsonrpc": "2.0", "id": identifier, "result": result}
-
-
 def error_response(
     identifier: str | int | None, code: int, diagnostic: Diagnostic
 ) -> dict[str, Any]:

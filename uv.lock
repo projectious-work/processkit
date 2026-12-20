@@ -370,6 +370,7 @@ version = "1.0.0b1.dev0"
 source = { editable = "." }
 dependencies = [
     { name = "jsonschema" },
+    { name = "mcp" },
     { name = "pyyaml" },
 ]
 
@@ -384,7 +385,6 @@ server = [
 dev = [
     { name = "cryptography" },
     { name = "h11" },
-    { name = "mcp" },
     { name = "pyjwt" },
     { name = "pytest" },
     { name = "ruff" },
@@ -395,6 +395,7 @@ requires-dist = [
     { name = "cryptography", marker = "extra == 'server'", specifier = ">=50.0.0" },
     { name = "h11", marker = "extra == 'server'", specifier = ">=0.16.0" },
     { name = "jsonschema", specifier = ">=4.21" },
+    { name = "mcp", specifier = ">=2.3.0,<3" },
     { name = "pyjwt", marker = "extra == 'server'", specifier = ">=2.15.0" },
     { name = "pyyaml", specifier = ">=6.0" },
 ]
@@ -404,7 +405,6 @@ provides-extras = ["server"]
 dev = [
     { name = "cryptography", specifier = ">=50.0.0" },
     { name = "h11", specifier = ">=0.16.0" },
-    { name = "mcp", specifier = ">=1.12" },
     { name = "pyjwt", specifier = ">=2.15.0" },
     { name = "pytest", specifier = ">=8.0" },
     { name = "ruff", specifier = ">=0.6" },

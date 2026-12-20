@@ -92,7 +92,35 @@ and the legacy test directories are never formatted or linted.
 Architecture rules that tests enforce (`tests/unit/test_architecture.py`):
 the CLI and the MCP adapters are thin; the core reaches the file
 system, Git, the clock, the network, and identity only through ports;
-no module outside the server imports a package of the extra `server`.
+no module outside the server imports a package of the extra `server`; only
+`src/processkit/mcp/` imports the MCP SDK.
+
+### The MCP server and the SDK (`ANI-064`)
+
+The v1 server runs on the official MCP Python SDK (`mcp`, major 2, pinned
+in `uv.lock` and declared `mcp>=2.3.0,<3`): its lowlevel `Server`, its
+dispatcher, and `mcp-types`. processkit adds only what the frozen
+specifications fix and the SDK does not give: the bounded line reader and
+the envelope guard (`mcp.max-request-bytes`), the concurrency and time
+limits, the error bodies of `rpc-error.schema.json`, the briefing in the
+`initialize` result, and the whole HTTP layer of the shared server. Its
+transports and its client are not used (an architecture test enforces
+this).
+
+Protocol revisions served: `2025-06-18` and `2025-11-25`
+(`mcp-context-serving@v1`, `interfaces.yaml` `protocol`). The SDK also
+negotiates `2024-11-05` and `2025-03-26` and a stateless `2026-07-28` era;
+processkit answers a request for any other revision with `2025-11-25` and
+ignores the envelope of the `2026-07-28` era, so that the revisions that
+the specification lists are the revisions that are served and tested
+(`tests/unit/mcp/test_protocol_layer.py`, `test_sdk_protocol.py`, and the
+acceptance suite `mcp`). When a new revision becomes the newest, the
+previous one (now `2025-11-25`) stays served for at least six months and
+as long as a supported client needs it; adding a revision is a change of
+the frozen list, hence of a new specification version. A new major of the
+SDK is adopted within six months of its release: change the bound, run the
+unit, `mcp`, `access`, and `security` suites, and review the advisories of
+the new closure (`docs/dependencies.md`, `SSC-004`).
 
 ## What you must not edit
 

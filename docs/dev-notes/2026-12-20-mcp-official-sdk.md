@@ -142,3 +142,92 @@ the rule names.
 
 **Decision.** Feasible, with the filter and the middleware above. Phase 2
 follows this entry; it records the result in a new entry.
+
+## 2026-12-20 Implementation
+
+**Scope and reader.** Rule `ANI-064`. For the product owner and the next
+person who changes the server or raises the SDK major. Status: done in
+this branch, pending review.
+
+**What changed.** `src/processkit/mcp/` now runs on the SDK's lowlevel
+`Server`. `protocol.py` (lifecycle, negotiation, method table) and
+`scheduler.py` (threads, deadlines, cancellation) are deleted. New:
+`intake.py` (size limit, envelope guard, refusals, the two filters of the
+assessment), `sdk.py` (the server and its one middleware: concurrency
+`-32000`, timeout `-32001`, the briefing in `initialize`, error shapes),
+`admission.py` (the concurrency slot that an abandoned thread keeps),
+`interrupt.py` (the cancel token). `handlers.py` holds the `on_*`
+callbacks; each runs the synchronous session on a daemon thread of its own
+and sets the request's token when the request ends early. `stdio.py`
+drives `Server.run` over a stream pair that processkit feeds from its own
+bounded reader. `endpoint.py` keeps its constructor and its `receive` and
+`execute` for the shared server, whose `execute` is now one SDK exchange
+(`JSONRPCDispatcher`, `Connection.from_envelope`, `serve_connection`) on an
+event loop in a daemon thread, which is the SDK's own stateless HTTP path
+without its ASGI transport. The domain code under `core/` is unchanged.
+The pipeline of the shared server changed in four lines: it passes the
+`MCP-Protocol-Version` of the request and asks the endpoint for its two
+transport diagnostics.
+
+**Decisions and deviations.**
+
+- *The SDK's `stdio_server` is not used.* It reads a line without a bound.
+  processkit's reader and writer feed the same stream pair. The SDK's
+  descriptor claim (fd 0 to the null device, fd 1 to standard error) is
+  therefore also absent; the existing redirect of `sys.stdout` stays.
+- *The end of input.* The SDK cancels requests in flight when its input
+  ends. processkit passes the end on when every admitted request has its
+  answer, or after the request timeout plus one second, as before.
+- *Signals.* The handler of the CLI raises `KeyboardInterrupt` in the main
+  thread. Inside the event loop that exception ended a task group half way
+  and printed a traceback (found by `test_shutdown.py`, in one run of
+  twelve). The server now disarms the handler when it starts and watches
+  the pending signal itself every 50 ms, as the old watchdog did; it stops
+  writing, cancels the connection, and returns the same exit codes (143,
+  130). A signal that arrives before the loop starts still raises, outside
+  the loop.
+- *`initialize` with missing members.* The SDK requires `capabilities`
+  and `clientInfo`; the intake supplies empty ones, so a client that
+  leaves them out is answered, as it was before.
+- *Members that the session validates.* The SDK checks the type of
+  `arguments`, `uri`, `name`, and `cursor` before a handler runs and
+  answers with a generic error. The middleware keeps the raw values and
+  hands the SDK a request that passes, so the diagnostics of the
+  operations (`item-not-found`, `invalid-argument`) are the same as
+  before.
+- *The default span middleware of the SDK is removed* (PK-SEC-005).
+- *`mcp` is a base dependency*, not an extra: `processkit mcp serve
+  --stdio` is in the base installation. The consequence is in
+  `docs/dependencies.md`: the closure of base and extra grows from 12 to
+  29 packages on Linux and macOS, and `cryptography`, `h11`, and `jwt` are
+  now installed without the extra. `tools/release/artifact_env.py` no
+  longer requires them to be absent from the `base` variant. The extra
+  `server` stays, because the shared server imports those packages
+  directly.
+- *`installer/python-runtime.in`* pins `mcp[cli]>=1.0,<2.0` for the
+  shipped v0 servers. It is the runtime of the v0 line and is not changed.
+- *An acceptance test changed.* `test_server_is_a_foreground_process_
+  without_listener` failed on any `socket:` descriptor. The event loop of
+  the SDK keeps an unnamed pair of connected sockets for its wake-up. The
+  test now fails on an internet socket, a listening socket, and a named
+  Unix socket, which is what PK-MCP-002 rules out.
+- *The architecture tests* now allow the SDK in `src/processkit/mcp/` only
+  and still forbid its transports and its client everywhere.
+
+**Tests.** `tests/unit/mcp/test_scheduler.py` is replaced by
+`test_stdio_server.py` (limit, timeout with the slot kept, cancellation,
+lifecycle, duplicate identifiers, end of input, size, the era envelope) and
+`test_sdk_protocol.py` (each supported revision is negotiated; any other
+gets `2025-11-25`). `test_protocol_layer.py` covers the intake; the
+process tests of `test_stdio_process.py` are unchanged, and those of
+`test_shutdown.py` send complete `initialize` parameters. The results are in
+the pull request.
+
+**Compatibility and operations.** The wire behavior that the acceptance
+suites check is unchanged. Differences a client can see: a request for
+`2024-11-05` or `2025-03-26` is answered with `2025-11-25`, as before; the
+text of the generic error for a malformed `initialize` differs. Start-up
+imports the SDK, 0.47 s on the reference host in this container.
+
+**Open.** A conformance client in the local gate (`ANI-065`) is still
+missing; the SDK client of `test_stdio_process.py` is a start.

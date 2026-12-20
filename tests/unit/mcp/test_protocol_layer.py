@@ -1,4 +1,4 @@
-"""Framing, JSON-RPC, lifecycle, and result rendering (WP3-09)."""
+"""Framing, JSON-RPC, the entrance, and result rendering (WP3-09)."""
 
 from __future__ import annotations
 
@@ -13,9 +13,8 @@ from processkit.core.kernel.limits import Limits
 from processkit.core.kernel.result import OperationResult
 from processkit.mcp import jsonrpc, results
 from processkit.mcp.framing import OVERSIZE, LineReader, LineWriter
+from processkit.mcp.intake import Intake
 from processkit.mcp.jsonrpc import Rejection
-from processkit.mcp.manifest import Manifest
-from processkit.mcp.protocol import Protocol
 
 S = services()
 B = "https://schemas.projectious.work/processkit/v1/mcp-context-serving/"
@@ -29,31 +28,13 @@ def line(**members) -> bytes:
     return json.dumps({"jsonrpc": "2.0", **members}).encode()
 
 
-def protocol(max_bytes: int = 2097152, **methods) -> Protocol:
-    return Protocol(
+def intake(max_bytes: int = 2097152) -> Intake:
+    return Intake(
         release=S.release,
-        manifest=Manifest(S.data),
         catalog=S.catalog,
         limits=LIMITS,
         max_request_bytes=max_bytes,
-        methods=methods,
-        instructions=lambda call: "# processkit briefing\n",
     )
-
-
-def answer(made: Protocol, raw: bytes) -> dict | None:
-    received = made.receive(raw)
-    if received is None:
-        return None
-    if isinstance(received, bytes):
-        return json.loads(received)
-    return json.loads(made.execute(received, None))
-
-
-def started(**methods) -> Protocol:
-    made = protocol(**methods)
-    assert "result" in answer(made, line(id=0, method="initialize", params={}))
-    return made
 
 
 # -- framing ----------------------------------------------------------
@@ -162,7 +143,7 @@ def test_unparsable_and_invalid_messages() -> None:
 @pytest.mark.req("PK-MCP-081", "PK-SEC-022", "PK-MCP-040")
 def test_error_objects_are_bounded_and_echo_nothing() -> None:
     secret = "SECRET-" + "0123456789abcdef" * 4
-    made = protocol(max_bytes=4096)
+    made = intake(max_bytes=4096)
     big = line(id=1, method="tools/call", params={"x": secret * 200})
     too_large = json.loads(made.receive(big))
     RPC_ERROR.validate(too_large)
@@ -192,99 +173,6 @@ def test_error_objects_are_bounded_and_echo_nothing() -> None:
     RPC_ERROR.validate(json.loads(encoded))
     assert len(json.loads(encoded)["error"]["message"]) <= 200
     assert b"\n" not in jsonrpc.encode({"a": "x\ny "})
-
-
-# -- lifecycle --------------------------------------------------------
-
-
-@pytest.mark.req("PK-MCP-066")
-@pytest.mark.parametrize(
-    ("asked", "given"),
-    [
-        ("2025-06-18", "2025-06-18"),
-        ("2025-11-25", "2025-11-25"),
-        ("2024-11-05", "2025-11-25"),
-        (None, "2025-11-25"),
-    ],
-)
-def test_initialize_transcript(asked, given) -> None:
-    made = protocol()
-    params = {"capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}
-    if asked:
-        params["protocolVersion"] = asked
-    reply = answer(made, line(id=1, method="initialize", params=params))
-    assert reply == {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "result": {
-            "protocolVersion": given,
-            "capabilities": {
-                "tools": {"listChanged": False},
-                "resources": {"listChanged": False, "subscribe": False},
-                "prompts": {"listChanged": False},
-            },
-            "serverInfo": {
-                "name": "processkit",
-                "version": S.release["release"],
-            },
-            "instructions": "# processkit briefing\n",
-        },
-    }
-    assert answer(made, line(method="notifications/initialized")) is None
-    assert answer(made, line(id=2, method="ping")) == {
-        "jsonrpc": "2.0",
-        "id": 2,
-        "result": {},
-    }
-    listed = answer(made, line(id="t", method="tools/list"))
-    assert listed["id"] == "t"
-    assert listed["result"] == json.loads(S.data.read("mcp-tools.json"))
-
-
-@pytest.mark.req("PK-MCP-066", "PK-MCP-085")
-def test_lifecycle_and_unknown_methods() -> None:
-    made = protocol()
-    assert answer(made, line(id=1, method="ping"))["result"] == {}
-    early = answer(made, line(id=2, method="tools/list"))
-    assert early["error"]["code"] == -32600 and early["id"] == 2
-    assert early["error"]["data"]["code"] == (
-        "mcp-context-serving.invalid-argument"
-    )
-    assert answer(made, line(method="notifications/unknown")) is None
-    assert answer(made, line(id=9, result={})) is None
-    assert "result" in answer(made, line(id=3, method="initialize"))
-    again = answer(made, line(id=4, method="initialize", params={}))
-    assert again["error"]["code"] == -32600
-    unknown = answer(made, line(id=5, method="sampling/createMessage"))
-    assert unknown["error"]["code"] == -32601
-    assert unknown["error"]["data"]["evidence"] == {"argument": "method"}
-    params = answer(made, line(id=6, method="resources/read", params=[1]))
-    assert params["error"]["code"] == -32602
-    tool = answer(made, line(id=7, method="tools/call", params=[1]))
-    assert tool["error"]["code"] == -32602
-    assert tool["error"]["data"]["code"] == "mcp-context-serving.unknown-tool"
-    RPC_ERROR.validate(tool)
-    RPC_ERROR.validate(early)
-
-
-def test_defects_and_rejections_of_methods() -> None:
-    def broken(params, call):
-        raise RuntimeError("secret detail")
-
-    def refused(params, call):
-        raise made.unknown_tool("write_file")
-
-    made = started(**{"resources/list": broken, "tools/call": refused})
-    defect = answer(made, line(id=1, method="resources/list"))
-    assert defect["error"]["code"] == -32603
-    assert defect["error"]["data"]["code"] == "cli.internal-error"
-    assert "secret detail" not in json.dumps(defect)
-    tool = answer(made, line(id=2, method="tools/call", params={}))
-    RPC_ERROR.validate(tool)
-    assert tool["error"]["data"]["evidence"] == {"tool": "write_file"}
-    odd = made.unknown_tool("x" * 500 + "\n").diagnostic
-    assert odd.evidence == {"tool": "?"}
-    assert answer(made, line(id=3, method="ping"))["result"] == {}
 
 
 # -- tool results -----------------------------------------------------
@@ -330,3 +218,73 @@ def test_tool_result_rendering() -> None:
             made["structuredContent"]
         )
         assert json.loads(item["text"]) == made["structuredContent"]
+
+
+# -- the entrance -----------------------------------------------------
+
+
+def received(raw: bytes):
+    return intake().receive(raw)
+
+
+@pytest.mark.req("PK-MCP-066", "PK-MCP-085")
+def test_the_entrance_refuses_and_filters_before_the_sdk() -> None:
+    assert received(line(id=9, result={})) is None
+    assert received(line(method="notifications/unknown")) is None
+    note = received(line(method="notifications/cancelled"))
+    assert note.kind == "notification"
+    unknown = json.loads(received(line(id=5, method="sampling/createMessage")))
+    assert unknown["error"]["code"] == -32601
+    assert unknown["error"]["data"]["evidence"] == {"argument": "method"}
+    for method in ("server/discover", "subscriptions/listen"):
+        # Methods of the SDK that the frozen interface does not list.
+        found = json.loads(received(line(id=1, method=method)))
+        assert found["error"]["code"] == -32601
+    shape = json.loads(
+        received(line(id=6, method="resources/read", params=[1]))
+    )
+    assert shape["error"]["code"] == -32602
+    tool = json.loads(received(line(id=7, method="tools/call", params=[1])))
+    assert tool["error"]["code"] == -32602
+    assert tool["error"]["data"]["code"] == "mcp-context-serving.unknown-tool"
+    RPC_ERROR.validate(tool)
+    nameless = json.loads(
+        received(line(id=8, method="tools/call", params={"name": 5}))
+    )
+    assert nameless["error"]["data"]["evidence"] == {"tool": "?"}
+    long = json.loads(received(line(id="i" * 5000, method="ping")))
+    assert long["id"] is None and long["error"]["code"] == -32600
+    RPC_ERROR.validate(long)
+
+
+@pytest.mark.req("PK-MCP-066")
+def test_the_entrance_keeps_to_the_supported_revisions() -> None:
+    versions = S.release["mcpProtocolVersions"]
+    assert versions == ["2025-06-18", "2025-11-25"]
+    for asked, given in [
+        ("2025-06-18", "2025-06-18"),
+        ("2025-11-25", "2025-11-25"),
+        ("2025-03-26", "2025-11-25"),
+        ("2024-11-05", "2025-11-25"),
+        ("2026-07-28", "2025-11-25"),
+        ("nonsense", "2025-11-25"),
+        (None, "2025-11-25"),
+    ]:
+        params = {"capabilities": {}}
+        if asked is not None:
+            params["protocolVersion"] = asked
+        message = received(line(id=1, method="initialize", params=params))
+        assert message.params["protocolVersion"] == given
+        assert message.params["capabilities"] == {}
+        assert message.params["clientInfo"]["name"]
+    # The envelope that opens the stateless 2026 era is removed, so the
+    # connection stays in the handshake era.
+    key = "io.modelcontextprotocol/protocolVersion"
+    message = received(
+        line(
+            id=2,
+            method="tools/list",
+            params={"_meta": {key: "2026-07-28", "other": 1}},
+        )
+    )
+    assert message.params == {"_meta": {"other": 1}}

@@ -10,6 +10,16 @@
   ],
   "description": "License review of the locked runtime closure of processkit (base and extra server). 'license' is the reviewed SPDX expression; 'declared' is the license metadata of the locked version (License-Expression, or the License field and the license classifiers). The release build fails when a package of the closure has no entry, when its license is not in 'allowed', or when the installed metadata differs from 'declared'.",
   "packages": {
+    "annotated-types": {
+      "declared": "MIT",
+      "license": "MIT",
+      "reviewed": "2026-12-20"
+    },
+    "anyio": {
+      "declared": "MIT",
+      "license": "MIT",
+      "reviewed": "2026-12-20"
+    },
     "attrs": {
       "declared": "MIT",
       "license": "MIT",
@@ -19,6 +29,11 @@
       "declared": "MIT-0",
       "license": "MIT-0",
       "reviewed": "2026-11-12"
+    },
+    "click": {
+      "declared": "BSD-3-Clause",
+      "license": "BSD-3-Clause",
+      "reviewed": "2026-12-20"
     },
     "cryptography": {
       "declared": "Apache-2.0 OR BSD-3-Clause",
@@ -30,6 +45,26 @@
       "license": "MIT",
       "reviewed": "2026-11-12"
     },
+    "httpcore2": {
+      "declared": "BSD-3-Clause",
+      "license": "BSD-3-Clause",
+      "reviewed": "2026-12-20"
+    },
+    "httpx2": {
+      "declared": "BSD-3-Clause",
+      "license": "BSD-3-Clause",
+      "reviewed": "2026-12-20"
+    },
+    "httpx2-jsfetch": {
+      "declared": "BSD-3-Clause",
+      "license": "BSD-3-Clause",
+      "reviewed": "2026-12-20"
+    },
+    "idna": {
+      "declared": "BSD-3-Clause",
+      "license": "BSD-3-Clause",
+      "reviewed": "2026-12-20"
+    },
     "jsonschema": {
       "declared": "MIT",
       "license": "MIT",
@@ -40,15 +75,50 @@
       "license": "MIT",
       "reviewed": "2026-11-12"
     },
+    "mcp": {
+      "declared": "MIT; License :: OSI Approved :: MIT License",
+      "license": "MIT",
+      "reviewed": "2026-12-20"
+    },
+    "mcp-types": {
+      "declared": "MIT; License :: OSI Approved :: MIT License",
+      "license": "MIT",
+      "reviewed": "2026-12-20"
+    },
+    "opentelemetry-api": {
+      "declared": "Apache-2.0",
+      "license": "Apache-2.0",
+      "reviewed": "2026-12-20"
+    },
     "pycparser": {
       "declared": "BSD-3-Clause",
       "license": "BSD-3-Clause",
       "reviewed": "2026-11-12"
     },
+    "pydantic": {
+      "declared": "MIT",
+      "license": "MIT",
+      "reviewed": "2026-12-20"
+    },
+    "pydantic-core": {
+      "declared": "MIT",
+      "license": "MIT",
+      "reviewed": "2026-12-20"
+    },
     "pyjwt": {
       "declared": "MIT",
       "license": "MIT",
       "reviewed": "2026-11-12"
+    },
+    "python-multipart": {
+      "declared": "Apache-2.0",
+      "license": "Apache-2.0",
+      "reviewed": "2026-12-20"
+    },
+    "pywin32": {
+      "declared": "PSF; License :: OSI Approved :: Python Software Foundation License",
+      "license": "PSF-2.0",
+      "reviewed": "2026-12-20"
     },
     "pyyaml": {
       "declared": "MIT; License :: OSI Approved :: MIT License",
@@ -65,10 +135,35 @@
       "license": "MIT",
       "reviewed": "2026-11-12"
     },
+    "sse-starlette": {
+      "declared": "BSD-3-Clause",
+      "license": "BSD-3-Clause",
+      "reviewed": "2026-12-20"
+    },
+    "starlette": {
+      "declared": "BSD-3-Clause",
+      "license": "BSD-3-Clause",
+      "reviewed": "2026-12-20"
+    },
+    "truststore": {
+      "declared": "MIT",
+      "license": "MIT",
+      "reviewed": "2026-12-20"
+    },
     "typing-extensions": {
       "declared": "PSF-2.0",
       "license": "PSF-2.0",
       "reviewed": "2026-11-12"
+    },
+    "typing-inspection": {
+      "declared": "MIT",
+      "license": "MIT",
+      "reviewed": "2026-12-20"
+    },
+    "uvicorn": {
+      "declared": "BSD-3-Clause",
+      "license": "BSD-3-Clause",
+      "reviewed": "2026-12-20"
     }
   }
 }

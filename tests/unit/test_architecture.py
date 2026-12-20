@@ -116,7 +116,11 @@ def test_no_module_imports_a_network_module() -> None:
     for path in modules():
         if relative(path) in NETWORK_MODULES:
             continue
-        bad = hits(imports_of(path.read_text("utf-8")), NETWORK)
+        forbidden = NETWORK
+        if relative(path).startswith("mcp/"):
+            # The SDK adapter runs an event loop; it opens no socket.
+            forbidden = NETWORK - {"asyncio"}
+        bad = hits(imports_of(path.read_text("utf-8")), forbidden)
         assert not bad, f"{path}: {sorted(bad)}"
 
 
@@ -162,7 +166,23 @@ def test_core_packages_are_layered() -> None:
 
 # -- PK1-P3: the MCP adapter (plan section 4.1, amendment F-03) --------
 
-SDK = {"mcp", "anyio", "asyncio", "ssl", "socket", "http", "urllib.request"}
+SDK = {"mcp", "mcp_types", "anyio", "asyncio", "pydantic"}
+# The SDK is used by the MCP adapter only (PK-ARCH-010, ANI-064): the
+# core, the other adapters, the CLI, and the shared server's HTTP layer
+# see none of its types. Of the SDK, the adapter uses the lowlevel
+# server, its dispatcher, and the protocol types; its transports and
+# its client are never imported.
+SDK_TRANSPORTS = {
+    "mcp.client",
+    "mcp.server.stdio",
+    "mcp.server.sse",
+    "mcp.server.streamable_http",
+    "mcp.server.streamable_http_manager",
+    "starlette",
+    "uvicorn",
+    "httpx2",
+    "sse_starlette",
+}
 THREADING_IN_CORE = {
     "core/serving/session.py",
     "core/serving/snapshot.py",
@@ -203,6 +223,7 @@ def test_detects_an_sdk_and_a_layer_violation() -> None:
         "mcp.types.Tool",
     }
     assert hits(imports_of("import anyio"), SDK) == {"anyio"}
+    assert hits(imports_of("import uvicorn"), SDK_TRANSPORTS) == {"uvicorn"}
     found = imports_of("from processkit.cli import main")
     assert hits(found, {"processkit.cli"})
     found = imports_of("from processkit.mcp import serve")
@@ -211,11 +232,14 @@ def test_detects_an_sdk_and_a_layer_violation() -> None:
 
 
 @pytest.mark.req("PK-ARCH-010", "PW-AGENT-011", "PK-SEC-005")
-def test_no_module_imports_the_mcp_sdk_or_a_transport() -> None:
+def test_only_the_mcp_adapter_imports_the_mcp_sdk() -> None:
     for path in modules():
-        if relative(path) in NETWORK_MODULES:
+        found = imports_of(path.read_text("utf-8"))
+        bad = hits(found, SDK_TRANSPORTS)
+        assert not bad, f"{path}: {sorted(bad)}"
+        if relative(path).startswith("mcp/"):
             continue
-        bad = hits(imports_of(path.read_text("utf-8")), SDK)
+        bad = hits(found, SDK - {"asyncio"})
         assert not bad, f"{path}: {sorted(bad)}"
 
 

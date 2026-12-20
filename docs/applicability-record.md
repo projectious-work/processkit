@@ -65,7 +65,6 @@ the product owner approves (`PRF-006`).
 
 | Rule | Gap | Fix |
 | --- | --- | --- |
-| `ANI-064` official MCP SDK | The v1 server implements the protocol itself (`src/processkit/mcp/`) | Exception, or a new server design |
 | `ANI-054` tool names | `get_context`, `list`, `get`, `explain`, `validate`, and `ontology` have no service prefix and are frozen in `mcp-context-serving@v1` | `mcp-context-serving@v2`, or an exception |
 | `ANI-055` parameter descriptions | Most parameters in `_data/mcp-tools.json` have no `description` | `mcp-context-serving@v2` |
 | `ANI-065` conformance client | The tests drive the server with a client of their own, not the MCP Inspector or an SDK client | Add the test |
@@ -75,6 +74,12 @@ the product owner approves (`PRF-006`).
 | `SSC-026` static analysis per pull request | `bandit` runs only in the full release build | Add it to the pull-request checks |
 | `ABL-013`, `ABL-014` agent inventory | No inventory file | Add `.agents/inventory.toml` |
 | `SPL-005` concept or architecture specification | None exists | Required before the next specification version freezes |
+
+Met since 2026-12-20: `ANI-064` (official MCP SDK). The stdio server and the
+MCP layer of the shared server run on `mcp` 2.x, pinned in `uv.lock` and
+declared `mcp>=2.3.0,<3`; the supported protocol revisions are documented
+and tested (`CONTRIBUTING.md`, "The MCP server and the SDK";
+`docs/dependencies.md`; development note `2026-12-20-mcp-official-sdk.md`).
 
 Reviewed and met in the code and its documentation: `SEC-029` (the shared
 server sends requests only to the configured issuer and its `jwks_uri`,

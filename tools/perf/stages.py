@@ -128,8 +128,8 @@ STAGES: tuple[tuple[str, str, str], ...] = (
     ("log record: emit", "processkit.adapters.log_sinks", "LockedSink.emit"),
     (
         "mcp result: text and structured content",
-        "processkit.mcp.handlers",
-        "Handlers.tools_call",
+        "processkit.mcp.results",
+        "tool_result",
     ),
     (
         "write response: http and tls",

@@ -17,7 +17,7 @@ from typing import Any, Protocol
 
 from processkit.core.ports import Clock, Principal
 from processkit.mcp.endpoint import McpEndpoint
-from processkit.mcp.scheduler import CancelToken
+from processkit.mcp.interrupt import CancelToken
 from processkit.server import limits
 from processkit.server.auth import chain, oidc, proxy
 from processkit.server.auth.principal import PeerFacts, limit_identity
@@ -172,7 +172,7 @@ class Pipeline:
         return responses.finish(Response(413, (), body, True))
 
     def _invalid(self, status: int, argument: str, reason: str) -> Response:
-        made = self._endpoint.protocol.invalid(argument, reason)
+        made = self._endpoint.invalid(argument, reason)
         body = self._endpoint.error(None, INVALID_REQUEST, made)
         return responses.finish(Response(status, (), body, True))
 
@@ -215,7 +215,7 @@ class Pipeline:
                 correlation,
                 {"status": 500},
             )
-            body = self._endpoint.protocol.internal(None, error)
+            body = self._endpoint.internal(None, error)
             return responses.finish(Response(500, (), body, True))
 
     def _handle(
@@ -385,10 +385,16 @@ class Pipeline:
             if received.id is None:
                 return responses.finish(Response(202))
             token = CancelToken()
+            version = (head.values(VERSION_HEADER) or [None])[0]
 
             def work() -> bytes:
                 return endpoint.execute(
-                    received, principal, token, request_time, correlation
+                    received,
+                    principal,
+                    token,
+                    request_time,
+                    correlation,
+                    version,
                 )
 
             handed_over = True

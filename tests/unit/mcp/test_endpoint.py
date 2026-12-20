@@ -27,6 +27,13 @@ DATA = {
 }
 
 
+INITIALIZE = {
+    "protocolVersion": "2025-11-25",
+    "capabilities": {},
+    "clientInfo": {"name": "unit", "version": "0"},
+}
+
+
 class Wire:
     """An endpoint over a fake serving session."""
 
@@ -41,7 +48,7 @@ class Wire:
             max_request_bytes=max_bytes,
         )
         self.serial = 0
-        assert "result" in self.request("initialize", {})
+        assert "result" in self.request("initialize", INITIALIZE)
 
     def raw(self, line: bytes) -> dict | None:
         reply = self.endpoint.handle(line, self.served.principal)
@@ -404,7 +411,14 @@ def test_initialize_carries_the_briefing_and_no_credential() -> None:
         limits=served.base.settings.limits,
         max_request_bytes=4096,
     )
-    line = b'{"jsonrpc":"2.0","id":"a","method":"initialize","params":{}}'
+    line = json.dumps(
+        {
+            "jsonrpc": "2.0",
+            "id": "a",
+            "method": "initialize",
+            "params": INITIALIZE,
+        }
+    ).encode()
     result = json.loads(fresh.handle(line, served.principal))["result"]
     assert result["instructions"] == served.session.briefing(served.request())
     assert "Pinned profiles: service" in result["instructions"]

@@ -220,6 +220,29 @@ def test_catalogued_endpoint_receives_no_connection(cli, git, gov):
 
 # --- process model ---------------------------------------------------------
 
+def wakeup_socket(link: str) -> bool:
+    """A ``socket:[inode]`` link that is neither an internet socket nor
+    a listening or named Unix socket (the wake-up pair of an event
+    loop)."""
+    inode = link[len("socket:["):-1]
+    for table in ("tcp", "tcp6", "udp", "udp6", "udplite", "udplite6",
+                  "raw", "raw6", "packet", "netlink"):
+        try:
+            with open(f"/proc/net/{table}") as handle:
+                if any(inode in line.split() for line in handle):
+                    return False
+        except OSError:
+            continue
+    with open("/proc/net/unix") as handle:
+        for line in handle:
+            fields = line.split()
+            if inode in fields:
+                listening = int(fields[3], 16) & 0x10000
+                named = len(fields) > 7
+                return not listening and not named
+    return False
+
+
 @pytest.mark.req("PK-MCP-043", "PK-MCP-002", "mcp-context-serving/J10",
                  "mcp-context-serving/J1")
 def test_server_is_a_foreground_process_without_listener(cli, gov):
@@ -235,8 +258,13 @@ def test_server_is_a_foreground_process_without_listener(cli, gov):
                     links.append(os.readlink(os.path.join(fds, name)))
                 except OSError:
                     continue
+            # The event loop of the SDK keeps an unnamed pair of
+            # connected sockets for its own wake-up. What the
+            # requirement rules out is a network socket or a socket
+            # that accepts connections.
             assert not [link for link in links
-                        if link.startswith("socket:")], links
+                        if link.startswith("socket:")
+                        and not wakeup_socket(link)], links
         server.close()
         # End of input ends the server; nothing stays behind.
         assert server.exited_on_eof, "the server outlived its input"

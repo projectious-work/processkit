@@ -109,6 +109,16 @@ line, which was another product.
 
 ### Changed
 
+- The v1 MCP server runs on the official MCP Python SDK (`mcp` 2.x, pinned
+  in `uv.lock`, declared `mcp>=2.3.0,<3`), as company standard `ANI-064`
+  requires. The behavior that `mcp-context-serving@v1` fixes is
+  unchanged: the protocol revisions `2025-06-18` and `2025-11-25`, the
+  request limits, the error bodies, the briefing, and the shared server's
+  HTTP layer. `mcp` is a base dependency, so `processkit` now installs
+  17 more packages (29 instead of 12 with the extra `server` on Linux and
+  macOS), and `cryptography`, `h11`, and `pyjwt` come with the base
+  package. See `docs/dependencies.md` and
+  `docs/dev-notes/2026-12-20-mcp-official-sdk.md`.
 - The repository follows company standards v3.4.0 (from v2.2.0).
   Specifications move from `spec/` to `docs/specs/`, development notes
   from `dev-notes/` to `docs/dev-notes/`, and decision records from

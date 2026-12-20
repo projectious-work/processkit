@@ -11,18 +11,24 @@ closure (section "Locked closure and license review").
 | Package | Purpose | License | Reviewed |
 |---|---|---|---|
 | `jsonschema` | JSON Schema 2020-12 validation of content, configuration, and results against the packaged schemas, with `$ref` across them (brings `referencing`, `attrs`, `rpds-py`, `jsonschema-specifications`) | MIT | 2026-11-11 |
+| `mcp` | The official MCP Python SDK (company standard `ANI-064`): the lowlevel server (`mcp.server.lowlevel`), its dispatcher and lifecycle, the protocol types of `mcp-types`, and the negotiation of the protocol revision, for both `mcp serve --stdio` and the shared server. Its transports (stdio, SSE, Streamable HTTP, uvicorn) and its client are not used. Brings `mcp-types`, `pydantic`, `anyio`, `starlette`, `uvicorn`, `httpx2`, and the packages in the closure table below | MIT | 2026-12-20 |
 | `pyyaml` | Event stream of YAML front matter; the safe subset, YAML 1.2 core scalar typing, and duplicate-key rejection are built on the events | MIT | 2026-11-11 |
 
 ## Optional extra `server`
 
-The shared server (`processkit mcp serve --http`) needs three more
-packages. They are the optional extra `processkit[server]`
-(`[project.optional-dependencies].server`), so the base installation,
-every other command, and `mcp serve --stdio` import none of them (an
-architecture test enforces this). Without the extra, `mcp serve --http`
-refuses to start with `cli.server-extra-missing` (environment, exit
-code 3). The choice of an extra over plain dependencies is a
-provisional default of the integration owner (PK1-P5 plan amendments).
+The shared server (`processkit mcp serve --http`) imports three more
+packages directly. They are the optional extra `processkit[server]`
+(`[project.optional-dependencies].server`), so the CLI and
+`mcp serve --stdio` import none of them (an architecture test enforces
+this). Since the MCP SDK is a base dependency (`mcp`, above), its own
+dependencies `pyjwt[crypto]` (brings `cryptography`) and `uvicorn`
+(brings `h11`) are installed with the base package as well; the extra
+stays, so that the packages the shared server imports are declared with
+their own lower bounds and purpose. Without the packages,
+`mcp serve --http` refuses to start with `cli.server-extra-missing`
+(environment, exit code 3). The choice of an extra over plain
+dependencies is a provisional default of the integration owner (PK1-P5
+plan amendments).
 
 | Package | Purpose | License | Reviewed |
 |---|---|---|---|
@@ -57,11 +63,33 @@ concern code paths it does not reach; the bound is raised all the
 same.
 
 Development-only dependencies (`[dependency-groups].dev`): `pytest`,
-`ruff`, the three packages of the extra `server` (so that the unit
-tests run the shared server), and `mcp` (the MCP Python SDK, used only by the unit tests as an
-independent client of `processkit mcp serve --stdio`). No module under
-`src/` imports `mcp`; an architecture test enforces this. The SDK brings
-an HTTP stack into the development environment only.
+`ruff`, and the three packages of the extra `server` (so that the unit
+tests run the shared server). The unit tests also use `mcp` as an
+independent client of `processkit mcp serve --stdio`.
+
+### The MCP SDK (`ANI-064`)
+
+`mcp` is pinned in `uv.lock` (2.3.0, with `mcp-types` 2.3.0) and declared
+as `mcp>=2.3.0,<3`: the supported major is 2, and 2.3.0 is the lowest
+version tested (the 1.x line has the older lowlevel API). Advisory review
+(OSV, `api.osv.dev`, queried 2026-12-20 by package and locked version):
+none for `mcp` and its closure. Only the modules under
+`src/processkit/mcp/` import it (an architecture test enforces this, and
+that none of them imports a transport or the client of the SDK). Moving
+to a new major is a change of this bound with the tests of the supported
+protocol revisions, within six months of its release. The protocol
+revisions processkit serves are `2025-06-18` and `2025-11-25`
+(`mcp-context-serving@v1`, `interfaces.yaml` `protocol`); the SDK also
+negotiates older revisions and a stateless `2026-07-28` era, which
+processkit does not offer (`CONTRIBUTING.md`, "MCP server").
+
+Weight: the SDK adds 17 packages to the locked runtime closure of base
+and extra, which grows from 12 to 29 on Linux and macOS (31 over every
+platform; the base installation alone from 7 to 29, because `mcp` brings
+`pyjwt[crypto]` and `uvicorn`, and with them `cryptography` and `h11`).
+It sends no telemetry and opens
+no connection of its own: processkit does not start its transports, its
+client, or `uvicorn`, and does not install its span exporter.
 
 ## Locked closure and license review
 
@@ -75,22 +103,44 @@ value.
 
 | Closure package | Locked | License | Brought by |
 |---|---|---|---|
+| `annotated-types` | 0.8.0 | MIT | `pydantic` |
+| `anyio` | 4.16.0 | MIT | `mcp`, `httpx2`, `starlette`, `sse-starlette`, `uvicorn` |
 | `attrs` | 26.1.0 | MIT | `jsonschema`, `referencing` |
 | `cffi` | 2.1.1 | MIT-0 | `cryptography` (not on PyPy) |
-| `cryptography` | 50.0.2 | Apache-2.0 OR BSD-3-Clause | extra `server` |
-| `h11` | 0.16.0 | MIT | extra `server` |
-| `jsonschema` | 4.26.0 | MIT | direct |
+| `click` | 8.5.1 | BSD-3-Clause | `uvicorn` (not on Emscripten) |
+| `cryptography` | 50.0.2 | Apache-2.0 OR BSD-3-Clause | extra `server`, `pyjwt[crypto]` of `mcp` |
+| `h11` | 0.16.0 | MIT | extra `server`, `httpcore2`, `uvicorn` |
+| `httpcore2` | 2.16.0 | BSD-3-Clause | `httpx2` |
+| `httpx2` | 2.16.0 | BSD-3-Clause | `mcp` |
+| `httpx2-jsfetch` | 1.0 | BSD-3-Clause | `httpx2` (Emscripten only) |
+| `idna` | 3.20 | BSD-3-Clause | `anyio`, `httpx2` |
+| `jsonschema` | 4.26.0 | MIT | direct, `mcp` |
 | `jsonschema-specifications` | 2025.9.1 | MIT | `jsonschema` |
+| `mcp` | 2.3.0 | MIT | direct |
+| `mcp-types` | 2.3.0 | MIT | `mcp` |
+| `opentelemetry-api` | 1.45.2 | Apache-2.0 | `mcp` (no exporter is installed or started) |
 | `pycparser` | 3.12 | BSD-3-Clause | `cffi` |
-| `pyjwt` | 2.15.1 | MIT | extra `server` |
+| `pydantic` | 2.14.3 | MIT | `mcp`, `mcp-types` |
+| `pydantic-core` | 2.50.4 | MIT | `pydantic` |
+| `pyjwt` | 2.15.1 | MIT | extra `server`, `mcp` |
+| `python-multipart` | 0.0.33 | Apache-2.0 | `mcp` |
+| `pywin32` | 312 | PSF-2.0 | `mcp` (Windows only) |
 | `pyyaml` | 6.0.3 | MIT | direct |
 | `referencing` | 0.37.0 | MIT | `jsonschema` |
 | `rpds-py` | 2026.9.1 | MIT | `jsonschema`, `referencing` |
-| `typing-extensions` | 4.16.0 | PSF-2.0 | `referencing` (Python before 3.13) |
+| `sse-starlette` | 3.7.0 | BSD-3-Clause | `mcp` |
+| `starlette` | 1.10.0 | BSD-3-Clause | `mcp`, `sse-starlette` |
+| `truststore` | 0.10.5 | MIT | `httpx2`, `httpcore2` (not on Emscripten) |
+| `typing-extensions` | 4.16.0 | PSF-2.0 | `referencing`, `pydantic`, `anyio`, and others |
+| `typing-inspection` | 0.4.5 | MIT | `pydantic`, `mcp` |
+| `uvicorn` | 0.54.0 | BSD-3-Clause | `mcp` (not started by processkit) |
 
-`cryptography`, `cffi`, `rpds-py`, and `pyyaml` are installed as
-platform wheels; the wheel of `processkit` itself is pure Python
-(`py3-none-any`). Reviewed 2026-11-12.
+`cryptography`, `cffi`, `rpds-py`, `pyyaml`, and `pydantic-core` are
+installed as platform wheels; the wheel of `processkit` itself is pure Python
+(`py3-none-any`). Reviewed 2026-11-12; the SDK closure 2026-12-20 (OSV,
+`api.osv.dev`, queried by package and locked version: no advisories; the
+license of `pywin32` and `httpx2-jsfetch`, which are installed on other
+platforms only, is read from the index metadata).
 
 ## Build requirements and release tools
 
