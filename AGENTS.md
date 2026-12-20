@@ -28,6 +28,9 @@ server, hooks, skills, or entity tree are active here.
   v1 work.
 - `archive/processkit-install-20261101/` is the retired installation.
   Treat it as read-only history. See its `README.md`.
+- `.agents/inventory.toml` is the agent inventory (ABL-013): one entry per
+  agent that works here. Models and AI services are declared in
+  `standards.toml` `[agents]`; use no other.
 
 ## Setup
 

@@ -72,9 +72,16 @@ the product owner approves (`PRF-006`).
 | `ANI-067` golden lists | No committed fixture of the `tools/list`, `resources/list`, and `prompts/list` results | Add the fixtures |
 | `ANI-068` agent evaluation | None exists | Add it before the first release |
 | `VER-044` fuzz or property tests | No parser of untrusted input has one; the tests use fixed hostile inputs | Add tests per parser |
-| `SSC-026` static analysis per pull request | `bandit` runs only in the full release build | Add it to the pull-request checks |
-| `ABL-013`, `ABL-014` agent inventory | No inventory file | Add `.agents/inventory.toml` |
 | `SPL-005` concept or architecture specification | None exists | Required before the next specification version freezes |
+
+Met since 2026-12-20:
+
+- `ABL-013`, `ABL-014`: `.agents/inventory.toml`, named in `AGENTS.md`.
+  The worker and Codex models it uses are declared in `standards.toml`
+  `[agents]` (`ABL-015`).
+- `SSC-026`: `python -m tools.static_analysis` runs the release build's
+  pinned `bandit` with its reviewed findings on every pull request that
+  changes code or dependencies (`CONTRIBUTING.md`, pull request template).
 
 Reviewed and met in the code and its documentation: `SEC-029` (the shared
 server sends requests only to the configured issuer and its `jwks_uri`,

@@ -57,6 +57,7 @@ is no hosted CI; every check runs locally.
 | Lint | `uv run ruff check src tools tests/unit tests/fakes` |
 | Format check | `uv run ruff format --check src tools tests/unit tests/fakes` |
 | Lock check | `uv lock --check` |
+| Static security analysis | `uv run --no-project --with-requirements tools/release/tools-requirements.txt python -m tools.static_analysis` |
 | Specification checks | `python3 .standards/standards.py check` and `uv run scripts/validate-v1-spec.py` |
 | Release build, source gates only | `uv run python -m tools.release.build --check-only` |
 | Release build | `uv run python -m tools.release.build` ([docs/release-build.md](docs/release-build.md)) |
@@ -118,6 +119,10 @@ no module outside the server imports a package of the extra `server`.
 - A pull request states: what changed for a user, which checks ran
   with their totals, the documentation impact (or why there is none),
   and the changelog entry.
+- A pull request that changes code or dependencies runs the static
+  security analysis and pastes its summary line (SSC-026). It uses the
+  `bandit` of the release tool closure and the reviewed findings in
+  `tools/release/static-analysis-review.json`, as the release build does.
 
 ## What a change must bring
 

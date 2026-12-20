@@ -27,5 +27,5 @@ system = "github-issues"
 url = "https://github.com/projectious-work/processkit/issues"
 
 [agents]
-models = { default = "claude-opus-5-5", review = "claude-opus-5-5" }
+models = { default = "claude-opus-5-5", review = "claude-opus-5-5", worker = "claude-sonnet-5-5", codex = "gpt-5.6-sol" }
 ai_services = ["Anthropic API (Claude Code)", "OpenAI API (Codex CLI)"]

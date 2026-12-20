@@ -1,6 +1,6 @@
 ## What this changes
 
-<!-- One or two sentences. Link the issue or DecisionRecord if there is one. -->
+<!-- What changed for a user. Link the issue, roadmap item, or spec. -->
 
 ## Why
 
@@ -8,18 +8,28 @@
 
 ## Contract impact
 
-- [ ] No change to schemas, tool signatures, ID formats, or package contents
-- [ ] Breaking change — described below and added to `CHANGELOG.md`
+- [ ] No change to a frozen specification, schema, tool signature, or
+      package content
+- [ ] New specification version or breaking change, described below and
+      in `CHANGELOG.md`
 
 ## Checks run locally
 
-All gates run locally; this repository has no GitHub Actions workflows. Tick
-what you ran:
+All gates run locally; this repository has no hosted CI. Give each
+command's totals (see `CONTRIBUTING.md`, "Commands"):
 
-- [ ] `./scripts/check-docs-local.sh`
-- [ ] `uv run scripts/smoke-test-servers.py`
-- [ ] `uv run scripts/smoke-test-package.py`
-- [ ] `./scripts/check-src-context-drift.sh --release-deliverable`
-- [ ] Not applicable
+- [ ] Unit tests: `uv run pytest -q`
+- [ ] Acceptance tests, where behavior changed: `uv run pytest tests/acceptance -q`
+- [ ] `uv run ruff check src tools tests/unit tests/fakes` and
+      `uv run ruff format --check src tools tests/unit tests/fakes`
+- [ ] `uv run python tools/generate.py --check` and `uv lock --check`
+- [ ] `python3 .standards/standards.py check`
+- [ ] Static security analysis, for code or dependency changes (SSC-026);
+      paste the summary line:
+      `uv run --no-project --with-requirements tools/release/tools-requirements.txt python -m tools.static_analysis`
 
 <!-- Paste failures rather than omitting them. -->
+
+## Documentation and changelog
+
+<!-- Documentation impact (or why there is none) and the CHANGELOG.md entry. -->

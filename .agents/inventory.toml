@@ -1,0 +1,74 @@
+# Agent inventory of this repository (ABL-013, ABL-014).
+#
+# One entry per AI agent that works in this repository. Entries link the
+# agent's definition instead of copying it. Models and AI services are
+# declared in `standards.toml` [agents] (ABL-015); `model_role` names the
+# entry of `agents.models` an agent runs on.
+#
+# Shipped skills under `src/context/skills/` are product content, not
+# agents this repository runs; their agent metadata is tracked in #217.
+
+[[agent]]
+id = "primary"
+role = "Engineering agent for processkit"
+goal = "Implement, test, document, and release processkit within the company standards, on work the owner asks for"
+definition = "AGENTS.md"
+principles = "Company persona default (O medium, C high, E low, A medium, N low); the always-on rules of the company standards block and the project rules in AGENTS.md"
+tasks = [
+  "implement roadmap phases against frozen specifications",
+  "draft new specification versions",
+  "run the local verification gates",
+  "open and merge pull requests after owner approval",
+]
+outputs = ["commits on short-lived branches", "pull requests", "development notes in docs/dev-notes/", "specification drafts in docs/specs/"]
+runtime = "Claude Code in the aibox development container"
+model_role = "default"
+skills = ["s-*  (company standard skills in .agents/skills/)"]
+owner = "repository owner (projectious-work)"
+version = "1"
+review_cycle = "quarterly (ABL-041)"
+
+[[agent]]
+id = "reviewer"
+role = "Independent reviewer"
+goal = "Check a change, a specification, or verification evidence without the author's context, before the owner approves it"
+definition = "AGENTS.md; the review prompt states scope and evidence for each run"
+principles = "Same persona and rules as the primary agent; reports findings with rule ID, file:line, severity, and disposition"
+tasks = ["verification rounds of roadmap phases", "test-readiness review of specifications", "security review of changes (s-security-review)"]
+outputs = ["findings lists recorded in docs/dev-notes/cycles/"]
+runtime = "Claude Code sub-agent started by the primary agent"
+model_role = "review"
+skills = ["s-security-review", "s-spec-driven-development", "s-release-engineering"]
+owner = "repository owner (projectious-work)"
+version = "1"
+review_cycle = "quarterly (ABL-041)"
+
+[[agent]]
+id = "worker"
+role = "Delegated implementation worker"
+goal = "Carry out one narrowly scoped task (tests, a migration, an inventory) on its own branch and report the evidence"
+definition = "AGENTS.md; the dispatch prompt states goal, scope, checks, and report for each run"
+principles = "Same persona and rules as the primary agent; never pushes or opens pull requests; the primary agent verifies every result before it is used"
+tasks = ["write tests", "implement a scoped change", "collect evidence for a dev note"]
+outputs = ["commits on a local branch in its own worktree", "a report to the primary agent"]
+runtime = "Claude Code sub-agent in a Git worktree, at most three at once"
+model_role = "worker"
+skills = ["s-* as the task needs"]
+owner = "repository owner (projectious-work)"
+version = "1"
+review_cycle = "quarterly (ABL-041)"
+
+[[agent]]
+id = "codex"
+role = "Engineering agent for processkit (alternative harness)"
+goal = "Same as the primary agent, when the owner works through Codex CLI"
+definition = "AGENTS.md"
+principles = "Same as the primary agent"
+tasks = ["same as the primary agent"]
+outputs = ["same as the primary agent"]
+runtime = "OpenAI Codex CLI in the aibox development container (aibox.toml [ai] harness codex)"
+model_role = "codex"
+skills = ["s-*  (company standard skills in .agents/skills/)"]
+owner = "repository owner (projectious-work)"
+version = "1"
+review_cycle = "quarterly (ABL-041)"
